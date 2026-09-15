@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-figtree), "Figtree", system-ui, sans-serif;
+
+  --color-canvas: #faf9f5;
+  --color-surface: #ffffff;
+  --color-subtle: #f4f2ec;
+  --color-highlight: #fdf6e3;
+
+  --color-line-subtle: #eceae3;
+  --color-line: #dfdcd2;
+  --color-line-inactive: #bdb8ac;
+
+  --color-ink: #161614;
+  --color-ink-secondary: #5c5a54;
+  --color-ink-muted: #8f8c83;
+
+  --color-amber-text: #8a5a12;
+  --color-amber-line: #c79a3f;
+  --color-amber-bg: #fdf2d6;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-figtree), "Figtree", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.shadow-card {
+  box-shadow: 0 1px 2px rgba(22, 22, 20, 0.04), 0 8px 24px rgba(22, 22, 20, 0.04);
+}
+
+.shadow-search {
+  box-shadow: 0 2px 10px rgba(22, 22, 20, 0.04);
+}
+
+.shadow-toggle {
+  box-shadow: 0 1px 2px rgba(22, 22, 20, 0.08);
+}
