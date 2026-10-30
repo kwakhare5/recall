@@ -162,9 +162,10 @@ Out:
 - **Bad test data:** If the answer key is sloppy or synthetic, the benchmark means nothing.
 - **Over-trusting extraction:** If users stop clicking source links, small extraction mistakes pile up silently.
 
-## 14. Build order
+## 14. Build phases
 
-1. **Ingest & store:** Pull a GitHub thread (or paste text), extract facts, save them with source links, show them on one card. No kill logic yet.
-2. **Kill judgment:** Add the Kill / Confirm / Conflict step and test it by hand on 20 real threads.
-3. **100-thread eval:** Build the labeled GitHub dataset, run baseline vs frontier vs Recall, and log every failure case.
-4. **Polish & agent API:** Clean up the card, add the "what is true now?" endpoint for AI agents, and write up the real benchmark numbers.
+1. **Phase 1 — Frontend & docs:** Landing page (`/`), interactive workspace (`/app`), `GLOSSARY.md`, `DESIGN.md`, and ADRs.
+2. **Phase 2 — Backend core:** FastAPI service (`backend/`), Neon Postgres + `pgvector` schema, idempotent GitHub REST fetcher, and OpenRouter extraction with verbatim **Evidence Span** verification.
+3. **Phase 3 — Judgment & wiring:** Add Kill / Confirm / Conflict judgment and wire `/app` to the real backend API.
+4. **Phase 4 — Public GitHub eval:** Build the labeled dataset (20 threads first, then 100), run cheap vs. frontier vs. Recall, and log every failure case.
+5. **Phase 5 — Agent API & polish:** Ship read-only `"what is true now?"` endpoint (`GET /cards/{id}/live` / optional MCP) and publish the real eval numbers on `/`.
