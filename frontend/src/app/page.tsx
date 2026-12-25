@@ -149,13 +149,24 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="w-full max-w-[1200px] mx-auto px-6 sm:px-10 py-10 border-t border-line-subtle">
+      <footer className="w-full max-w-[1200px] mx-auto px-6 sm:px-10 py-10 border-t border-line-subtle flex items-center justify-between gap-4">
         <Link href="/" className="inline-flex items-center gap-2.5" aria-label="recall">
           <RecallMark className="w-5 h-5" />
           <span className="text-[14.5px] font-semibold tracking-[-0.01em] text-ink">
             recall
           </span>
         </Link>
+        <p className="text-[13.5px] text-ink-muted">
+          built by{" "}
+          <a
+            href="https://github.com/kwakhare5"
+            target="_blank"
+            rel="noreferrer"
+            className="text-ink-secondary hover:text-ink underline decoration-line underline-offset-2 transition-colors"
+          >
+            Karan Wakhare
+          </a>
+        </p>
       </footer>
     </div>
   );
