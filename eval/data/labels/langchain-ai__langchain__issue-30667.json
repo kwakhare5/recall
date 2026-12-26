@@ -1,0 +1,228 @@
+{
+  "slug": "langchain-ai__langchain__issue-30667",
+  "url": "https://github.com/langchain-ai/langchain/issues/30667",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "comment:2780863109",
+      "claim": "the cause for this is the `@lru_cache` on `get_function_nonlocals`",
+      "lane": "cache",
+      "status": "live",
+      "evidence_quote": "the cause for this is the `@lru_cache` on `get_function_nonlocals`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:3918479795",
+      "claim": "replace the @lru_cache with a weakref-based cache that doesn't prevent GC",
+      "lane": "cache",
+      "status": "conflict",
+      "evidence_quote": "replace the @lru_cache with a weakref-based cache that doesn't prevent GC",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "cache-fix-strategy"
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:4671632570",
+      "claim": "@lru_cache(maxsize=256) on get_function_nonlocals holds strong references to bound methods, preventing garbage collection of enclosing objects.",
+      "lane": "cache",
+      "status": "live",
+      "evidence_quote": "`@lru_cache(maxsize=256)` on `get_function_nonlocals` holds strong references to bound methods, preventing garbage collection of enclosing objects.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:4671632570",
+      "claim": "Removed the @lru_cache decorator.",
+      "lane": "fix",
+      "status": "conflict",
+      "evidence_quote": "Removed the `@lru_cache` decorator.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "cache-fix-strategy"
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:4671632570",
+      "claim": "Added regression test test_get_function_nonlocals_no_memory_leak confirming bound-method-hosting objects are freed after scope ends.",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "Added a regression test (`test_get_function_nonlocals_no_memory_leak`) that confirms bound-method-hosting objects are properly freed after going out of scope.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:4781894004",
+      "claim": "@lru_cache on get_function_nonlocals holds strong refs to bound method keys, keeping the whole object alive too long.",
+      "lane": "cache",
+      "status": "live",
+      "evidence_quote": "`@lru_cache` on `get_function_nonlocals` is the culprit — it holds strong refs to bound method keys which keeps the whole object alive way longer than it should.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:4781894004",
+      "claim": "Removing the @lru_cache decorator is the cleanest fix because deps is already a cached_property and runs once per instance.",
+      "lane": "fix",
+      "status": "live",
+      "evidence_quote": "just removing the decorator is the cleanest fix here, since `deps` on `RunnableLambda` is already a `cached_property`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:4781894004",
+      "claim": "Will add regression test using gc and weakref.ref to verify object collection.",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "I'll add a proper regression test with `gc` and `weakref.ref` to actually verify the object gets collected",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:4918599426",
+      "claim": "Root cause is @lru_cache(maxsize=256) on get_function_nonlocals keeping strong reference to any callable key, causing leaks.",
+      "lane": "cache",
+      "status": "live",
+      "evidence_quote": "the root cause is the `@lru_cache(maxsize=256)` on `get_function_nonlocals`. It keeps a strong reference to whatever callable you pass as the key.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:4918599426",
+      "claim": "Existing PRs #35296 and #38528 only bypass cache for inspect.ismethod, missing other callables like functools.partial or callable class instances.",
+      "lane": "pr",
+      "status": "live",
+      "evidence_quote": "there are already a couple of PRs for this (#35296, #38528)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:5492327991",
+      "claim": "I would take the core leak issue and will dig into the root cause and follow up with a PR",
+      "lane": "assign",
+      "status": "live",
+      "evidence_quote": "I'd like to take this one (`core: leak when using object member in a `RunnableSequence``). I'll dig into the root cause and follow up with a PR shortly.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:5492404413",
+      "claim": "I would take the core leak issue and will look into the root cause and follow up with a PR",
+      "lane": "assign",
+      "status": "live",
+      "evidence_quote": "I'd like to take this one (`core: leak when using object member in a `RunnableSequence``). I'll look into the root cause and follow up with a PR.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:5604447315",
+      "claim": "I put together a fix and verified it end-to-end",
+      "lane": "fix",
+      "status": "live",
+      "evidence_quote": "I put together a fix and verified it end-to-end; opening a PR (#40331, auto-closed pending assignment per the bot) for review.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:5604447315",
+      "claim": "Opening a PR (#40331, auto-closed pending assignment per the bot) for review",
+      "lane": "pr",
+      "status": "live",
+      "evidence_quote": "I put together a fix and verified it end-to-end; opening a PR (#40331, auto-closed pending assignment per the bot) for review.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:5604447315",
+      "claim": "The fix caches only when inspect.isfunction(func)",
+      "lane": "cache",
+      "status": "conflict",
+      "evidence_quote": "What I went with instead: only cache when `inspect.isfunction(func)` — i.e. plain `def`/`lambda` (including `async def`, which is still `types.FunctionType`).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "cache-fix-strategy"
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:5604447315",
+      "claim": "Full libs/core unit suite passes (2260 tests) and all linters are clean on the diff",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "Full `libs/core` unit suite passes (2260 tests), `ruff check`/`ruff format --check`/`mypy`/import-linter all clean on the diff.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:6261105210",
+      "claim": "Plain invoke() no longer leaks, but reading RunnableLambda.deps still leaks",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "Plain `invoke()` no longer leaks. Anything that reads `RunnableLambda.deps` still does (`config_specs`, `config_schema()`, `get_graph()`), because `get_function_nonlocals` is an `lru_cache` keyed on the callable itself.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:6261105210",
+      "claim": "The cache also makes config_specs and get_graph raise TypeError when the callable is unhashable",
+      "lane": "cache",
+      "status": "live",
+      "evidence_quote": "the same cache also makes `config_specs` and `get_graph()` raise `TypeError: unhashable type` when the callable is unhashable",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:6261105210",
+      "claim": "Proposed fix: keep caching the slow part but key it on func.__code__ instead of the function",
+      "lane": "fix",
+      "status": "conflict",
+      "evidence_quote": "Fix I'd like to send: keep caching the slow part (`getsource` + `ast.parse`), but key it on `func.__code__` instead of the function.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": "cache-fix-strategy"
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:6261105210",
+      "claim": "The proposed fix works locally with regression tests for all cases and core tests pass",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "I have it working locally with regression tests for all five cases plus the unhashable one, and the existing core tests pass.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

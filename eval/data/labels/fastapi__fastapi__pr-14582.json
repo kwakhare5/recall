@@ -1,0 +1,140 @@
+{
+  "slug": "fastapi__fastapi__pr-14582",
+  "url": "https://github.com/fastapi/fastapi/pull/14582",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3751224668",
+      "claim": "Corrects #14575 to also dump Pydantic v2 models in `_prepare_response_content`",
+      "lane": "response",
+      "status": "live",
+      "evidence_quote": "Corrects #14575 to also dump Pydantic v2 models in `_prepare_response_content`, fixing the regression.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:3678883875",
+      "claim": "Will use unions of `v1.BaseModel` and `BaseModel` (v2) in all proper functions and apply `# type: ignore` for the old version",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "For safe typing, it would be better to use unions of `v1.BaseModel` and `BaseModel` (v2) in all proper functions.\r\nThe type checker could then detect unsafe ops on two jointly. I'll shoot for `# type: ignore` from the old version for now.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:3678899142",
+      "claim": "Closing and reopening to re-run CI",
+      "lane": "ci",
+      "status": "live",
+      "evidence_quote": "Looks like the coverage job deadlocked. Closing and reopening to re-run CI.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:3682098644",
+      "claim": "@potiuk will open an issue with Cadwyn",
+      "lane": "issue",
+      "status": "live",
+      "evidence_quote": "I will definitely open issue with Cadwyn",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:3682792249",
+      "claim": "@tiangolo plans to fully drop support for Pydantic v1 this week and raise an error for its use",
+      "lane": "pydantic",
+      "status": "live",
+      "evidence_quote": "This week I plan on fully dropping support for Pydantic v1 and raise an error if people use it",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:3682792249",
+      "claim": "@tiangolo will remove most of the double‑serialization code soon after dropping Pydantic v1 support",
+      "lane": "cleanup",
+      "status": "live",
+      "evidence_quote": "Now, given all the above, soon I will remove most of this code, once I drop support for Pydantic v1",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:3682835065",
+      "claim": "will add a test that fails with master but passes with the PR",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "I'll add the test shortly and ping you back.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:3683101805",
+      "claim": "we can stay with version 0.125.0 until Cadwyn fixes the issue",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "we can stay with 0.125.0 until Cadwyn solves it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:3683600615",
+      "claim": "limit airflow for now to allow releasing new fastapi versions",
+      "lane": "airflow",
+      "status": "live",
+      "evidence_quote": "And limiting airflow for now so that you can release  new fastapi versions as you wish",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:3683765000",
+      "claim": "stay with fastapi version 0.125.0 until cadwyn solves the issue",
+      "lane": "fastapi",
+      "status": "live",
+      "evidence_quote": "we can stay with 0.125.0 until Cadwyn solves it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:3683765000",
+      "claim": "do not move forward with the pull request",
+      "lane": "pr",
+      "status": "live",
+      "evidence_quote": "there's no need to go forward with this PR.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:3683765000",
+      "claim": "john will attempt to fix the issue in cadwyn",
+      "lane": "cadwyn",
+      "status": "live",
+      "evidence_quote": "I'll see if I can help fixing this in Cadwyn.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

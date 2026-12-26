@@ -1,0 +1,137 @@
+{
+  "slug": "pydantic__pydantic__pr-11898",
+  "url": "https://github.com/pydantic/pydantic/pull/11898",
+  "repo": "pydantic/pydantic",
+  "kind": "github_pr",
+  "title": "Refactor `FieldInfo` creation implementation",
+  "author": "@Viicos",
+  "date": "2025-05-21",
+  "messages": [
+    {
+      "external_message_id": "issue:3081345847",
+      "author": "@Viicos",
+      "posted_at": "2025-05-21T20:31:56+00:00",
+      "body": "<!-- Thank you for your contribution! -->\r\n<!-- Unless your change is trivial, please create an issue to discuss the change before creating a PR -->\r\n\r\n## Change Summary\r\n\r\n(best reviewed commit per commit).\r\n\r\nFixes https://github.com/pydantic/pydantic/issues/11870, fixes https://github.com/pydantic/pydantic/issues/11876, fixes https://github.com/pydantic/pydantic/issues/11978.\r\n\r\nFixes https://github.com/pydantic/pydantic/issues/11122 (the three bugs described in the issue).\r\n\r\nIssue https://github.com/pydantic/pydantic/issues/10507 _isn't_ fixed with this, but at least now properly documented as a workaround in the implementation.\r\n\r\nMost of the context of this PR is described in https://github.com/pydantic/pydantic/issues/11122.\r\n\r\nThe main thing being done here is the added `_construct()` classmethod, that centralizes most of the merging logic and avoids repetition (which actually wasn't mirrored in every code path, that's why many inconsistencies existed depending on whether you assigned a `Field()` to an attribute). We avoid copying `FieldInfo` instances everywhere, and doing buggy metadata handling.\r\n\r\nAs a result, the `merge_field_infos()` method is unused (you can compare both this method and `_construct()` to see what changed — the latter is much simpler). We need to deprecate it as third-party projects rely on it (unfortunately..). I propose marking it as deprecated _only_ for type checkers for now, and have a runtime deprecation emitted in V3?\r\n\r\nopenapi-python-client third party failure is unrelated, their CI is currently failing."
+    },
+    {
+      "external_message_id": "review_comment:2101124381",
+      "author": "@Viicos",
+      "posted_at": "2025-05-21T20:37:27+00:00",
+      "body": "Next step would be to get rid of the `_attributes_set` logic when merging instances, which is error prone as you need to update it whenever you do a manual assignment on a `FieldInfo` instance."
+    },
+    {
+      "external_message_id": "review_comment:2101126466",
+      "author": "@Viicos",
+      "posted_at": "2025-05-21T20:39:10+00:00",
+      "body": "This is kind of important, although it also works without the change:\r\n\r\nWhen we merge field infos, we don't want to reinclude kwargs that are transformed to metadata elements (`gt` -> `annotated_types.Gt`, etc). This will result in unnecessary metadata classes to be created (at the end of the `FieldInfo.__init__()` logic). "
+    },
+    {
+      "external_message_id": "comment:2899180096",
+      "author": "@codspeed[bot]",
+      "posted_at": "2025-05-21T20:40:27+00:00",
+      "body": "<!-- __CODSPEED_PERFORMANCE_REPORT_COMMENT__ -->\n<!-- __CODSPEED_INSTRUMENTATION_PERFORMANCE_REPORT_COMMENT__ -->\n\n## [CodSpeed Performance Report](https://codspeed.io/pydantic/pydantic/branches/fieldinfo-cleanup)\n\n### Merging #11898 will **degrade performances by 13.42%**\n\n<sub>Comparing <code>fieldinfo-cleanup</code> (3ce5218) with <code>main</code> (11a24ef)</sub>\n\n\n\n### Summary\n\n`❌ 1` regressions  \n`✅ 45` untouched benchmarks  \n\n\n> :warning: _Please fix the performance issues or [acknowledge them on CodSpeed](https://codspeed.io/pydantic/pydantic/branches/fieldinfo-cleanup)._\n\n### Benchmarks breakdown\n\n|     | Benchmark | `BASE` | `HEAD` | Change |\n| --- | --------- | ----------------------- | ------------------- | ------ |\n| ❌ | `` test_failed_rebuild `` | 218 µs | 251.7 µs | -13.42% |\n"
+    },
+    {
+      "external_message_id": "comment:2899182460",
+      "author": "@github-actions[bot]",
+      "posted_at": "2025-05-21T20:41:38+00:00",
+      "body": "## Coverage report\n\n\n<img title=\"Coverage for the whole project is 95.39%. Previous coverage rate is not available, cannot report on evolution.\" src=\"https://img.shields.io/badge/Coverage-95%25-orange.svg\"> <img title=\"100% of the statement lines added by this PR are covered\" src=\"https://img.shields.io/badge/PR%20Coverage-100%25-brightgreen.svg\"><details><summary>Click to see where and how coverage changed</summary><table><thead>\n  <tr><th>File</th><th>Statements</th><th>Missing</th><th>Coverage</th><th>Coverage<br>(new stmts)</th><th>Lines missing</th></tr>\n</thead>\n<tbody><tr>\n<td colspan=\"6\">&nbsp;&nbsp;<b>pydantic</b></td><tr>\n<td>&nbsp;&nbsp;<a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-bfaaac2ae0a71d9686a272982d29d0bed82bfaacf8b5b30e2b88ed2543e74a3b\">fields.py</a></td>\n<td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-bfaaac2ae0a71d9686a272982d29d0bed82bfaacf8b5b30e2b88ed2543e74a3b\"><img title=\"This PR adds 488 statements to pydantic/fields.py. The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/488-%28%2B488%29-007ec6.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-bfaaac2ae0a71d9686a272982d29d0bed82bfaacf8b5b30e2b88ed2543e74a3b\"><img title=\"This PR adds 30 statements missing coverage to pydantic/fields.py. The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/30-%28%2B30%29-red.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-bfaaac2ae0a71d9686a272982d29d0bed82bfaacf8b5b30e2b88ed2543e74a3b\"><img title=\"The coverage rate of pydantic/fields.py is 91.22% (458/488). The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/91%25-%28458/488%29-orange.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-bfaaac2ae0a71d9686a272982d29d0bed82bfaacf8b5b30e2b88ed2543e74a3b\"><img title=\"In this PR, 73 new statements are added to pydantic/fields.py, 73 of which are covered (100%).\" src=\"https://img.shields.io/badge/100%25-%2873/73%29-brightgreen.svg\"></a></td><td></td><tr>\n<td colspan=\"6\">&nbsp;&nbsp;<b>pydantic/_internal</b></td><tr>\n<td>&nbsp;&nbsp;<a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-6ed3bda6e4f825ef84f98db101ed541d8d0bbc8c9a49f098bd60cacaf08e3de0\">_fields.py</a></td>\n<td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-6ed3bda6e4f825ef84f98db101ed541d8d0bbc8c9a49f098bd60cacaf08e3de0\"><img title=\"This PR adds 264 statements to pydantic/_internal/_fields.py. The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/264-%28%2B264%29-007ec6.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-6ed3bda6e4f825ef84f98db101ed541d8d0bbc8c9a49f098bd60cacaf08e3de0\"><img title=\"This PR adds 1 statements missing coverage to pydantic/_internal/_fields.py. The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/1-%28%2B1%29-red.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-6ed3bda6e4f825ef84f98db101ed541d8d0bbc8c9a49f098bd60cacaf08e3de0\"><img title=\"The coverage rate of pydantic/_internal/_fields.py is 98.79% (263/264). The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/98%25-%28263/264%29-orange.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-6ed3bda6e4f825ef84f98db101ed541d8d0bbc8c9a49f098bd60cacaf08e3de0\"><img title=\"In this PR, 4 new statements are added to pydantic/_internal/_fields.py, 4 of which are covered (100%).\" src=\"https://img.shields.io/badge/100%25-%284/4%29-brightgreen.svg\"></a></td><td></td></tbody>\n<tfoot>\n<tr>\n<td><b>Project Total</b></td>\n<td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-4b0bf2efa3367c0072ac2bf1e234e703dc46b47aaa4fe9d3b01737b1a15752b1\"><img title=\"This PR adds 9954 statements to the whole project. The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/10.0k-%28%2B9954%29-007ec6.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-4b0bf2efa3367c0072ac2bf1e234e703dc46b47aaa4fe9d3b01737b1a15752b1\"><img title=\"This PR adds 344 statements missing coverage to the whole project. The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/344-%28%2B344%29-red.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-4b0bf2efa3367c0072ac2bf1e234e703dc46b47aaa4fe9d3b01737b1a15752b1\"><img title=\"The coverage rate of the whole project is 95.39% (9610/9954). The file did not seem to exist on the base branch.\" src=\"https://img.shields.io/badge/95%25-%289.6k/10.0k%29-orange.svg\"></a></td><td align=\"center\"><a href=\"https://github.com/pydantic/pydantic/pull/11898/files#diff-4b0bf2efa3367c0072ac2bf1e234e703dc46b47aaa4fe9d3b01737b1a15752b1\"><img title=\"In this PR, 77 new statements are added to the whole project, 77 of which are covered (100%).\" src=\"https://img.shields.io/badge/100%25-%2877/77%29-brightgreen.svg\"></a></td><td>&nbsp;</td>\n</tr>\n</tfoot>\n</table>\n\n<sub>\n\nThis report was generated by [python-coverage-comment-action](https://github.com/py-cov-action/python-coverage-comment-action)\n\n</sub>\n</details>\n\n\n\n<!-- This comment was produced by python-coverage-comment-action -->"
+    },
+    {
+      "external_message_id": "comment:2902102759",
+      "author": "@cloudflare-workers-and-pages[bot]",
+      "posted_at": "2025-05-22T18:00:21+00:00",
+      "body": "## Deploying pydantic-docs with &nbsp;<a href=\"https://pages.dev\"><img alt=\"Cloudflare Pages\" src=\"https://user-images.githubusercontent.com/23264/106598434-9e719e00-654f-11eb-9e59-6167043cfa01.png\" width=\"16\"></a> &nbsp;Cloudflare Pages\n\n<table><tr><td><strong>Latest commit:</strong> </td><td>\n<code>3ce5218</code>\n</td></tr>\n<tr><td><strong>Status:</strong></td><td>&nbsp;✅&nbsp; Deploy successful!</td></tr>\n<tr><td><strong>Preview URL:</strong></td><td>\n<a href='https://96843f8e.pydantic-docs.pages.dev'>https://96843f8e.pydantic-docs.pages.dev</a>\n</td></tr>\n<tr><td><strong>Branch Preview URL:</strong></td><td>\n<a href='https://fieldinfo-cleanup.pydantic-docs.pages.dev'>https://fieldinfo-cleanup.pydantic-docs.pages.dev</a>\n</td></tr>\n</table>\n\n[View logs](https://dash.cloudflare.com/58c2606138e6f7346345b5a882718168/pages/view/pydantic-docs/96843f8e-6a57-4210-a07e-6ce0df33062b)\n"
+    },
+    {
+      "external_message_id": "review_comment:2104889496",
+      "author": "@Viicos",
+      "posted_at": "2025-05-23T15:54:47+00:00",
+      "body": "Alternatively, we can drop slots on `FieldInfo`, and do the following:\r\n\r\n\r\n```python\r\n    def __copy__(self) -> Self:\r\n        copied = type(self)()\r\n        copied.__dict__ = self.__dict__\r\n        for attr_name in ('metadata', '_attributes_set', '_qualifiers'):\r\n             # Apply \"deep-copy\" behavior on collections attributes:\r\n             value = getattr(self, attr_name).copy()\r\n             setattr(copied, attr_name, value)\r\n\r\n        return copied\r\n```"
+    },
+    {
+      "external_message_id": "review_comment:2104893756",
+      "author": "@Viicos",
+      "posted_at": "2025-05-23T15:56:20+00:00",
+      "body": "Due to one of the bugs being fixed in this PR (related to the usage of forward references), the constraint in `Annotated` was dropped. Now the test is failing because the unexpected order (described in https://github.com/pydantic/pydantic/issues/10507) applies."
+    },
+    {
+      "external_message_id": "review_comment:2104943652",
+      "author": "@Viicos",
+      "posted_at": "2025-05-23T16:12:40+00:00",
+      "body": "Unfortunate stuff introduced since https://github.com/pydantic/pydantic/pull/6862.."
+    },
+    {
+      "external_message_id": "comment:2905033826",
+      "author": "@Viicos",
+      "posted_at": "2025-05-23T16:28:11+00:00",
+      "body": "cc @zmievsa, I've tried looking into the Cadwyn issues but got too scared by the code base."
+    },
+    {
+      "external_message_id": "comment:2905249813",
+      "author": "@zmievsa",
+      "posted_at": "2025-05-23T17:32:16+00:00",
+      "body": "Apologies for not fixing it yesterday. I'll fix it in a second \r\n\r\nUpdate: oh, I see that it's unrelated to my recent problems with Cadwyn CI. Well, I'll fix it now anyways :)"
+    },
+    {
+      "external_message_id": "comment:2906709468",
+      "author": "@Viicos",
+      "posted_at": "2025-05-24T09:42:57+00:00",
+      "body": "No rush, the third-party CI is not blocking and this is only going to be included in 2.12 anyway."
+    },
+    {
+      "external_message_id": "comment:2906909089",
+      "author": "@zmievsa",
+      "posted_at": "2025-05-24T16:11:32+00:00",
+      "body": "@Viicos WDYT about this approach for extracting metadata? Is this the correct interface to use? (it works according to my tests but I am worried that I'm using the wrong abstraction from pydantic for extracting it\r\nhttps://github.com/zmievsa/cadwyn/pull/281"
+    },
+    {
+      "external_message_id": "review_comment:2143393776",
+      "author": "@DouweM",
+      "posted_at": "2025-06-12T18:39:02+00:00",
+      "body": "Why couldn't this be the following?\r\n\r\n```suggestion\r\n            metadata = [default] + metadata\r\n```\r\n\r\nI guess because we want other properties on `default` to still be applied at the end?"
+    },
+    {
+      "external_message_id": "review_comment:2143396716",
+      "author": "@DouweM",
+      "posted_at": "2025-06-12T18:41:38+00:00",
+      "body": "Why are we assigning this after `_construct` instead of passing it `prepend_metadata + metadata`?"
+    },
+    {
+      "external_message_id": "review:2922242780",
+      "author": "@DouweM",
+      "posted_at": "2025-06-12T18:42:17+00:00",
+      "body": "@Viicos Great work Victorien, the separate commits and your comments were very helpful! Just 2 questions about `prepend_metadata`."
+    },
+    {
+      "external_message_id": "review_comment:2144537661",
+      "author": "@Viicos",
+      "posted_at": "2025-06-13T08:57:19+00:00",
+      "body": "> I guess because we want other properties on `default` to still be applied at the end?\r\n\r\nExactly, as per https://github.com/pydantic/pydantic/issues/10507, any `FieldInfo` attribute that isn't converted into the `metadata` array (e.g. `description`) is applied correctly."
+    },
+    {
+      "external_message_id": "review_comment:2144563306",
+      "author": "@Viicos",
+      "posted_at": "2025-06-13T09:12:19+00:00",
+      "body": "Both are equivalent, but indeed passing all the metadata directly to `_construct()` is cleaner. Applied."
+    },
+    {
+      "external_message_id": "review_comment:2413630831",
+      "author": "@glatterf42",
+      "posted_at": "2025-10-08T12:04:09+00:00",
+      "body": "Where can I subscribe to see when this happens?\n\nApologies if this seems weird to respond to now, please let me know if I should turn this into a proper issue or some such for visibility.\n\nI just spent a few hours adjusting to the v2.12 release, which broke our filter-system. In essence, we're creating lots of filters dynamically using a MetaClass and these filters have pydantic `Field`s. We usually just pass some extra information by setting\n\n```python\n    field.json_schema_extra = {\"sqla_column\": name}\n```\n\nThis used to work with previous versions, but now we need to add\n\n```python\n    field._attributes_set[\"json_schema_extra\"] = {\"sqla_column\": name}\n```\n\nto make the final `pydantic.BaseModel.__new__()` call recognize the `json_schema_extra` attribute.\n\nSo thanks for providing the fix in this comment :)"
+    },
+    {
+      "external_message_id": "review_comment:2418264128",
+      "author": "@Viicos",
+      "posted_at": "2025-10-10T00:52:17+00:00",
+      "body": "Not really a specific issue for `_attributes_set`, but I gathered everything into https://github.com/pydantic/pydantic/issues/12374. To be help to give some feedback on your approach (and if extending our metaclass is the only possible option=, I would just require a small example of what your library achieves if possible!"
+    },
+    {
+      "external_message_id": "review_comment:2572118575",
+      "author": "@glatterf42",
+      "posted_at": "2025-11-28T16:33:51+00:00",
+      "body": "Thanks for your offer and sorry for the late reply! In the meantime, our library was refactored quite substantially, which eliminated our usage of `_attributes_set` :)"
+    }
+  ]
+}

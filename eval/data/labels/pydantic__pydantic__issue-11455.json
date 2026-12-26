@@ -1,0 +1,283 @@
+{
+  "slug": "pydantic__pydantic__issue-11455",
+  "url": "https://github.com/pydantic/pydantic/issues/11455",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "comment:2665711570",
+      "claim": "configuration is not propagated when using types with configuration as field annotations, so each field has independent config",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "Note that when using types that support configuration as field annotations on other types, configuration will not be propagated. In the following example, each model has its own \"configuration boundary\"",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2668009502",
+      "claim": "WithConfig on a dict would affect validation/serialization of a parent type that contains that dict",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "It would affect validation / serialization of a parent type that contains that dict (e.g. when `Model` is constructed in your first scenario).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2668009502",
+      "claim": "WithConfig on a dict would affect JSON schema generation for that dict or models containing it, by setting json_schema_extra in the ConfigDict",
+      "lane": "schema",
+      "status": "live",
+      "evidence_quote": "It would likewise affect JSON schema generation for that dict, or models containing it. (by setting `json_schema_extra` in the ConfigDict if nothing else)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2668050582",
+      "claim": "Model.c would be evaluated according to the config of Model, which is not set.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "Model.c would be evaluated according to the config of Model, which is not set.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2668050582",
+      "claim": "The default extra behavior is forbid.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "I believe the default then is to forbid.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2668050582",
+      "claim": "If a dict was passed to Model.a, that dict would be validated with extra='allow'.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "If a dict was passed to Model.a, then that dict would be validated with extra='allow'",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2668050582",
+      "claim": "If a dict was passed to model.b, that dict would be validated with extra='forbid'.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "if a dict was passed to model.b, then that dict would be validated with extra='forbid'.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2668050582",
+      "claim": "Depending on the config, the JSON schema of Model.a and Model.b could be affected, but in this example they are not.",
+      "lane": "schema",
+      "status": "live",
+      "evidence_quote": "Depending on the config, it's possible the JSON schema of Model.a and Model.b would also be affected, but in this example they are not.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2668071458",
+      "claim": "Some configuration values only make sense for models et al.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "some configuration values only make sense for models et al.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2668071458",
+      "claim": "Configuration values such as `json_schema_extra` are a convenience to be applied to all the fields of the model.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "configuration values (such as `json_schema_extra`) are there as a convenience, to be applied to all the fields of the model.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2668071458",
+      "claim": "Pydantic provides an option to set this behavior on the field.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "Pydantic provides an option to set this behavior on the field.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2668086718",
+      "claim": "Setting `title`, `description` and `json_schema_extra` does not change the model's JSON schema.",
+      "lane": "schema",
+      "status": "live",
+      "evidence_quote": "setting `title`, `description` and `json_schema_extra` don't appear to change my model's json schema at all:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2668096246",
+      "claim": "When using TypeAdapter on a dataclass Model with a field of type D, the generated JSON schema for D is an object with only \"type\": \"object\".",
+      "lane": "typeadapter",
+      "status": "live",
+      "evidence_quote": "#       \\\"type\\\": \\\"object\\\"",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:2668107902",
+      "claim": "When using BaseModel with a field of type D, Model.model_json_schema() produces the same schema as the TypeAdapter case, with no title or description.",
+      "lane": "model",
+      "status": "live",
+      "evidence_quote": "print(json.dumps(Model.model_json_schema(), indent=2))\n# same as above, no title, no description",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:2668117207",
+      "claim": "This is due to a bug in how we handle PEP 695 type aliases.",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "This is due to a bug in how we handle PEP 695 type aliases.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:2668117207",
+      "claim": "In 2.11, the example when `D` is used a field works, but seems like the `TypeAdapter` example is still not working as expected",
+      "lane": "typealias",
+      "status": "live",
+      "evidence_quote": "In 2.11, the example when `D` is used a field works, but seems like the `TypeAdapter` example is still not working as expected",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:2668292143",
+      "claim": "In 2.11, we eagerly unpack PEP 695 type aliases when collecting the fields of the class.",
+      "lane": "typealias",
+      "status": "live",
+      "evidence_quote": "In 2.11, we eagerly unpack PEP 695 type aliases when collecting the fields of the class.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:2668292143",
+      "claim": "Field collection: for each field, we merge all the `Field()` functions together to get a single `FieldInfo` instance, holding all the attributes.",
+      "lane": "field",
+      "status": "live",
+      "evidence_quote": "Field collection: for each field, we merge all the `Field()` functions together to get a single `FieldInfo` instance, holding all the attributes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2668292143",
+      "claim": "Core schema generation: this is where we analyze the type hint to understand how validation/serialization/JSON Schema generation should be applied.",
+      "lane": "core",
+      "status": "live",
+      "evidence_quote": "Core schema generation: this is where we analyze the type hint to understand how validation/serialization/JSON Schema generation should be applied.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:2668292143",
+      "claim": "If `Test` is left unpacked, it is hard for us to apply `alias` to the field later during the second step.",
+      "lane": "field",
+      "status": "live",
+      "evidence_quote": "If `Test` is left unpacked, it is hard for us to apply `alias` to the field later during the second step.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:2668292143",
+      "claim": "we would have to disallow using `alias`, `default`, `default_factory` and such inside type aliases, which would be breaking.",
+      "lane": "metadata",
+      "status": "live",
+      "evidence_quote": "we would have to disallow using `alias`, `default`, `default_factory` and such inside type aliases, which would be breaking.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:2668664812",
+      "claim": "Define clearly that\n- fields are a property of the model they are on",
+      "lane": "design",
+      "status": "live",
+      "evidence_quote": "Define clearly that\n- fields are a property of the model they are on",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "comment:2668664812",
+      "claim": "Define that\n- TypeAlias types define a new named model",
+      "lane": "design",
+      "status": "live",
+      "evidence_quote": "Define that\n- TypeAlias types define a new named model",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-24",
+      "source_message_id": "comment:2668664812",
+      "claim": "`type CoolField = Annotated[str, Field()]` is actually a bad construction.",
+      "lane": "design",
+      "status": "live",
+      "evidence_quote": "`type CoolField = Annotated[str, Field()]` is actually a bad construction.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-25",
+      "source_message_id": "comment:2669252428",
+      "claim": "The current issue is being closed.",
+      "lane": "issue",
+      "status": "live",
+      "evidence_quote": "Closing this one for now.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

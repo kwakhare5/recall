@@ -1,0 +1,140 @@
+{
+  "slug": "fastapi__fastapi__pr-2078",
+  "url": "https://github.com/fastapi/fastapi/pull/2078",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:704908171",
+      "claim": "adds support for query parameter serialization styles",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "It adds support for query parameter serialization styles (see: https://swagger.io/docs/specification/serialization/).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:768992629",
+      "claim": "Replace the simple split with the csv module to parse query parameter values (e.g., use `value = list(csv.reader([value], delimiter=delimiter))[0]`).",
+      "lane": "parsing",
+      "status": "live",
+      "evidence_quote": "the easiest way to handle it is to reuse built-in `csv` python module and replace:\r\n\r\n```python\r\nvalue = value.split(delimiter)\r\n```\r\nwith\r\n```python\r\nvalue = list(csv.reader([value], delimiter=delimiter))[0]\r\n```",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "review_comment:795656806",
+      "claim": "the two conditions should be merged into a single if statement",
+      "lane": "refactor",
+      "status": "live",
+      "evidence_quote": "Yes",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "review_comment:796071757",
+      "claim": "the walrus operator will not be used because fastapi aims to be compatible with python 3.6+",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "that's true but AFAIK FastAPI tries to be compatible with python 3.6+ so I guess walrus is out of the question.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:4293112331",
+      "claim": "adds support for OpenAPI query parameter serialization styles (`explode` and `style`) to FastAPI, enabling custom delimiters for array query parameters when `explode=False`",
+      "lane": "openapi",
+      "status": "live",
+      "evidence_quote": "This PR adds support for OpenAPI query parameter serialization styles (`explode` and `style`) to FastAPI, enabling custom delimiters (comma, space, pipe) for array query parameters when `explode=False`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:4293112331",
+      "claim": "adds `QueryStyle` enum with form, space_delimited, and pipe_delimited options",
+      "lane": "enum",
+      "status": "live",
+      "evidence_quote": "Adding `QueryStyle` enum with form, space_delimited, and pipe_delimited options",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:4293112331",
+      "claim": "extends `Query()` with `style` and `explode` parameters defaulting to backward-compatible values",
+      "lane": "query",
+      "status": "live",
+      "evidence_quote": "Extending `Query()` with `style` and `explode` parameters (defaulting to backward-compatible values)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:4293112331",
+      "claim": "parses delimited values using Python's `csv.reader` when `explode=False`",
+      "lane": "parsing",
+      "status": "live",
+      "evidence_quote": "Parsing delimited values using Python's `csv.reader` when `explode=False`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:4526250063",
+      "claim": "I want to implement a few big refactors and features that might interact with this logic.",
+      "lane": "refactor",
+      "status": "live",
+      "evidence_quote": "I want to implement a few big refactors and features that might interact with this logic.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:4526250063",
+      "claim": "Given I have to do these refactors soon, the risk of issues from edge cases touched by this is currently not worth it.",
+      "lane": "risk",
+      "status": "live",
+      "evidence_quote": "Given I have to do these refactors soon, the risk of issues from edge cases touched by this is currently not worth it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:4526250063",
+      "claim": "I have left many PRs open for too long, which is not useful or clear either.",
+      "lane": "pr management",
+      "status": "live",
+      "evidence_quote": "but then I have left many PRs open for too long, which is not useful or clear either.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:4526250063",
+      "claim": "I will close this PR now to keep things clean.",
+      "lane": "close",
+      "status": "live",
+      "evidence_quote": "So, I'll close this one for now to keep things clean.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

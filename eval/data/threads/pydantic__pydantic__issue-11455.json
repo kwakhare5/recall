@@ -1,0 +1,137 @@
+{
+  "slug": "pydantic__pydantic__issue-11455",
+  "url": "https://github.com/pydantic/pydantic/issues/11455",
+  "repo": "pydantic/pydantic",
+  "kind": "github_issue",
+  "title": "Allow a WithConfig Annotation",
+  "author": "@jwhitaker-gridcog",
+  "date": "2025-02-18",
+  "messages": [
+    {
+      "external_message_id": "issue:2859374857",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-18T05:21:06+00:00",
+      "body": "### Initial Checks\n\n- [x] I have searched Google & GitHub for similar requests and couldn't find anything\n- [x] I have read and followed [the docs](https://docs.pydantic.dev) and still think this feature is missing\n\n### Description\n\nI'd like to be able to configure model config in an Annotation. In particular when used as a type alias:\n\n```py\ntype DictOfJunk  = Annotated[\n  dict[str, Any],\n  pydantic.WithConfig(extra='allow')\n]\n```\n\nIs this possible? My use case is that I'm constructing my models as native python data structures, then validating with a pydantic.TypeAdaptor on my roots. This works great, but I have no way to pass model config in situations like the above.\n\nPatching seemed slightly non-trivial, the logic in TypeAdaptor._type_has_config would need to change to look at annotations, and there might be other related assumptions hiding around the place. \n\n### Affected Components\n\n- [ ] [Compatibility between releases](https://docs.pydantic.dev/changelog/)\n- [ ] [Data validation/parsing](https://docs.pydantic.dev/concepts/models/#basic-model-usage)\n- [ ] [Data serialization](https://docs.pydantic.dev/concepts/serialization/) - `.model_dump()` and `.model_dump_json()`\n- [ ] [JSON Schema](https://docs.pydantic.dev/concepts/json_schema/)\n- [ ] [Dataclasses](https://docs.pydantic.dev/concepts/dataclasses/)\n- [x] [Model Config](https://docs.pydantic.dev/concepts/config/)\n- [ ] [Field Types](https://docs.pydantic.dev/api/types/) - adding or changing a particular data type\n- [ ] [Function validation decorator](https://docs.pydantic.dev/concepts/validation_decorator/)\n- [ ] [Generic Models](https://docs.pydantic.dev/concepts/models/#generic-models)\n- [ ] [Other Model behaviour](https://docs.pydantic.dev/concepts/models/) - `model_construct()`, pickling, private attributes, ORM mode\n- [ ] [Plugins](https://docs.pydantic.dev/) and integration with other tools - mypy, FastAPI, python-devtools, Hypothesis, VS Code, PyCharm, etc."
+    },
+    {
+      "external_message_id": "comment:2665166237",
+      "author": "@Viicos",
+      "posted_at": "2025-02-18T10:09:04+00:00",
+      "body": "What does it mean for a plain `dict[str, Any]` to have extra values allowed? `extra` is a configuration value that only makes sense in the context of a model or model-like structure (e.g. dataclasses, typed dictionaries)."
+    },
+    {
+      "external_message_id": "comment:2665613953",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-18T12:45:09+00:00",
+      "body": "My intention is that it is attached to the TypeAliasType in such a way that it would affect the generated schema of other things that pull in that field. This would be analogous to  `@with_config` on a TypedDict, or similar to WithJsonSchema used as an annotation in the same way as my example (which works now btw)"
+    },
+    {
+      "external_message_id": "comment:2665653273",
+      "author": "@Viicos",
+      "posted_at": "2025-02-18T13:01:51+00:00",
+      "body": "But your type alias is meant to be used as a single annotation. What should happen in this case:\n\n```python\ntype DictOfJunk  = Annotated[\n  dict[str, Any],\n  pydantic.WithConfig(extra='allow')\n]\n\ntype OtherDictOfJunk = Annotated[\n  dict[str, Any],\n  pydantic.WithConfig(extra='forbid')\n]\n\nclass Model(BaseModel):\n    a: DictOfJunk\n    b: OtherDictOfJunk\n\nModel(a=..., b=..., c='extra')  # allow? forbid?\n```\n\n?"
+    },
+    {
+      "external_message_id": "comment:2665711570",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-18T13:25:18+00:00",
+      "body": "As per https://docs.pydantic.dev/latest/concepts/config/#configuration-propagation\n\n> Note that when using types that support configuration as field annotations on other types, configuration will not be propagated. In the following example, each model has its own \"configuration boundary\" \n\nSo each field would have independent config.\n\nYour situation is orthogonal this feature: you could construct your example today with typeddicts or dataclasses with differing config just as easily."
+    },
+    {
+      "external_message_id": "comment:2665967981",
+      "author": "@Viicos",
+      "posted_at": "2025-02-18T15:00:30+00:00",
+      "body": "Ok so you mean the following?:\n\n```python\nclass Model(BaseModel):\n    a: int\n\n    model_config = {'extra': 'forbid'}\n\n\ntype ModelAllow = Annotated[Model, WithConfig(extra='allow')\n\nclass Main(BaseModel):\n    model: ModelAllow\n\nMain(model={'a': 1, 'extra_allowed_value': 'test'})\n```\n\n(the `dict` type doesn't have config, only models, dataclasses and typed dictionaries)."
+    },
+    {
+      "external_message_id": "comment:2667304403",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T01:35:46+00:00",
+      "body": "Nope, sorry was on mobile before so couldn't fully flesh out what I was claiming.\n\n<details><summary>\nYour first scenario of\n</summary>\n\n```py\ntype DictOfJunk  = Annotated[\n  dict[str, Any],\n  pydantic.WithConfig(ConfigDict(extra='allow'))\n]\n\ntype OtherDictOfJunk = Annotated[\n  dict[str, Any],\n  pydantic.WithConfig(ConfigDict(extra='forbid'))\n]\n\nclass Model(BaseModel):\n    a: DictOfJunk\n    b: OtherDictOfJunk\n\nModel(a=..., b=..., c='extra')  # allow? forbid?\n```\n\n</details>\n\nSeems exactly equivalent to\n\n```py\n\n@with_config(extra='allow')\n@dataclass\nclass DCOfJunk:\n  pass\n\n@with_config(extra='forbid')\n@dataclass\nclass DCOfNoJunk:\n  pass\n\nclass Model(BaseModel):\n  a: DCOfJunk\n  b: DCOfNoJunk\n\nModel(a=..., b=..., c='extra')  # allow? forbid?\n```\n\nIt's possible to create this today, I assume it works according to the docs I quoted around configuration boundaries.\n\nGiven this situation can already exist, I would simply expect `type SomeType = Annotated[dict, WithConfig()]` to behave the same way.\n\n----\n\n<details>\n<summary>Your second scenario is looking at something different.</summary>\n\n```py\nclass Model(BaseModel):\n    a: int\n\n    model_config = {'extra': 'forbid'}\n\n\ntype ModelAllow = Annotated[Model, WithConfig(extra='allow')\n\nclass Main(BaseModel):\n    model: ModelAllow\n\nMain(model={'a': 1, 'extra_allowed_value': 'test'})\n```\n\n</details>\n\nYou seem to be asking - \"what happens if you try to add config to something that's already got config?\"\n\nAgain, though, this can already be done with Pydantic, regardless of this proposal.\n\n```py\n@with_config(ConfigDict(extra='allow'))\nclass Model(BaseModel):\n  a: int\n\n  model_config = {'extra': 'forbid'}\n```\n\n```py\n@with_config(ConfigDict(extra='allow'))\n@dataclass\nclass DC:\n  a: int\n  __pydantic_config__ = ConfigDict(extra='forbid')\n```\n\nAs above - these situations can already be constructed. Assuming the existing behaviour is sound, desired, and intentional, I'd assume a WithConfig annotation could behave the same way. If the existing behaviour is arbitrary then perhaps there's more freedom in how WithConfig could behave here.\n\nAnother existing thing we can do now with regards to overriding config is to specify it on a TypeAdapter:\n\n```py\n\n@with_config(ConfigDict(extra='allow'))\n@dataclass\nclass DC:\n  a: int\n\nta = TypeAdapter(DC, config=ConfigDict(extra='forbid'))\n```\n\nThat currently throws an error, on the bases that \"dataclasses can already contain a `config`, you should set one there instead of passing to TypeAdapter\". It would be reasonable to treat Annotated in the same way, though perhaps a bit fiddly."
+    },
+    {
+      "external_message_id": "comment:2667675547",
+      "author": "@Viicos",
+      "posted_at": "2025-02-19T07:01:58+00:00",
+      "body": "> Given this situation can already exist, I would simply expect type SomeType = Annotated[dict, WithConfig()] to behave the same way.\n\nBut as I mentioned, there's no such thing as a config for dicts (or any other primitive type). What would it mean for a dict to allow/forbid extra values?"
+    },
+    {
+      "external_message_id": "comment:2668009502",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T09:15:58+00:00",
+      "body": "> But as I mentioned, there's no such thing as a config for dicts (or any other primitive type). What would it mean for a dict to allow/forbid extra values?\n\nIt would affect validation / serialization of a parent type that contains that dict (e.g. when `Model` is constructed in your first scenario).\n\nIt would likewise affect JSON schema generation for that dict, or models containing it. (by setting `json_schema_extra` in the ConfigDict if nothing else)"
+    },
+    {
+      "external_message_id": "comment:2668024894",
+      "author": "@Viicos",
+      "posted_at": "2025-02-19T09:22:29+00:00",
+      "body": "> It would affect validation / serialization of a parent type that contains that dict (e.g. when `Model` is constructed in your first scenario).\n\nWell then my first issue stands still, what should happen here?:\n\n```python\ntype DictOfJunk  = Annotated[\n  dict[str, Any],\n  pydantic.WithConfig(extra='allow')\n]\n\ntype OtherDictOfJunk = Annotated[\n  dict[str, Any],\n  pydantic.WithConfig(extra='forbid')\n]\n\nclass Model(BaseModel):\n    a: DictOfJunk\n    b: OtherDictOfJunk\n\nModel(a=..., b=..., c='extra')  # allow? forbid?\n```\n"
+    },
+    {
+      "external_message_id": "comment:2668050582",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T09:32:38+00:00",
+      "body": "Model.c would be evaluated according to the config of Model, which is not set. I believe the default then is to forbid.\n\nIf a dict was passed to Model.a, then that dict would be validated with extra='allow', Likewise if a dict was passed to model.b, then that dict would be validated with extra='forbid'.\n\nDepending on the config, it's possible the JSON schema of Model.a and Model.b would also be affected, but in this example they are not.\n\n---\n\nSome of the confusion might be coming because I picked a confusing example, what does it mean to fiddle with extra on a non-typeddict anyway? A better example might have been to set `json_schema_extra` or something with a clearer effect."
+    },
+    {
+      "external_message_id": "comment:2668071458",
+      "author": "@Viicos",
+      "posted_at": "2025-02-19T09:40:37+00:00",
+      "body": "> Some of the confusion might be coming because I picked a confusing example, what does it mean to fiddle with extra on a non-typeddict anyway?\n\nIndeed, some configuration values only make sense for models et al.\n\nMore generally, configuration values (such as `json_schema_extra`) are there as a convenience, to be applied to all the fields of the model. But in almost all cases, Pydantic provides an option to set this behavior on the field. For instance, with `json_schema_extra`:\n\n```python\ntype DictOfJunk  = Annotated[\n  dict[str, Any],\n  Field(json_schema_extra=...),\n]\n```\n\n"
+    },
+    {
+      "external_message_id": "comment:2668086718",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T09:46:49+00:00",
+      "body": "I don't think that's right though - I don't want to set behaviour on a field of type MyDict, I want to set it on the type MyDict itself.\n\nFor example, setting `title`, `description` and `json_schema_extra` don't appear to change my model's json schema at all:\n```py\nimport pydantic\n\ntype D = Annotated[\n\tdict[str, Any],\n\tpydantic.Field(title='Title', description='Really?', json_schema_extra=lambda d: d.setdefault('description', 'yo')),\n]\n\nta = pydantic.TypeAdapter(D)\nprint(ta.json_schema())\n# {'type': 'object'}\n```"
+    },
+    {
+      "external_message_id": "comment:2668096246",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T09:50:36+00:00",
+      "body": "Pushing the distinction further:\n\n```py\ntype D = Annotated[\n\tdict[str, Any],\n\tpydantic.Field(title='Title', description='Really?', json_schema_extra=lambda d: d.setdefault('description', 'yo')),\n]\n@dataclass\nclass Model:\n\td: D\n\nta2 = pydantic.TypeAdapter(Model)\nprint(json.dumps(ta2.json_schema(), indent=2))\n# {\n#   \"$defs\": {\n#     \"D\": {\n#       \"type\": \"object\"\n#     }\n#   },\n#   \"properties\": {\n#     \"d\": {\n#       \"$ref\": \"#/$defs/D\"\n#     }\n#   },\n#   \"required\": [\n#     \"d\"\n#   ],\n#   \"title\": \"Model\",\n#   \"type\": \"object\"\n# }\n```"
+    },
+    {
+      "external_message_id": "comment:2668107902",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T09:54:30+00:00",
+      "body": "And just to remove any claims of strangeness with dataclasses and type adapters:\n\n```py\nclass Model(pydantic.BaseModel):\n\td: D\n\nprint(json.dumps(Model.model_json_schema(), indent=2))\n# same as above, no title, no description\n```"
+    },
+    {
+      "external_message_id": "comment:2668117207",
+      "author": "@Viicos",
+      "posted_at": "2025-02-19T09:58:11+00:00",
+      "body": "This is due to a bug in how we handle PEP 695 type aliases. In 2.11, the example when `D` is used a field works, but seems like the `TypeAdapter` example is still not working as expected, so I'll investigate further.\n\nAssuming this bug isn't present, does it fulfills your needs?"
+    },
+    {
+      "external_message_id": "comment:2668164533",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T10:10:56+00:00",
+      "body": "I'm not sure - with 2.11.0a2, I get the stuff applied to the fields, but the type is not pulled out to $defs any more:\n \n```py\nclass Model(pydantic.BaseModel):\n\td: D\n\td2: D\n```\n\n```\n{\n  \"properties\": {\n    \"d\": {\n      \"additionalProperties\": true,\n      \"description\": \"Really?\",\n      \"title\": \"Title\",\n      \"type\": \"object\"\n    },\n    \"d2\": {\n      \"additionalProperties\": true,\n      \"description\": \"Really?\",\n      \"title\": \"Title\",\n      \"type\": \"object\"\n    }\n  },\n  \"required\": [\n    \"d\",\n    \"d2\"\n  ],\n  \"title\": \"Model\",\n  \"type\": \"object\"\n}\n```\n\nIf it's not pulled out to a $def and not available on a TypeAdaptor(D), that makes me feel like it's probably only affecting Model fields of type D, and not D itself. That's just speculation though...\n\nIn addition, the literal title `\"D\"` is completely omitted from the schema. Again this makes me feel like maybe now we're throwing away the metadata of the type alias completely and just peeking into its contents instead. \n\n---\n\nMy expected behaviour here would be:\n```js\n{\n  \"$defs\": {\n    \"D\": {\n      \"type\": \"object\"\n      \"title\": \"Title\",\n      \"description\": \"Really?\",\n      \"additionalProperties\": true\n    }\n  },\n  \"properties\": {\n    \"d_field\": {\n      \"$ref\": \"#/$defs/D\"\n    },\n    \"d2_field\": {\n      \"$ref\": \"#/$defs/D\"\n    }\n  },\n  \"required\": [\n    \"d_field\",\n    \"d2_field\"\n  ],\n  \"title\": \"Model\",\n  \"type\": \"object\"\n}\n```"
+    },
+    {
+      "external_message_id": "comment:2668228909",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T10:35:42+00:00",
+      "body": "The distinction between model prop and field prop is key here. The newest jsonschema spec says specifically:\n> The \"$ref\" keyword is an applicator that is used to reference a statically identified schema. Its results are the results of the referenced schema. **Note that this definition of how the results are determined means that other keywords can appear alongside of \"$ref\" in the same schema object.** \n\nAnd OpenAPI 3.1 specifically allows certain fields alongside $ref - https://swagger.io/specification/#reference-object\n\n---\n\nGiven the above, I'll try and construct another example with this feature:\n\n```py\nimport pydantic\n\ntype D = Annotated[\n\tdict[str, Any],\n\tpydantic.WithConfig(title='D comes after C'),\n]\n\nclass Model(pydantic.BaseModel):\n\tbig_d: D = pydantic.Field(title='This is the big d.')\n\tlittle_d: D = pydantic.Field(title='This is the little d.')\n\tplain_d: D\n\nprint(json.dumps(Model.model_json_schema(), indent=2))\n```\n\nExpected schema:\n```js\n{\n  \"$defs\": {\n    \"D\": { // <-- pydantic 2.11 is missing this entire definition\n      \"type\": \"object\",\n      \"title\": \"D comes after C\" // <-- pydantic 2.10 is missing this prop\n    }\n  },\n  \"properties\": {\n    \"big_d\": {\n      \"$ref\": \"#/$defs/D\",\n      \"title\": \"This is the big d.\"\n    },\n    \"little_d\": {\n      \"$ref\": \"#/$defs/D\",\n      \"title\": \"This is the little d.\"\n    },\n    \"plain_d\": {\n      \"$ref\": \"#/$defs/D\"\n    }\n  },\n  \"required\": [\n    \"big_d\",\n    \"little_d\",\n    \"plain_d\"\n  ],\n  \"title\": \"Model\",\n  \"type\": \"object\"\n}\n```\n\n<details><summary>Pydantic 2.11 is making a bit of a mess here because it's unable to pull out to a $ref.</summary>\n\n```js\n{\n  \"properties\": {\n    \"big_d\": {\n      \"additionalProperties\": true,\n      \"title\": \"This is the big d.\",\n      \"type\": \"object\"\n    },\n    \"little_d\": {\n      \"additionalProperties\": true,\n      \"title\": \"This is the little d.\",\n      \"type\": \"object\"\n    },\n    \"plain_d\": {\n      \"additionalProperties\": true,\n      \"title\": \"D comes after C\", // shouldn't be here, not a field prop\n      \"type\": \"object\"\n    }\n  },\n  \"required\": [\n    \"big_d\",\n    \"little_d\",\n    \"plain_d\"\n  ],\n  \"title\": \"Model\",\n  \"type\": \"object\"\n}\n```\n\n</summary>"
+    },
+    {
+      "external_message_id": "comment:2668292143",
+      "author": "@Viicos",
+      "posted_at": "2025-02-19T10:58:04+00:00",
+      "body": "Unfortunately this will be hard to support. In 2.11, we eagerly unpack PEP 695 type aliases when collecting the fields of the class. This is required because model building is roughly done in two steps:\n- Field collection: for each field, we merge all the `Field()` functions together to get a single `FieldInfo` instance, holding all the attributes.\n- Core schema generation: this is where we analyze the type hint to understand how validation/serialization/JSON Schema generation should be applied.\n\nThe thing is, while _not_ unpacking type aliases could work (in fact we had a [proposed fix](https://github.com/pydantic/pydantic/pull/10913) that left them untouched), this doesn't play well when some field specific metadata (e.g. `default`, `alias`) is used:\n\n```python\ntype Test = Annotated[int, Field(alias='b')]\n\nclass Model(BaseModel):\n    t: Test\n```\n\nIf `Test` is left unpacked, it is hard for us to apply `alias` to the field later during the second step.\n\nI believe there could be a way to avoid unpacking these type aliases (it would work for metadata such as `title`, `description`) but we would have to disallow using `alias`, `default`, `default_factory` and such inside type aliases, which would be breaking.\n\nI don't have a satisfying solution for now, I'll try to think about a way to support the behavior you want (i.e. keeping aliases as defs), but I can't guarantee anything."
+    },
+    {
+      "external_message_id": "comment:2668664812",
+      "author": "@jwhitaker-gridcog",
+      "posted_at": "2025-02-19T13:30:58+00:00",
+      "body": "Thanks for the detailed explanation!\nMy naive user suggestion might be..\nDefine clearly that\n- fields are a property of the model they are on\n- TypeAlias types define a new named model\n\nWith those definitions and purposes, I think that would imply that\n`type CoolField = Annotated[str, Field()]` is actually a bad construction.\nUsers could just do `CoolField = Annotated[str, Field()]` if they wanted a reusable Field to attach to stuff.\n\nThis would of course beg the question of how to configure TypeAliasTypes if you shouldn't stick Fields on them.. And I might point to this very issue thread as a suggestion :)\n"
+    },
+    {
+      "external_message_id": "comment:2669252428",
+      "author": "@Viicos",
+      "posted_at": "2025-02-19T17:07:17+00:00",
+      "body": "I opened [this issue](https://github.com/pydantic/pydantic/issues/11467) to discuss it further. Closing this one for now."
+    }
+  ]
+}

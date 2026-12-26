@@ -1,0 +1,137 @@
+{
+  "slug": "langchain-ai__langchain__issue-30667",
+  "url": "https://github.com/langchain-ai/langchain/issues/30667",
+  "repo": "langchain-ai/langchain",
+  "kind": "github_issue",
+  "title": "core: leak when using object member in a `RunnableSequence`",
+  "author": "@maxfriedrich",
+  "date": "2025-04-04",
+  "messages": [
+    {
+      "external_message_id": "issue:2972305194",
+      "author": "@maxfriedrich",
+      "posted_at": "2025-04-04T12:54:05+00:00",
+      "body": "### Checked other resources\n\n- [x] I added a very descriptive title to this issue.\n- [x] I searched the LangChain documentation with the integrated search.\n- [x] I used the GitHub search to find a similar question and didn't find it.\n- [x] I am sure that this is a bug in LangChain rather than my code.\n- [x] The bug is not resolved by updating to the latest stable version of LangChain (or the specific integration package).\n\n### Example Code\n\n```python\nimport gc\n\nfrom langchain_core.runnables import (\n    RunnableLambda,\n    RunnablePassthrough,\n)\n\n\ndef log_memory_usage():\n    gc.collect()\n    objs = gc.get_objects()\n    print(f\"Total objects: {len(objs)}\")\n\n\nclass ThingWithRunnable:\n    def __init__(self, func):\n        self.func = func\n        self.runnable_lambda = RunnableLambda(func)\n        self.expensive = {i: [i] for i in range(1000000)}\n\n    def call(self, inputs):\n        return self.runnable_lambda.invoke(inputs)\n\n    def __del__(self):\n        print(\">>>> Cleaning up\")\n\n\ndef func(inp):\n    return {\"result\": \"ok\"}\n\n\ndef works():\n    thing = ThingWithRunnable(func)\n    thing.call({})\n\n\ndef works2():\n    thing = ThingWithRunnable(func)\n    (RunnableLambda(thing.func) | RunnablePassthrough()).invoke({})\n\n\ndef broken():\n    thing = ThingWithRunnable(func)\n    (thing.call | RunnablePassthrough()).invoke({})\n\n\ndef broken2():\n    thing = ThingWithRunnable(func)\n    (RunnableLambda(thing.call) | RunnablePassthrough()).invoke({})\n\n\nif __name__ == \"__main__\":\n    gc.freeze()\n    print(\"Works:\")\n    for _ in range(2):\n        works()\n        log_memory_usage()\n\n    print(\"Works 2:\")\n    for _ in range(2):\n        works2()\n        log_memory_usage()\n\n    print(\"Broken:\")\n    for _ in range(2):\n        broken()\n        log_memory_usage()\n\n    print(\"Broken 2:\")\n    for _ in range(2):\n        broken2()\n        log_memory_usage()\n```\n\n### Error Message and Stack Trace (if applicable)\n\n_No response_\n\n### Description\n\n(I created this first as a discussion but after giving it some more thought, I'm pretty sure it's a bug in langchain-core so I'm opening this issue)\n\nHi, we encountered a memory leak in our app and simplified it down to this. When creating a new RunnableSequence where a member of an object (thing.call) that invokes a Runnable is followed by something else like a RunnablePassthrough, the memory is not cleaned up.\n\nThere seems to be a reference to thing still held somewhere which is why the GC doesn't remove the object from memory.\n\nOutput:\n\n```\nWorks:\n>>>> Cleaning up\nTotal objects: 24670\n>>>> Cleaning up\nTotal objects: 24658\nWorks 2:\n>>>> Cleaning up\nTotal objects: 24936\n>>>> Cleaning up\nTotal objects: 24936\nBroken:\nTotal objects: 1024999\nTotal objects: 2025005\nBroken 2:\nTotal objects: 3025011\nTotal objects: 4025017\n```\n\nWhat I would expect: \"Cleaning up\" logged also in the \"broken\" versions, object counts don't increase by a lot\n\nIn our real app, we were able to work around it by creating two Runnables, the first with the object member and the second with further steps, and invoking them one after the other.\n\n### System Info\n\n```\nuv run python -m langchain_core.sys_info\n\nSystem Information\n------------------\n> OS:  Darwin\n> OS Version:  Darwin Kernel Version 24.3.0: Thu Jan  2 20:24:24 PST 2025; root:xnu-11215.81.4~3/RELEASE_ARM64_T6030\n> Python Version:  3.13.1 (main, Jan  5 2025, 06:22:40) [Clang 19.1.6 ]\n\nPackage Information\n-------------------\n> langchain_core: 0.3.50\n> langsmith: 0.3.24\n\nOptional packages not installed\n-------------------------------\n> langserve\n\nOther Dependencies\n------------------\n> httpx: 0.28.1\n> jsonpatch<2.0,>=1.33: Installed. No version info available.\n> langsmith-pyo3: Installed. No version info available.\n> langsmith<0.4,>=0.1.125: Installed. No version info available.\n> openai-agents: Installed. No version info available.\n> opentelemetry-api: Installed. No version info available.\n> opentelemetry-exporter-otlp-proto-http: Installed. No version info available.\n> opentelemetry-sdk: Installed. No version info available.\n> orjson: 3.10.16\n> packaging: 24.2\n> packaging<25,>=23.2: Installed. No version info available.\n> pydantic: 2.11.2\n> pydantic<3.0.0,>=2.5.2;: Installed. No version info available.\n> pydantic<3.0.0,>=2.7.4;: Installed. No version info available.\n> pytest: Installed. No version info available.\n> PyYAML>=5.3: Installed. No version info available.\n> requests: 2.32.3\n> requests-toolbelt: 1.0.0\n> rich: Installed. No version info available.\n> tenacity!=8.4.0,<10.0.0,>=8.1.0: Installed. No version info available.\n> typing-extensions>=4.7: Installed. No version info available.\n> zstandard: 0.23.0\n```"
+    },
+    {
+      "external_message_id": "comment:2779693358",
+      "author": "@eyurtsev",
+      "posted_at": "2025-04-04T20:42:18+00:00",
+      "body": "cc @sydney-runkle / @ccurme "
+    },
+    {
+      "external_message_id": "comment:2780863109",
+      "author": "@maxfriedrich",
+      "posted_at": "2025-04-05T15:41:02+00:00",
+      "body": "I dug around a bit more, the cause for this is the `@lru_cache` on `get_function_nonlocals` https://github.com/langchain-ai/langchain/pull/28131 https://github.com/langchain-ai/langchain/blob/30af9b8166fa5a28aa91fe77a15ba42c82d9b9e2/libs/core/langchain_core/runnables/utils.py#L412-L413\n\n`@lru_cache` holds on to the `Callable` argument forever like here: https://discuss.python.org/t/memoizing-methods-considered-harmful/24691.\n\nIf I comment out that decorator, my demo script works as expected. I would still consider this a bug, the cache should not strongly reference objects and keep them alive forever (or until 256 are created), what do you think?"
+    },
+    {
+      "external_message_id": "comment:3594685757",
+      "author": "@Allyyi",
+      "posted_at": "2025-12-01T06:07:46+00:00",
+      "body": "Hi team, I have read relavent discussions. My idea is we can try to use weak references like `weakref` for function caching. If there's no one actively working on this, I'd be happy to take this one. Could you please assign it to me?"
+    },
+    {
+      "external_message_id": "comment:3918479795",
+      "author": "@yaowubarbara",
+      "posted_at": "2026-02-18T04:10:43+00:00",
+      "body": "Hi, I'd like to work on this if no one else is actively on it. The root cause is clear @lru_cache on get_function_nonlocals holds strong references to Callable keys, so bound methods (and their associated objects) are kept alive until the cache evicts them. My plan is to replace the @lru_cache with a weakref-based cache that doesn't prevent GC. The tricky part is that bound methods can't be weakly referenced directly, so I'll need to handle that case, likely by skipping the cache for bound methods or keying on (id(func), ...) with a weak reference callback to clean up entries when the underlying object is collected.The change only affects caching strategy, the return value of get_function_nonlocals stays exactly the same, so wort case is a cache miss leading to recomputation, not incorrect results. Happy to open a draft PR for discussion."
+    },
+    {
+      "external_message_id": "comment:4048973866",
+      "author": "@antonio-mello-ai",
+      "posted_at": "2026-03-12T18:18:35+00:00",
+      "body": "Hi — I see the root cause has been identified (`@lru_cache` on `get_function_nonlocals` holding strong refs to callables) and a couple of people expressed interest but no PR has been submitted.\n\nI'd like to take a crack at this. My plan is to replace the `@lru_cache` with a `WeakValueDictionary`-based cache (or skip caching for bound methods entirely, since they can't be weakly referenced directly). Will look at the code and submit a PR shortly."
+    },
+    {
+      "external_message_id": "comment:4049493501",
+      "author": "@antonio-mello-ai",
+      "posted_at": "2026-03-12T19:35:04+00:00",
+      "body": "Could you assign me to this issue? I have a fix ready (replaced `@lru_cache` with `WeakKeyDictionary`), but the CI bot requires the PR author to be assigned to the linked issue. My PRs #35797 and #35798 were auto-closed by the bot for this reason."
+    },
+    {
+      "external_message_id": "comment:4059149906",
+      "author": "@antonio-mello-ai",
+      "posted_at": "2026-03-14T01:59:41+00:00",
+      "body": "Hi, I'd like to work on this issue. I've already submitted a fix (PR #35797) that replaces the `@lru_cache` on `get_function_nonlocals` with a `WeakKeyDictionary`-based cache, which was auto-closed due to missing assignment. The fix showed a 30% performance improvement on CodSpeed benchmarks. Happy to resubmit once assigned. Thanks\\!"
+    },
+    {
+      "external_message_id": "comment:4092885426",
+      "author": "@antonio-mello-ai",
+      "posted_at": "2026-03-19T19:49:58+00:00",
+      "body": "I'd like to work on this. I previously submitted a fix (PR #35797) that addressed the root cause — `@lru_cache` holding strong references to bound methods in `get_function_nonlocals`. The fix replaced it with a `WeakKeyDictionary`-based cache and CodSpeed confirmed +30.89% performance improvement. The PR was closed due to process (not assigned before opening). Happy to resubmit following the correct workflow."
+    },
+    {
+      "external_message_id": "comment:4663686346",
+      "author": "@goingforstudying-ctrl",
+      "posted_at": "2026-06-09T20:22:28+00:00",
+      "body": "I would like to work on this issue.\n\n**Root cause:** `@lru_cache(maxsize=256)` on `get_function_nonlocals` in `libs/core/langchain_core/runnables/utils.py` holds strong references to `Callable` keys, including bound methods. When a bound method is used in a `RunnableLambda` or `RunnableSequence` pipe chain, the cache prevents GC of the object the method is bound to, causing the memory leak described in the reproduction script.\n\n**Proposed approach:**\n\n1. Replace `@lru_cache` with a weak-reference-based cache. Since bound methods can not be weakly referenced directly (Python limitation), I will use a two-tier strategy:\n   - For plain functions/unbound methods: key on `id(func)` with a `WeakValueDictionary` (or similar) so cache entries do not prevent GC.\n   - For bound methods: key on `(id(func.__self__), hash(func.__func__))` and use `weakref.ref(func.__self__)` with a callback that removes the cache entry when the owning object is collected, preventing the leak.\n\n2. The return value of `get_function_nonlocals` will remain identical — only the caching strategy changes. In the worst case (cache miss for bound methods after GC), the function recomputes the nonlocals, which is inexpensive compared to the memory leak.\n\n3. Add a unit test in `libs/core/tests/unit_tests/runnables/test_utils.py` (or a new leak test) that:\n   - Creates a `ThingWithRunnable` object with a large payload\n   - Chains its bound method via `RunnableLambda(foo.call) | RunnablePassthrough`\n   - Invokes the chain, drops the reference, forces GC\n   - Asserts the object was collected (via `weakref.ref` check or similar)\n\n4. Run the existing test suite to ensure no regressions in nonlocals detection.\n\nCould you assign this issue to me? I will open a PR with `Fixes #30667` once assigned."
+    },
+    {
+      "external_message_id": "comment:4671632570",
+      "author": "@lamjingba-thingom29",
+      "posted_at": "2026-06-10T15:03:35+00:00",
+      "body": "I've submitted a fix for this: PR #38020.\n\n**Root cause:** `@lru_cache(maxsize=256)` on `get_function_nonlocals` holds strong references to bound methods, preventing garbage collection of enclosing objects.\n\n**Fix:** Removed the `@lru_cache` decorator. The function is called at most once per `RunnableLambda` instance (since `deps` is `@functools.cached_property`), so cross-instance caching isn't needed.\n\n**Verification:** Added a regression test (`test_get_function_nonlocals_no_memory_leak`) that confirms bound-method-hosting objects are properly freed after going out of scope."
+    },
+    {
+      "external_message_id": "comment:4781894004",
+      "author": "@maitriupadhyay03-cell",
+      "posted_at": "2026-06-23T17:41:32+00:00",
+      "body": "Hey maintainers, I'd like to take this one if possible. I went through the thread and the original reporter's analysis, and I agree the `@lru_cache` on `get_function_nonlocals` is the culprit — it holds strong refs to bound method keys which keeps the whole object alive way longer than it should. My take is that just removing the decorator is the cleanest fix here, since `deps` on `RunnableLambda` is already a `cached_property`, so the function only runs once per instance anyway — the cross-instance cache isn't really buying anything. The `WeakKeyDictionary` approach others tried is harder than it looks because bound methods can't be directly weakly referenced, so I'd rather not introduce that complexity when a simple removal works. I'll add a proper regression test with `gc` and `weakref.ref` to actually verify the object gets collected, and drop a small comment at the call site explaining why there's no cache — so nobody adds it back by accident later. Would love to be assigned. Thanks!"
+    },
+    {
+      "external_message_id": "comment:4918599426",
+      "author": "@wuisabel-gif",
+      "posted_at": "2026-07-08T19:44:20+00:00",
+      "body": "Looked into this and I'm pretty sure the root cause is the `@lru_cache(maxsize=256)` on `get_function_nonlocals`. It keeps a strong reference to whatever callable you pass as the key. So when a bound method like `thing.call` gets wrapped in a `RunnableLambda`, computing `.deps`/`.config_specs` calls `get_function_nonlocals(thing.call)`, and the cache holds onto the method — and through `__self__`, the object itself, until that entry finally gets evicted. That's the leak.\n\nI've got a fix and a regression test ready, but I noticed there are already a couple of PRs for this (#35296, #38528), so I wanted to check the approach before opening another one.\n\nBoth of those bypass the cache only for `inspect.ismethod`. That fixes the repro, but I think it misses the general case: anything else that isn't technically a method but still holds a heavy object: a `functools.partial`, a callable class instance which gets cached strongly and leaks the same way.\n\nSo instead of special-casing methods, I swapped the `lru_cache` for a `weakref.WeakKeyDictionary`. No entry pins its key, whatever the callable type. Plain functions still cache fine, bound methods and partials don't outlive their `RunnableLambda`, and builtins (not weakly referenceable) just fall through to an uncached compute. I checked that the bound object gets freed by refcounting alone, without needing `gc.collect()`.\n\nDoes that direction sound reasonable? If so I'd be glad to be assigned and put the PR up.\n"
+    },
+    {
+      "external_message_id": "comment:5322771494",
+      "author": "@morning-verlu",
+      "posted_at": "2026-08-18T02:34:12+00:00",
+      "body": "I'd like to work on this. The root cause is clear: `@lru_cache(maxsize=256)` on `get_function_nonlocals` holds strong references to `Callable` keys (bound methods), preventing GC of enclosing objects.\n\nProposed fix:\n1. Remove the `@lru_cache` decorator entirely — since `deps` on `RunnableLambda` is already a `@functools.cached_property`, the function runs at most once per instance, so the cross-instance cache is unnecessary.\n2. Add a regression test using `gc` + `weakref.ref` to verify the object gets collected.\n\nThis avoids the complexity of `WeakKeyDictionary` (bound methods can't be directly weakly referenced). Happy to implement once assigned."
+    },
+    {
+      "external_message_id": "comment:5355790866",
+      "author": "@gaoanze888",
+      "posted_at": "2026-08-20T12:19:43+00:00",
+      "body": "Most of this is already fixed on `master`, but one shape still leaks — and there is an open PR\n(#35296) that closes exactly that remaining shape. Connecting the two in case it helps prioritise it.\n\n**`gc.get_objects()` counts don't settle this**, so I measured with `weakref` instead: build the object,\nexercise it, drop the reference, `gc.collect()`, then check whether the weakref is dead. On\n`upstream/master` (`3478c28ef`), three instances per scenario:\n\n| scenario | instances still alive |\n| --- | --- |\n| `thing.call({})` directly (the `works` case) | 0/3 |\n| `RunnablePassthrough() \\| thing.runnable_lambda` then `invoke` (the `broken` case) | 0/3 |\n| same, then reading `.config_specs` | 0/3 |\n| **`RunnableLambda(thing.call)`** (a *bound method*) then reading `.config_specs` | **3/3** |\n\nSo the original report's `broken`/`broken2` paths no longer retain the object — running the snippet\nfrom the description verbatim on `master` prints `>>>> Cleaning up` in every section and the object\ncount plateaus at 1559. What remains is narrower: wrapping a **bound method** and then touching\nanything that consumes `.deps`.\n\n**Why that last one still leaks.** `RunnableLambda.deps` calls `get_function_nonlocals`, which is\ndecorated with `@lru_cache(maxsize=256)`. The cache key is the function object, so for a bound method\nit holds a strong reference to the instance — and the cache never hits anyway, because each\n`thing.call` attribute access creates a fresh bound-method object.\n\n**#35296 fixes precisely this.** It splits the function into a public dispatcher that skips the cache\nfor `inspect.ismethod(func)` and a private cached path for plain functions. I applied its approach to\ncurrent `master` and re-ran the same matrix:\n\n| scenario | `master` | with #35296's approach |\n| --- | --- | --- |\n| direct `invoke` | 0/3 | 0/3 |\n| in a sequence, `invoke` | 0/3 | 0/3 |\n| in a sequence, `.config_specs` | 0/3 | 0/3 |\n| **bound method, `.config_specs`** | **3/3** | **0/3** |\n\nI reviewed that PR separately (#35296) with more detail on the trigger condition — the short version\nis that `invoke` alone never leaks, because `get_function_nonlocals` is only reached through `.deps`,\nwhich `config_specs` and `get_graph` consume.\n\nNote #35296's branch is 1285 commits behind `master` and its diff no longer applies cleanly; I had to\nhand-port it for the table above. So it needs a rebase regardless of whether it's the accepted\napproach.\n\nNot asking to be assigned — flagging that this issue is mostly resolved, that the residue is one\nspecific shape, and that there is already a PR for it.\n\n_Disclosure: AI-assisted investigation. Every row above is from `weakref`-based measurements I ran\nlocally against `upstream/master` (`3478c28ef`) and a local hand-port of #35296, which I reverted._\n"
+    },
+    {
+      "external_message_id": "comment:5491131637",
+      "author": "@Hariharanpugazh",
+      "posted_at": "2026-09-01T08:25:39+00:00",
+      "body": "/assign"
+    },
+    {
+      "external_message_id": "comment:5492327991",
+      "author": "@LeonxLJX",
+      "posted_at": "2026-09-01T10:06:43+00:00",
+      "body": "I'd like to take this one (`core: leak when using object member in a `RunnableSequence``). I'll dig into the root cause and follow up with a PR shortly. (claiming via @LeonxLJX)"
+    },
+    {
+      "external_message_id": "comment:5492404413",
+      "author": "@LeonxLJX",
+      "posted_at": "2026-09-01T10:13:21+00:00",
+      "body": "I'd like to take this one (`core: leak when using object member in a `RunnableSequence``). I'll look into the root cause and follow up with a PR. (claiming via @LeonxLJX)"
+    },
+    {
+      "external_message_id": "comment:5604425717",
+      "author": "@NAVEENKUMARKR777",
+      "posted_at": "2026-09-09T15:29:27+00:00",
+      "body": "/assign"
+    },
+    {
+      "external_message_id": "comment:5604447315",
+      "author": "@NAVEENKUMARKR777",
+      "posted_at": "2026-09-09T15:31:02+00:00",
+      "body": "I put together a fix and verified it end-to-end; opening a PR (#40331, auto-closed pending assignment per the bot) for review.\n\n**Root cause**, matching what's already been said here: `get_function_nonlocals` is wrapped in `@lru_cache(maxsize=256)`, and the cache key is the callable itself, held strongly for as long as it stays in the cache.\n\n**One thing worth flagging**: the exact repro at the top of this issue (`thing.call | RunnablePassthrough()).invoke({})`) no longer leaks on current `master` — something changed the `invoke` path since this was filed so it doesn't touch `.deps` anymore. The bug is still very much present, just reached differently now: `get_function_nonlocals` is only called from `RunnableLambda.deps`, which is consumed by `config_specs` and `get_graph`. So it reproduces via `RunnableLambda(thing.call).config_specs` or `.get_graph()`, or indirectly whenever a parent chain aggregates a bound-method `RunnableLambda`'s `config_specs` (composite runnables — sequences, parallels, routers, fallbacks, branches — all do this over their steps). I mention this because a fix validated only against the original snippet as literally written would look like it works when it doesn't.\n\n**On the fix approach**: a couple of the comments/PRs here proposed swapping `@lru_cache` for a `weakref.WeakKeyDictionary`, keyed on the callable. I tried that first and it's subtly broken for bound methods specifically: `obj.method` constructs a *new* bound-method wrapper object on every attribute access, and if nothing else holds a reference to that specific wrapper, it gets deallocated immediately once the `WeakKeyDictionary.__setitem__` call returns — before any later `obj.method` lookup could ever match it, even while `obj` itself stays alive. I confirmed this empirically (`d[o.method] = 'v'; d.get(o.method)` returns `None` even with `o` kept alive elsewhere). So a naive `WeakKeyDictionary` doesn't leak, but it also never caches bound methods — it's not wrong, just avoidable complexity if the goal is just \"don't cache things that leak.\"\n\nWhat I went with instead: only cache when `inspect.isfunction(func)` — i.e. plain `def`/`lambda` (including `async def`, which is still `types.FunctionType`). Everything else (bound methods, callable class instances, `functools.partial`) computes directly with no caching. This is deliberately broader than #35296's `inspect.ismethod` check: `RunnableLambda.__init__` accepts any `callable(func)`, not just functions/methods, and I confirmed a plain callable class instance passed directly (e.g. `RunnableLambda(some_stateful_callable)`) leaks through the exact same mechanism — the `lru_cache` holds the instance as a key regardless of what `get_function_nonlocals` returns for it, even when `inspect.getsource` fails internally and the function returns `[]`. Same for a `functools.partial` with a captured heavy argument. Restricting the cache to `isfunction` rather than excluding `ismethod` covers all of these with one check, and doesn't touch the cached path's behavior or performance for the common case (plain functions/lambdas — where `deps` is a `cached_property` anyway, so it's only ever a cross-*instance* win, not per-invoke).\n\n**Verification**:\n- Regression tests using `weakref.ref` (not `gc.get_objects()` counting) for: bound method direct call, bound method via `RunnableLambda(...).config_specs` in a real 2-step chain, callable class instance, `functools.partial`. Confirmed each fails on unpatched `master` and passes with the fix.\n- Confirmed dependency-resolution correctness is unchanged: a bound method whose body references a `Runnable` through a genuine closure (not `self.attr`) still resolves it in `.deps`; async bound methods (the `afunc` path) behave the same way.\n- Full `libs/core` unit suite passes (2260 tests), `ruff check`/`ruff format --check`/`mypy`/import-linter all clean on the diff.\n\nHappy to be assigned and reopen #40331, or fold in whatever direction you'd prefer if the `WeakKeyDictionary` approach is actually the wanted shape despite the bound-method caveat above.\n"
+    },
+    {
+      "external_message_id": "comment:6261105210",
+      "author": "@utkarshsharma19",
+      "posted_at": "2026-10-19T06:26:35+00:00",
+      "body": "This still reproduces on langchain-core 1.6.12 (Python 3.13), but the path changed. Plain `invoke()` no longer leaks. Anything that reads `RunnableLambda.deps` still does (`config_specs`, `config_schema()`, `get_graph()`), because `get_function_nonlocals` is an `lru_cache` keyed on the callable itself.\n\n```python\nimport gc, weakref\nfrom langchain_core.runnables import RunnableLambda\n\nclass Thing:\n    def __init__(self):\n        self.data = bytearray(10_000_000)\n\n    def call(self, x):\n        return x\n\ndef run():\n    thing = Thing()\n    chain = RunnableLambda(thing.call)\n    chain.config_specs\n    return weakref.ref(thing)\n\nref = run()\ngc.collect()\nprint(ref() is not None)  # True: thing is still alive\n```\n\nIt isn't only bound methods. A lambda or nested def that captures an object, `functools.partial`, and a callable instance all leak the same way. Building 300 chains like this left 256 `Thing` objects alive (about 2.5 GB with the 10 MB buffer), with zero cache hits. The same cache also makes `config_specs` and `get_graph()` raise `TypeError: unhashable type` when the callable is unhashable, for example a dataclass with `__call__`.\n\nFix I'd like to send: keep caching the slow part (`getsource` + `ast.parse`), but key it on `func.__code__` instead of the function, and keep resolving the values on each call like today. A code object doesn't hold closure cells or `self`, so nothing gets pinned, and closures and bound methods from the same `def` share one cache entry. I have it working locally with regression tests for all five cases plus the unhashable one, and the existing core tests pass.\n\nOn the earlier attempts: skipping the cache only for bound methods (#35296) still leaves the other four cases leaking, and a `WeakKeyDictionary` keyed on the function never frees the entry if the cached values lead back to the function, e.g. an object that stores `RunnableLambda(lambda x: self.step(x))` on itself.\n\n@mdrxy could you assign this to me? If you'd prefer a different approach, I'm happy to go with that."
+    }
+  ]
+}

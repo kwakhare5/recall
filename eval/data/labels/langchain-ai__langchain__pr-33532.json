@@ -1,0 +1,217 @@
+{
+  "slug": "langchain-ai__langchain__pr-33532",
+  "url": "https://github.com/langchain-ai/langchain/pull/33532",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3523081336",
+      "claim": "this pr adds support for passing a callable function as the `openai_api_key` parameter in `chatopenai`, `openai`, and `openaiembeddings` classes",
+      "lane": "openai",
+      "status": "live",
+      "evidence_quote": "This PR adds support for passing a callable function as the `openai_api_key` parameter in `ChatOpenAI`, `OpenAI`, and `OpenAIEmbeddings` classes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:3523081336",
+      "claim": "this enhancement enables dynamic api key retrieval at runtime, which is needed for azure openai's new v1 api with microsoft entra id token-based authentication",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "This enhancement enables dynamic API key retrieval at runtime, which is needed for Azure OpenAI's new v1 API with Microsoft Entra ID (formerly Azure AD) token-based authentication.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:3523081336",
+      "claim": "the code now checks if `openai_api_key` is callable and, if so, calls it to obtain the api key value",
+      "lane": "code",
+      "status": "live",
+      "evidence_quote": "elif callable(self.openai_api_key):",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:3523081336",
+      "claim": "the environment variable list for default api key now includes `AZURE_OPENAI_API_KEY`",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "default_factory=secret_from_env(\r\n        [\"OPENAI_API_KEY\", \"AZURE_OPENAI_API_KEY\"],",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "issue:3523081336",
+      "claim": "added tests to the unit tests secret testing file",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "Added tests to the unit tests secret testing file.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "issue:3523081336",
+      "claim": "the change is an enhancement to support azure openai v1 api authentication patterns",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "Enhancement to support Azure OpenAI v1 API authentication patterns",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:3412435022",
+      "claim": "merging #33532 will degrade performances by 18.4%",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "Merging #33532 will **degrade performances by 18.4%**",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:3412459798",
+      "claim": "tests are passing",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "Tests passing!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:3412459798",
+      "claim": "the pr addresses the slack issue to add support for a callable in openai for the new v1 api",
+      "lane": "openai",
+      "status": "live",
+      "evidence_quote": "This PR addresses the issue we discussed in Slack to add in support for a callable in OpenAI for the new v1 API.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:3412459798",
+      "claim": "the implementation matches the openai client code at the referenced github line",
+      "lane": "code",
+      "status": "live",
+      "evidence_quote": "Note this is the same in OpenAI client code here https://github.com/openai/openai-python/blob/ebf32212f7bf5bec6b24cc2276ac0d9a28dd63bb/src/openai/_client.py#L102",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:2440874544",
+      "claim": "remove that",
+      "lane": "cleanup",
+      "status": "live",
+      "evidence_quote": "Let me remove that!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:2445136010",
+      "claim": "pass the callable",
+      "lane": "code",
+      "status": "live",
+      "evidence_quote": "I think we want to pass the callable",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review:3357668304",
+      "claim": "The PR enables dynamic API key retrieval in OpenAI integration classes by allowing callable functions to be passed as the `openai_api_key` parameter.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "This PR enables dynamic API key retrieval in OpenAI integration classes by allowing callable functions to be passed as the `openai_api_key` parameter.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review:3357668304",
+      "claim": "The PR modified type signatures to accept `Callable[[], str]` in addition to `SecretStr | None`.",
+      "lane": "type",
+      "status": "live",
+      "evidence_quote": "Modified type signatures to accept `Callable[[], str]` in addition to `SecretStr | None`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review:3357668304",
+      "claim": "The PR added runtime type checking to handle both `SecretStr` and callable API key types.",
+      "lane": "type",
+      "status": "live",
+      "evidence_quote": "Added runtime type checking to handle both `SecretStr` and callable API key types",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review:3357668304",
+      "claim": "The PR added unit tests verifying callable API key functionality across all three classes.",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "Added unit tests verifying callable API key functionality",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review:3361343510",
+      "claim": "updates have been made to support the async case for the AsyncOpenAI client",
+      "lane": "async",
+      "status": "live",
+      "evidence_quote": "I've made some updates to support the async case, since the AsyncOpenAI client requires an async callable",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review:3361343510",
+      "claim": "will follow-up with a release",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "I'll follow-up with a release.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:3427304873",
+      "claim": "I will update the docs",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "I'll update the docs",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

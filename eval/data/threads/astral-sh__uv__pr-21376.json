@@ -1,0 +1,137 @@
+{
+  "slug": "astral-sh__uv__pr-21376",
+  "url": "https://github.com/astral-sh/uv/pull/21376",
+  "repo": "astral-sh/uv",
+  "kind": "github_pr",
+  "title": "Symlink top-level package directories in symlink mode",
+  "author": "@charliermarsh",
+  "date": "2026-08-31",
+  "messages": [
+    {
+      "external_message_id": "issue:5300724009",
+      "author": "@charliermarsh",
+      "posted_at": "2026-08-31T13:28:42+00:00",
+      "body": "## Summary\r\n\r\nWe now symlink top-level package directories directly to the cache with `--link-mode symlink`, avoiding a walk over their files. We keep `.dist-info` and `.data` as real directories, and `RECORD` gets a private copy because installation rewrites it.\r\n\r\nWhen another installation, relocated data, or generated script needs to write beneath a directory link, we fully expand that package directory into real directories and symlinks to individual files.\r\n\r\nWarm-cache installs with `--link-mode symlink` show:\r\n\r\n| Package | Main | This PR | Change |\r\n| --- | ---: | ---: | ---: |\r\n| JupyterLab | 554 ms | 176 ms | -68% |\r\n| requests | 26 ms | 26 ms | +2% |\r\n| boto3 | 219 ms | 29 ms | -87% |\r\n| NumPy + SciPy + pandas | 147 ms | 30 ms | -80% |\r\n| Google Cloud storage + BigQuery | 46 ms | 44 ms | -5% |\r\n\r\nThe only case in which this is _worse_ is cold install for packages with lots of shared namespaces. On a synthetic, worst-case benchmark, it's 32% slower (135 to 177 ms), since overlapping packages expand the shared tree into individual file links."
+    },
+    {
+      "external_message_id": "comment:5479350269",
+      "author": "@codspeed[bot]",
+      "posted_at": "2026-08-31T13:52:04+00:00",
+      "body": "<!-- __CODSPEED_PERFORMANCE_REPORT_COMMENT__ -->\n## Merging this PR will **not alter performance**\n\n<details>\n<summary><b>1 warning</b></summary>\n\n> :warning: **6 benchmarks are dominated by system calls**\n>\n> System calls cannot be simulated consistently and are left out of the measure. The reported value understates the real cost. Switch to the Walltime instrument to measure them.\n>\n> [Learn more about system calls](https://codspeed.io/docs/instruments/cpu?utm_source=github&utm_medium=comment-v2&utm_content=significant_sys_time#system-calls)\n>\n> [See affected benchmarks](https://app.codspeed.io/astral-sh/uv/branches/charlie%2Fdirectory-symlinks?q=has%3Asignificant_sys_time&utm_source=github&utm_medium=comment-v2&utm_content=affected_benchmarks)\n\n</details>\n\n\n`✅ 89` untouched benchmarks  \n`⏩ 84` skipped benchmarks[^skipped]  \n\n\n\n\n\n---\n\n<sub>Comparing <code>charlie/directory-symlinks</code> (3185610) with <code>main</code> (6fe4f0f)</sub>\n\n<a href=\"https://app.codspeed.io/astral-sh/uv/branches/charlie%2Fdirectory-symlinks?utm_source=github&utm_medium=comment-v2&utm_content=button\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"https://codspeed.io/pr-report/open-in-codspeed-dark.svg\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"https://codspeed.io/pr-report/open-in-codspeed-light.svg\">\n    <img alt=\"Open in CodSpeed\" src=\"https://codspeed.io/pr-report/open-in-codspeed-light.svg\" width=\"169\" height=\"32\">\n  </picture>\n</a>\n\n\n[^skipped]: 84 benchmarks were skipped, so the baseline results were used instead. If they were deleted from the codebase, [click here and archive them to remove them from the performance reports](https://app.codspeed.io/astral-sh/uv/branches/charlie%2Fdirectory-symlinks?q=is%3Askipped&utm_source=github&utm_medium=comment-v2&utm_content=archive).\n"
+    },
+    {
+      "external_message_id": "comment:5515342233",
+      "author": "@haampie",
+      "posted_at": "2026-09-02T19:43:17+00:00",
+      "body": "Oh, this is very timely! It's very similar to what we're [doing with environment views in Spack][1], except that Spack symlinks dirs at arbitrary depth: every dir shared between two packages is `mkdir`'d, and the shallowest dir unique to one package is symlinked. That means it applies to namespace packages at any depth too, as well as `.dist-info`.\r\n\r\nIt would be great if `uv` kept the possibility of symlinked dirs at depth > 0 in mind, cause that would allow us to let users use `uv` on top of Spack environment views.\r\n\r\nSkimming this PR, it seems it's specific to symlinks at the root level, so e.g. `pkg/_vendor -> /immutable-store/.../pkg/_vendor` isn't noticed and `remove_file` follows it into the store (outside the venv).\r\n\r\nI wrote up an uninstall approach in https://github.com/astral-sh/uv/issues/18728#issuecomment-5510683508. TL;DR: sort `RECORD`, open the environment root once, then only ever `openat(O_DIRECTORY | O_NOFOLLOW)` and `unlinkat` relative to a stack of directory fds. I think that's safe in the sense that it's a TOCTOU-free way to only unlink files owned by the venv, with little overhead (on some systems the relative unlinkat might even be more efficient cause it doesn't involve path resolving in the kernel?). The idea follows Rust's `remove_dir_all` very closely, so it should be portable.\r\n\r\nThanks!\r\n\r\n[1]: https://github.com/spack/spack/pull/52135"
+    },
+    {
+      "external_message_id": "review_comment:3922978078",
+      "author": "@zsol",
+      "posted_at": "2026-09-03T09:15:59+00:00",
+      "body": "Should we also skip pyc files? We might want to overwrite those too.\n\nAs is, bytecode become symlinks; when recompilation is needed, Python rejects that destination and uv suppresses the failure."
+    },
+    {
+      "external_message_id": "review_comment:3923008749",
+      "author": "@zsol",
+      "posted_at": "2026-09-03T09:19:24+00:00",
+      "body": "nit: might be worth explicitly capturing what the two components in the tuple mean - is it `(from, to)` or `(to, from)`?"
+    },
+    {
+      "external_message_id": "review_comment:3923104583",
+      "author": "@zsol",
+      "posted_at": "2026-09-03T09:31:19+00:00",
+      "body": "Codex says this is problematic because not everything in `directory` might be \"owned\" by the wheel we're removing.\n\n> Installing A with uv symlinks, installing namespace sibling B with pip, then uninstalling B with uv removes A’s namespace too. A’s metadata remains, but imports fail; base preserves A. Only remove the whole link when ownership is exclusive; otherwise expand it and remove B’s recorded files."
+    },
+    {
+      "external_message_id": "review_comment:3923702275",
+      "author": "@zsol",
+      "posted_at": "2026-09-03T10:46:26+00:00",
+      "body": "Codex says this is causing the macos directory-cloning fast path to not be so fast anymore when using `--link-mode=clone`. Creating `target` before calling `clone_dir` later makes `clonefile()` return `EEXIST`, so we end up cloning each immediate child.\n\nBenchmark saw an 18% slowdown for installing setuptools 82.0.1, and 15% for numpy 2.1.0, but the effect depends on the directory layout - codex constructed a synthetic package that got 4x slower"
+    },
+    {
+      "external_message_id": "comment:5525270075",
+      "author": "@charliermarsh",
+      "posted_at": "2026-09-03T11:49:44+00:00",
+      "body": "@haampie -- nice, thank you for the great comment -- adapted the approach to support symlinks at arbitrary depth during uninstall!"
+    },
+    {
+      "external_message_id": "comment:5526743754",
+      "author": "@astral-sh-bot[bot]",
+      "posted_at": "2026-09-03T13:45:32+00:00",
+      "body": "\n<!-- generated-comment uv test-inventory -->\n\n## uv test inventory changes\n\nThis PR changes the tests when compared with the `main` base revision.\n\n- Added tests: **7**\n- Removed tests: **0**\n- Changed suites: **3**\n\n<details>\n<summary><code>uv-install-wheel</code>: +2 / -0</summary>\n\n<br>\n\n**Added:**\n- `uv-install-wheel::uninstall::directory::tests::remove_from_replaced_directory`\n- `uv-install-wheel::wheel::test::copy_data_over_existing_symlink`\n\n**Removed:** none\n\n</details>\n\n<details>\n<summary><code>uv::pip</code>: +1 / -0</summary>\n\n<br>\n\n**Added:**\n- `uv::pip::pip_uninstall::uninstall_nested_directory_symlink`\n\n**Removed:** none\n\n</details>\n\n<details>\n<summary><code>uv::pip_install</code>: +4 / -0</summary>\n\n<br>\n\n**Added:**\n- `uv::pip_install::pip_install::directory_symlink_data_data`\n- `uv::pip_install::pip_install::directory_symlink_shared_namespace`\n- `uv::pip_install::pip_install::directory_symlink_shared_with_pip`\n- `uv::pip_install::pip_install::directory_symlink_target_scripts`\n\n**Removed:** none\n\n</details>\n"
+    },
+    {
+      "external_message_id": "review_comment:3926209237",
+      "author": "@haampie",
+      "posted_at": "2026-09-03T15:48:22+00:00",
+      "body": "For the uninstall path at least, an `openat(...)` with directory fds implementation is more robust and makes the partial realpath reimplementation redundant (let the kernel resolve paths). Dunno if it applies to the install path too.\n\nThe issue working with paths is that between checking that `foo/bar` are real directories and unlinking `foo/bar/baz`, any of those components may already have been replaced with a symlinked dir. In the rust std lib that was worth a CVE: https://github.com/rust-lang/rust/security/advisories/GHSA-r9cc-f5pr-p3j2. Here it's not a security concern but rather a robustness guarantee."
+    },
+    {
+      "external_message_id": "review_comment:4023980277",
+      "author": "@konstin",
+      "posted_at": "2026-09-16T08:24:42+00:00",
+      "body": "Is it intentional that this is canonicalize and not just absolute?"
+    },
+    {
+      "external_message_id": "review_comment:4024007412",
+      "author": "@konstin",
+      "posted_at": "2026-09-16T08:28:05+00:00",
+      "body": "I don't follow this comment, aren't we doing the cloning below?"
+    },
+    {
+      "external_message_id": "review_comment:4024054751",
+      "author": "@konstin",
+      "posted_at": "2026-09-16T08:34:14+00:00",
+      "body": "Should this use some locking around it?"
+    },
+    {
+      "external_message_id": "review_comment:4024210431",
+      "author": "@konstin",
+      "posted_at": "2026-09-16T08:53:53+00:00",
+      "body": "What does this function do? I couldn't find more info on this beyond cap std's own docs."
+    },
+    {
+      "external_message_id": "review_comment:4024235497",
+      "author": "@konstin",
+      "posted_at": "2026-09-16T08:57:05+00:00",
+      "body": "Could you extend this comment? I have trouble following what this does, especially why we have to walk the whole components ourselves"
+    },
+    {
+      "external_message_id": "review_comment:4024328395",
+      "author": "@konstin",
+      "posted_at": "2026-09-16T09:08:41+00:00",
+      "body": "B seems to be infallible in all callers"
+    },
+    {
+      "external_message_id": "review_comment:4024361654",
+      "author": "@konstin",
+      "posted_at": "2026-09-16T09:12:33+00:00",
+      "body": "Can you add comments to these call sites about what they do?"
+    },
+    {
+      "external_message_id": "review_comment:4367708221",
+      "author": "@astral-automations-bot[bot]",
+      "posted_at": "2026-10-24T16:19:39+00:00",
+      "body": "**[P2] Keep Linux per-file cloning outside the directory lock**\n\nOn Linux, `clone_dir` always delegates to `walk_and_link`, so this branch holds the directory-entry lock throughout an entire subtree installation. Parallel wheel installations share one `CopyLocks`, and their top-level destinations all lock the same canonical `site-packages` parent. Consequently, the default clone mode blocks unrelated packages while walking and linking every file in this subtree. Restrict this reservation to the macOS whole-directory clone path; elsewhere, create the destination under the lock and perform per-file linking after releasing it."
+    },
+    {
+      "external_message_id": "review_comment:4367708264",
+      "author": "@astral-automations-bot[bot]",
+      "posted_at": "2026-10-24T16:19:39+00:00",
+      "body": "**[P3] Retain path context for descriptor-relative removal errors**\n\nReplacing `fs_err::remove_file(&path)` with the raw capability operation drops the operation and pathname from failures. For example, a permission failure propagates through the transparent uninstall error types without identifying which file could not be removed, leaving users unable to locate the problem. Attach the operation and full diagnostic path to descriptor-relative I/O errors, while retaining the underlying error and continuing to delete through the directory handle."
+    },
+    {
+      "external_message_id": "review_comment:4367708292",
+      "author": "@astral-automations-bot[bot]",
+      "posted_at": "2026-10-24T16:19:40+00:00",
+      "body": "**[P3] Give each link-mode scenario its own test and snapshot**\n\nThis loop runs two integration scenarios through one `allow_duplicates!` snapshot, contrary to the repository's explicit test guidelines. The symlink-to-symlink and symlink-to-hardlink transitions exercise distinct installation paths, but cannot be selected independently or identified by their snapshot names. Split them into separately named tests with explicit command arguments and independent `uv_snapshot!` blocks, following the neighboring directory-symlink tests."
+    },
+    {
+      "external_message_id": "review_comment:4367750867",
+      "author": "@astral-automations-bot[bot]",
+      "posted_at": "2026-10-24T16:35:49+00:00",
+      "body": "**[P3] Gate the new uninstall test on `test-python`**\n\nThis module is included unconditionally by `tests/pip/main.rs`, and `test_context!(\"3.12\")` creates a virtual environment using a local Python installation. The new scenario therefore retains that dependency when `test-python` is disabled. Gate the test and its dedicated imports with `#[cfg(all(unix, feature = \"test-python\"))]`, following the Python feature gate on `uninstall_url_redacts_credentials` in this module."
+    }
+  ]
+}

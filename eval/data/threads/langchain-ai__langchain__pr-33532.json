@@ -1,0 +1,137 @@
+{
+  "slug": "langchain-ai__langchain__pr-33532",
+  "url": "https://github.com/langchain-ai/langchain/pull/33532",
+  "repo": "langchain-ai/langchain",
+  "kind": "github_pr",
+  "title": "feat(openai): add callable support for openai_api_key parameter",
+  "author": "@marlenezw",
+  "date": "2025-10-16",
+  "messages": [
+    {
+      "external_message_id": "issue:3523081336",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-16T18:43:47+00:00",
+      "body": "# Description\r\n\r\nThis PR adds support for passing a callable function as the `openai_api_key` parameter in `ChatOpenAI`, `OpenAI`, and `OpenAIEmbeddings` classes. This enhancement enables dynamic API key retrieval at runtime, which is needed for Azure OpenAI's new v1 API with Microsoft Entra ID (formerly Azure AD) token-based authentication.\r\n\r\n## Context: Azure OpenAI v1 API Evolution\r\nAs outlined in this [Azure OpenAI API version lifecycle documentation](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle?tabs=python#next-generation-api-1), Azure OpenAI introduced a v1 API (Generally Available as of August 2025) that brings several improvements. The most relevant here:\r\n\r\n- **Unified OpenAI client**: Use the standard `OpenAI()` client instead of Azure-specific clients\r\n- **Native token-based authentication**: The v1 API adds automatic token refresh support directly to the `OpenAI()` client, removing the dependency on separate Azure clients. \r\n\r\n## Key Use Case: Microsoft Entra ID Authentication\r\nThe v1 API documentation specifically shows that Microsoft Entra ID authentication now works by passing a token provider callable directly to the api_key parameter:\r\n\r\n```python \r\nfrom openai import OpenAI\r\nfrom azure.identity import DefaultAzureCredential, get_bearer_token_provider\r\n\r\ntoken_provider = get_bearer_token_provider(\r\n    DefaultAzureCredential(), \"https://cognitiveservices.azure.com/.default\"\r\n)\r\n\r\nclient = OpenAI(  \r\n    base_url=\"https://YOUR-RESOURCE-NAME.openai.azure.com/openai/v1/\",  \r\n    api_key=token_provider  # Callable that handles automatic token refresh\r\n)\r\n```\r\n\r\nThis PR enables LangChain to support this pattern. Previously, LangChain only accepted static strings or `[SecretStr]` parameter, which prevented users from being able to use an Azure credential. \r\n\r\n## Changes Made\r\n\r\nUpdated the code in the OpenAI Base, LLMs and Emeddings files to contain this code: \r\n\r\n```python\r\napi_key_value = None\r\nif self.openai_api_key is not None:\r\n    if isinstance(self.openai_api_key, SecretStr):\r\n        api_key_value = self.openai_api_key.get_secret_value()\r\n    elif callable(self.openai_api_key):\r\n        api_key_value = self.openai_api_key()\r\n```\r\n\r\nI also added an environmental check to see if the user is using a key from Azure OpenAI instead of one from OpenAI \r\n\r\n```python\r\nopenai_api_key: SecretStr | None | Callable[[], str] = Field(\r\n    alias=\"api_key\",\r\n    default_factory=secret_from_env(\r\n        [\"OPENAI_API_KEY\", \"AZURE_OPENAI_API_KEY\"], \r\n        default=None\r\n    ),\r\n)\r\n```\r\n\r\nAdded tests to the unit tests secret testing file. \r\n\r\nEnhancement to support Azure OpenAI v1 API authentication patterns\r\n\r\nDependencies\r\nNone - uses existing dependencies"
+    },
+    {
+      "external_message_id": "comment:3412435022",
+      "author": "@codspeed[bot]",
+      "posted_at": "2025-10-16T18:56:59+00:00",
+      "body": "<!-- __CODSPEED_PERFORMANCE_REPORT_COMMENT__ -->\n## [CodSpeed Performance Report](https://codspeed.io/langchain-ai/langchain/branches/marlenezw%3Aopenai_apikey_callable?utm_source=github&utm_medium=comment&utm_content=header)\n\n### Merging #33532 will **degrade performances by 18.4%**\n\n<sub>Comparing <code>marlenezw:openai_apikey_callable</code> (954f294) with <code>master</code> (d9e659c)</sub>\n\n\n\n### Summary\n\n`❌ 4` regressions  \n`✅ 2` untouched  \n`⏩ 28` skipped[^skipped]  \n\n\n> :warning: _Please fix the performance issues or [acknowledge them on CodSpeed](https://codspeed.io/langchain-ai/langchain/branches/marlenezw%3Aopenai_apikey_callable?utm_source=github&utm_medium=comment&utm_content=acknowledge)._\n\n### Benchmarks breakdown\n\n|     | Mode | Benchmark | `BASE` | `HEAD` | Change |\n| --- | ---- | --------- | ------ | ------ | ------ |\n| ❌ | Simulation | [`` test_stream_time ``](https://codspeed.io/langchain-ai/langchain/branches/marlenezw%3Aopenai_apikey_callable?uri=libs%2Fpartners%2Fopenai%2Ftests%2Fintegration_tests%2Fchat_models%2Ftest_base_standard.py%3A%3ATestOpenAIStandard%3A%3Atest_stream_time&runnerMode=Instrumentation&utm_source=github&utm_medium=comment&utm_content=benchmark) | 937.4 ms | 1,148.7 ms | -18.4% |\n| ❌ | Simulation | [`` test_stream_time ``](https://codspeed.io/langchain-ai/langchain/branches/marlenezw%3Aopenai_apikey_callable?uri=libs%2Fpartners%2Fopenai%2Ftests%2Fintegration_tests%2Fchat_models%2Ftest_responses_standard.py%3A%3ATestOpenAIStandard%3A%3Atest_stream_time&runnerMode=Instrumentation&utm_source=github&utm_medium=comment&utm_content=benchmark) | 937.1 ms | 1,148.1 ms | -18.37% |\n| ❌ | Simulation | [`` test_init_time ``](https://codspeed.io/langchain-ai/langchain/branches/marlenezw%3Aopenai_apikey_callable?uri=libs%2Fpartners%2Fopenai%2Ftests%2Funit_tests%2Fchat_models%2Ftest_base_standard.py%3A%3ATestOpenAIStandard%3A%3Atest_init_time&runnerMode=Instrumentation&utm_source=github&utm_medium=comment&utm_content=benchmark) | 10.6 ms | 12.1 ms | -12.34% |\n| ❌ | Simulation | [`` test_init_time ``](https://codspeed.io/langchain-ai/langchain/branches/marlenezw%3Aopenai_apikey_callable?uri=libs%2Fpartners%2Fopenai%2Ftests%2Funit_tests%2Fchat_models%2Ftest_responses_standard.py%3A%3ATestOpenAIResponses%3A%3Atest_init_time&runnerMode=Instrumentation&utm_source=github&utm_medium=comment&utm_content=benchmark) | 10.7 ms | 12.2 ms | -12.41% |\n[^skipped]: 28 benchmarks were skipped, so the baseline results were used instead. If they were deleted from the codebase, [click here and archive them to remove them from the performance reports](https://codspeed.io/langchain-ai/langchain/branches/marlenezw%3Aopenai_apikey_callable?sectionId=benchmark-comparison-section-baseline-result-skipped&utm_source=github&utm_medium=comment&utm_content=archive).\n"
+    },
+    {
+      "external_message_id": "comment:3412459798",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-16T19:02:43+00:00",
+      "body": "Tests passing! cc @ccurme and @mdrxy. This PR addresses the issue we discussed in Slack to add in support for a callable in OpenAI for the new v1 API. Note this is the same in OpenAI client code here https://github.com/openai/openai-python/blob/ebf32212f7bf5bec6b24cc2276ac0d9a28dd63bb/src/openai/_client.py#L102"
+    },
+    {
+      "external_message_id": "review_comment:2440123142",
+      "author": "@ccurme",
+      "posted_at": "2025-10-17T13:58:02+00:00",
+      "body": "Can we implement this separately on AzureChatOpenAI? I don't think we want ChatOpenAI to start looking for API keys in AZURE_OPENAI_API_KEY."
+    },
+    {
+      "external_message_id": "review:3350491135",
+      "author": "@ccurme",
+      "posted_at": "2025-10-17T13:58:08+00:00",
+      "body": "Thank you for this!"
+    },
+    {
+      "external_message_id": "review_comment:2440874544",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-17T18:37:18+00:00",
+      "body": "Sounds good! Let me remove that! "
+    },
+    {
+      "external_message_id": "review_comment:2441251260",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-17T21:05:08+00:00",
+      "body": "resolved @ccurme if you want to take another look! "
+    },
+    {
+      "external_message_id": "comment:3419556664",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-19T10:26:52+00:00",
+      "body": "Hi @ccurme, would be awesome to get this merged before the v1 announcement if possible! We'd like to add these updates about EntraID to the MSFT Learn docs "
+    },
+    {
+      "external_message_id": "review_comment:2445054392",
+      "author": "@ccurme",
+      "posted_at": "2025-10-20T13:38:59+00:00",
+      "body": "@marlenezw do we actually want to pass in the callable itself here (instead of calling it)"
+    },
+    {
+      "external_message_id": "review_comment:2445136010",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-20T14:08:41+00:00",
+      "body": "I think we want to pass the callable, but let me run some tests on my changes with the token to confirm! "
+    },
+    {
+      "external_message_id": "review_comment:2445403261",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-20T15:45:27+00:00",
+      "body": "Hi @ccurme This works as expected when I run the following code with the updates! \r\n\r\n```python\r\nfrom azure.identity import DefaultAzureCredential, get_bearer_token_provider\r\nfrom langchain_openai import ChatOpenAI\r\n\r\ntoken_provider = get_bearer_token_provider(\r\n    DefaultAzureCredential(), \"https://cognitiveservices.azure.com/.default\"\r\n)\r\n\r\nllm = ChatOpenAI(\r\n  model = \"gpt-5-mini\",\r\n  base_url = \"https://{your_resource_name}.openai.azure.com/openai/v1/\",\r\n  api_key = token_provider\r\n)\r\n\r\n\r\n# Example invocation\r\nmessages = [\r\n(\"system\", \"You are a helpful assistant.\"),\r\n(\"human\", \"Translate 'I love programming' to French.\")\r\n]\r\nresponse = llm.invoke(messages)\r\nprint(response.content)\r\n```\r\nI get the response I was expecting \r\n\r\n"
+    },
+    {
+      "external_message_id": "review_comment:2445409620",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-20T15:47:30+00:00",
+      "body": "One thing i did notice is that I need to make the same changes for `AzureChatOpenAI`, `AzureOpenAI` and the Azure embeddings. Would you like me to add the changes in this PR or create a second one for these updates? Changes will be exactly the same but with the additional files. "
+    },
+    {
+      "external_message_id": "review_comment:2445920074",
+      "author": "@Copilot",
+      "posted_at": "2025-10-20T19:33:04+00:00",
+      "body": "The `default_factory` uses `secret_from_env()` which returns a `SecretStr | None`, but the field now also accepts `Callable[[], str]`. This factory will never produce a callable, creating a type mismatch. Consider updating the field definition to explicitly handle the callable case or add a custom validator.\n```suggestion\n    \"\"\"Automatically inferred from env var `OPENAI_API_KEY` if not provided. If a callable is provided, it will be called to obtain the key.\"\"\"\n\n    @model_validator(mode=\"before\")\n    def _validate_openai_api_key(cls, values):\n        key = values.get(\"openai_api_key\")\n        if callable(key):\n            # Call the callable and wrap in SecretStr if not None\n            result = key()\n            values[\"openai_api_key\"] = SecretStr(result) if result is not None else None\n        elif isinstance(key, str):\n            values[\"openai_api_key\"] = SecretStr(key)\n        return values\n```"
+    },
+    {
+      "external_message_id": "comment:3423456326",
+      "author": "@ccurme",
+      "posted_at": "2025-10-20T19:33:05+00:00",
+      "body": "I think there's a configuration issue with codspeed, same errors are coming up on an unrelated PR that just adds a unit test: https://github.com/langchain-ai/langchain/pull/33134/checks?check_run_id=53206813137"
+    },
+    {
+      "external_message_id": "review:3357668304",
+      "author": "@copilot-pull-request-reviewer[bot]",
+      "posted_at": "2025-10-20T19:33:05+00:00",
+      "body": "## Pull Request Overview\n\nThis PR enables dynamic API key retrieval in OpenAI integration classes by allowing callable functions to be passed as the `openai_api_key` parameter. This change is necessary to support Azure OpenAI's v1 API authentication pattern using Microsoft Entra ID tokens, which require automatic token refresh via callable token providers.\n\n**Key Changes:**\n- Modified type signatures to accept `Callable[[], str]` in addition to `SecretStr | None`\n- Added runtime type checking to handle both `SecretStr` and callable API key types\n- Added unit tests verifying callable API key functionality\n\n### Reviewed Changes\n\nCopilot reviewed 4 out of 4 changed files in this pull request and generated 3 comments.\n\n| File | Description |\n| ---- | ----------- |\n| `libs/partners/openai/langchain_openai/llms/base.py` | Updated `BaseOpenAI` to accept callable API keys and handle extraction logic |\n| `libs/partners/openai/langchain_openai/embeddings/base.py` | Updated `OpenAIEmbeddings` to accept callable API keys and handle extraction logic |\n| `libs/partners/openai/langchain_openai/chat_models/base.py` | Updated `BaseChatOpenAI` to accept callable API keys and handle extraction logic |\n| `libs/partners/openai/tests/unit_tests/test_secrets.py` | Added parametrized test verifying callable API key support across all three classes |\n\n\n\n"
+    },
+    {
+      "external_message_id": "review_comment:2445920098",
+      "author": "@Copilot",
+      "posted_at": "2025-10-20T19:33:05+00:00",
+      "body": "The `default_factory` uses `secret_from_env()` which returns a `SecretStr | None`, but the field now also accepts `Callable[[], str]`. This factory will never produce a callable, creating a type mismatch. Consider updating the field definition to explicitly handle the callable case or add a custom validator.\n```suggestion\n    openai_api_key: SecretStr | None = Field(\n```"
+    },
+    {
+      "external_message_id": "review_comment:2445920111",
+      "author": "@Copilot",
+      "posted_at": "2025-10-20T19:33:05+00:00",
+      "body": "The `default_factory` uses `secret_from_env()` which returns a `SecretStr | None`, but the field now also accepts `Callable[[], str]`. This factory will never produce a callable, creating a type mismatch. Consider updating the field definition to explicitly handle the callable case or add a custom validator.\n```suggestion\n    openai_api_key: SecretStr | None = Field(\n```"
+    },
+    {
+      "external_message_id": "comment:3423579147",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-20T20:16:13+00:00",
+      "body": "No worries, feel free to add the changes when you've confirmed. I'll check back in tomorrow"
+    },
+    {
+      "external_message_id": "comment:3423691489",
+      "author": "@ccurme",
+      "posted_at": "2025-10-20T20:56:53+00:00",
+      "body": "@marlenezw I'll get this across, it increased in scope somewhat to support the [async case](https://github.com/openai/openai-python/blob/dff16b5e9964bf85157eb41181255ed5dde8dda4/src/openai/_client.py#L453) but I think it's mostly done. Will come back tomorrow."
+    },
+    {
+      "external_message_id": "review:3361343510",
+      "author": "@ccurme",
+      "posted_at": "2025-10-21T15:15:51+00:00",
+      "body": "Thanks very much @marlenezw. I've made some updates to support the async case, since the AsyncOpenAI client requires an async callable (otherwise `await model.ainvoke(\"...\")` errors out).\r\n\r\nLet me know if you see any issues, I'll follow-up with a release."
+    },
+    {
+      "external_message_id": "comment:3427304873",
+      "author": "@marlenezw",
+      "posted_at": "2025-10-21T15:36:37+00:00",
+      "body": "Awesome! Thank you  @ccurme!!! I'll update the docs!"
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "slug": "langchain-ai__langchain__pr-30802",
+  "url": "https://github.com/langchain-ai/langchain/pull/30802",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2990606794",
+      "claim": "add `enable_search_classifier` parameter to ChatPerplexity with default True",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "adding a new parameter, `enable_search_classifier`, with a default value of `True`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-8",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:2990606794",
+      "claim": "update default model name from \"llama-3.1-sonar-small-128k-online\" to \"sonar-pro\"",
+      "lane": "model",
+      "status": "live",
+      "evidence_quote": "default model name has been updated from the deprecated \"llama-3.1-sonar-small-128k-online\" to \"sonar-pro\"",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:2990606794",
+      "claim": "modify example notebook to reflect best practices around using Perplexity",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "Updates example notebook with best practices around using Perplexity",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2800032455",
+      "claim": "removed the tool integration",
+      "lane": "integration",
+      "status": "live",
+      "evidence_quote": "Removed the tool integration",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:2053091574",
+      "claim": "the default model was changed from llama-3.1-sonar-small-128k-online to sonar-pro because the former is deprecated",
+      "lane": "model",
+      "status": "live",
+      "evidence_quote": "`llama-3.1-sonar-small-128k-online` has been deprecated, we do not support it anymore. `sonar-pro` is our best performing model",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:2053091574",
+      "claim": "the inference parameters were changed to the library defaults",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "I changed the inference parameters because the ones that I added are our defaults.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:2053091574",
+      "claim": "specifying a model is required",
+      "lane": "model",
+      "status": "live",
+      "evidence_quote": "But specifying a model is required.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:2053127707",
+      "claim": "the enable_search_classifier parameter was removed from the code and will be documented for users to pass via extra_body if needed",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "I removed the `enable_search_classifier` param, it's better to add it to the Perplexity documentation directly and let users pass it themselves if needed.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review:2784903646",
+      "claim": "code does not run",
+      "lane": "code",
+      "status": "live",
+      "evidence_quote": "Code does not run.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review:2784903646",
+      "claim": "docs need to be updated to reflect most recent changes",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "Docs need to be updated to reflect most recent changes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review:2784903646",
+      "claim": "we are undoing multiple PRs here",
+      "lane": "pr",
+      "status": "dead",
+      "evidence_quote": "We are (inadvertently?) undoing multiple PRs here",
+      "evidence_verified": true,
+      "killed_by_id": "gold-12",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2822302313",
+      "claim": "restored the undone PRs",
+      "lane": "pr",
+      "status": "live",
+      "evidence_quote": "I restored the undone PRs",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2822302313",
+      "claim": "ran all the tests",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "have ran all the tests",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review:2799195957",
+      "claim": "tests are failing on CI",
+      "lane": "ci",
+      "status": "live",
+      "evidence_quote": "Still seeing tests failing on CI",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review:2799195957",
+      "claim": "undoing previous PRs",
+      "lane": "pr",
+      "status": "live",
+      "evidence_quote": "undoing previous PRs",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:3037026277",
+      "claim": "the issue will be closed because the author is unresponsive",
+      "lane": "triage",
+      "status": "live",
+      "evidence_quote": "Closing as author is unresponsive",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:3037026277",
+      "claim": "the commenter should be pinged if the team wants to keep iterating",
+      "lane": "process",
+      "status": "live",
+      "evidence_quote": "please ping me if we want to keep iterating!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

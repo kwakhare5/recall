@@ -7,7 +7,10 @@ from typing import Callable
 
 import httpx
 
+from dotenv import load_dotenv
+
 from eval.schemas import (
+    BACKEND_DIR,
     THREADS_DIR,
     FixtureMessage,
     ThreadFixture,
@@ -91,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="Re-fetch and overwrite existing fixtures.")
     args = parser.parse_args(argv)
 
+    load_dotenv(BACKEND_DIR / ".env", override=False)
     urls = load_url_list(args.urls_file)
     token = os.getenv("GITHUB_TOKEN", "").strip() or None
     result = freeze_threads(urls, output_dir=args.output_dir, github_token=token, force=args.force)

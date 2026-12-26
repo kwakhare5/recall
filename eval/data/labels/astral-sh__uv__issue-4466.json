@@ -1,0 +1,195 @@
+{
+  "slug": "astral-sh__uv__issue-4466",
+  "url": "https://github.com/astral-sh/uv/issues/4466",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with Groq extraction. Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2369982269",
+      "claim": "uv chooses the latest version of a package when installing without specifying a version in a virtual environment created with --system-site-packages, while pip uses the older version inherited from the base environment",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "UV chooses the upgrade path (install the latest version in the virtual environment), whereas pip just uses the older version inherited from the base environment.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2186759980",
+      "claim": "uv does not look at the full sys.path, which is a known problem",
+      "lane": "path",
+      "status": "live",
+      "evidence_quote": "I think this is roughly a known problem, since we don't look at the full `sys.path`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2186760504",
+      "claim": "this issue is the same as issue #2500",
+      "lane": "duplicate",
+      "status": "live",
+      "evidence_quote": "(Same as #2500.)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2186784403",
+      "claim": "the reproduction was missing the --system-site-packages flag, and it was added in the original post",
+      "lane": "repro",
+      "status": "live",
+      "evidence_quote": "yes it was missing, I updated it in my original post",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2191680828",
+      "claim": "`include-system-site-packages = true` in pyvenv.cfg has no effect, causing all dependencies to be installed again into the venv even if satisfied in the base installation.",
+      "lane": "venv",
+      "status": "live",
+      "evidence_quote": "I can confirm that the `include-system-site-packages = true` in pyvenv.cfg seems to have no effect.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2191691048",
+      "claim": "The `include-system-site-packages` setting gives the Python interpreter access to system site packages, but uv does not respect it.",
+      "lane": "uv",
+      "status": "live",
+      "evidence_quote": "It has an effect on `python` itself -- your interpreter will have access to the system site packages. But we don't respect it in `uv`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2191823775",
+      "claim": "The `--system-site-packages` flag provides the virtual environment with access to the system site packages directory at runtime, but it does not affect the behavior of uv commands.",
+      "lane": "uv",
+      "status": "live",
+      "evidence_quote": "`--system-site-packages` flag will provide the virtual environment with access to the system site packages directory at runtime, but it will not affect the behavior of `uv` commands.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2293829589",
+      "claim": "uv does not respect a preinstalled `.pth` file pointing to a base install or shared libs folder.",
+      "lane": "uv",
+      "status": "live",
+      "evidence_quote": "Just tried that -- it does not",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2539325396",
+      "claim": "uv does not respect a preinstalled .pth file in the venv that points to the base install",
+      "lane": "env lookup",
+      "status": "live",
+      "evidence_quote": "Currently, no.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2539325396",
+      "claim": "uv pulled in sys.path from the interpreter but it's not being used at this time",
+      "lane": "env lookup",
+      "status": "live",
+      "evidence_quote": "This is accurate. #3500 pulled in sys.path from the interpreter but it's not being used at this time.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2539325396",
+      "claim": "uv does not look at the full sys.path",
+      "lane": "env lookup",
+      "status": "live",
+      "evidence_quote": "since we don't look at the full sys.path.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2348944925",
+      "claim": "`uv pip install --system` cannot be used because the system python environment is on a read‑only partition",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "that is not an option for us, because the system python environment is on a read-only partition.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:3649658824",
+      "claim": "uv will re-download and reinstall all the packages that are already in the system venv",
+      "lane": "venv",
+      "status": "live",
+      "evidence_quote": "uv will re-download and reinstall all the packages that are already in the system venv",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:3903547498",
+      "claim": "OpenBSD's system security policies do not grant user level access to system level libraries",
+      "lane": "os",
+      "status": "live",
+      "evidence_quote": "OpenBSD's system security policies not granting user level access to system level libraries",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:4222438697",
+      "claim": "switching to pip provides the desired behavior for creating python virtual environments on HPC systems",
+      "lane": "pip",
+      "status": "live",
+      "evidence_quote": "switch to `pip` which provides the desired behavior",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:5511035234",
+      "claim": "uv should have an option to behave like pip and respect --system-site-packages",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "`uv` to behave like `pip` and respect `--system-site-packages`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:5511035234",
+      "claim": "the option should not become the default",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "This option must not necessarily become the default",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

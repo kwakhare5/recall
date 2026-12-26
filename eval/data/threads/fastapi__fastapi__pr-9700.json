@@ -1,0 +1,137 @@
+{
+  "slug": "fastapi__fastapi__pr-9700",
+  "url": "https://github.com/fastapi/fastapi/pull/9700",
+  "repo": "fastapi/fastapi",
+  "kind": "github_pr",
+  "title": "⬆️ Update ReDoc to version 2.x",
+  "author": "@joakimnordling",
+  "date": "2023-06-19",
+  "messages": [
+    {
+      "external_message_id": "issue:1763480866",
+      "author": "@joakimnordling",
+      "posted_at": "2023-06-19T12:52:23+00:00",
+      "body": "FastAPI has for the past 4 years been using the the `next` version of ReDoc (development version of 2.0.0). The official `2.0.0` version was however released around 9 months ago and the `next` tag still points to `2.0.0-rc.75`. I thought it would be a good idea to update to the final version now rather than the old release candidate.\r\n\r\nI also noticed that the examples in the documentation shows what the file used to look like, but the license information has been moved to a separate file and there's just a pointer to that nowadays. I updated the example with what users can today expect to find there now.\r\n\r\nIt's of course a bit of a question if the version should be locked to `2.0.0` or if the `latest` tag should instead be used. Please let me know if you'd rather have me switch to that tag."
+    },
+    {
+      "external_message_id": "comment:1597146754",
+      "author": "@tiangolo",
+      "posted_at": "2023-06-19T12:59:36+00:00",
+      "body": "📝 Docs preview for commit 5c3537bb309544ee6a095efe081cecb80ac32e15 at: https://6490510bb95209665b052fb2--fastapi.netlify.app"
+    },
+    {
+      "external_message_id": "comment:2341297306",
+      "author": "@github-actions[bot]",
+      "posted_at": "2024-09-10T15:40:44+00:00",
+      "body": "📝 Docs preview for commit baed690e1277a5f9521655855355ece730f19bea at: https://b5557a2f.fastapitiangolo.pages.dev\n\n### Modified Pages\n\n* https://b5557a2f.fastapitiangolo.pages.dev/how-to/custom-docs-ui-assets/\n* https://b5557a2f.fastapitiangolo.pages.dev/de/how-to/custom-docs-ui-assets/"
+    },
+    {
+      "external_message_id": "review:2292922913",
+      "author": "@svlandeg",
+      "posted_at": "2024-09-10T15:46:09+00:00",
+      "body": "Hi @joakimnordling, thanks for the PR and apologies for the delay in reviewing!\r\n\r\nI agree with you that we should update the `next` tag, at least to `2.0.0` (which is out since September 2022). We could also consider pointing it to a more current version like `2.1.0` or `2.1.5`. I'm not sure about `latest` as that would automatically pull in any new version without any control on our end.\r\n\r\nI'm going to ask Tiangolo to chime in on the issue and leave the final decision up to him 🙏 "
+    },
+    {
+      "external_message_id": "comment:2342867547",
+      "author": "@joakimnordling",
+      "posted_at": "2024-09-11T07:27:04+00:00",
+      "body": "> Hi @joakimnordling, thanks for the PR and apologies for the delay in reviewing!\r\n> \r\n> I agree with you that we should update the `next` tag, at least to `2.0.0` (which is out since September 2022). We could also consider pointing it to a more current version like `2.1.0` or `2.1.5`. I'm not sure about `latest` as that would automatically pull in any new version without any control on our end.\r\n> \r\n> I'm going to ask Tiangolo to chime in on the issue and leave the final decision up to him 🙏\r\n\r\nMy own suggestion would be to update it to 2.1.5 (assuming there's no issues found with it, which I doubt) and lock it to that version so you have control of when it gets updated. But let's wait for Tiangolo's decision."
+    },
+    {
+      "external_message_id": "comment:2466551751",
+      "author": "@github-actions[bot]",
+      "posted_at": "2024-11-10T02:21:43+00:00",
+      "body": "📝 Docs preview for commit 4453e0f004e9c4be2b52eb498860e9c8099c8738 at: https://9ac02c04.fastapitiangolo.pages.dev\n\n### Modified Pages\n\n* https://9ac02c04.fastapitiangolo.pages.dev/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://9ac02c04.fastapitiangolo.pages.dev/de/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/de/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n"
+    },
+    {
+      "external_message_id": "comment:2473161905",
+      "author": "@github-actions[bot]",
+      "posted_at": "2024-11-13T10:47:03+00:00",
+      "body": "📝 Docs preview for commit 15eb43459834f227b8323745b14b2333396ce236 at: https://70b8b9cf.fastapitiangolo.pages.dev\n\n### Modified Pages\n\n* https://70b8b9cf.fastapitiangolo.pages.dev/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://70b8b9cf.fastapitiangolo.pages.dev/de/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/de/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n"
+    },
+    {
+      "external_message_id": "comment:2638302301",
+      "author": "@ziglef",
+      "posted_at": "2025-02-05T23:59:37+00:00",
+      "body": "Any updates on this?\r\n\r\nAt this point the version that FastAPI points to is already 2.5 years old and still an rc.\r\nReDoc has since released 2.1.x, 2.2, 2.3, all stable versions that we could use as a default. This creates some issues with a couple of missing features and a bunch of missing bug fixes that have since been added to ReDoc. "
+    },
+    {
+      "external_message_id": "comment:2678306925",
+      "author": "@joakimnordling",
+      "posted_at": "2025-02-24T12:41:59+00:00",
+      "body": "I decided to update the PR to use the latest released 2.4.0 version of ReDoc since we've not heard anything back yet. I also noticed there were some new translations added, so updated the texts in them as well (fortunately only code stuff was needed, as I don't know all those languages).\r\n\r\nA bit of a question of course if we should use `redoc@2.4.0` or just `redoc@2`. If you feel like using the `@2` instead, feel free to update or request me to update."
+    },
+    {
+      "external_message_id": "comment:2678322685",
+      "author": "@github-actions[bot]",
+      "posted_at": "2025-02-24T12:48:31+00:00",
+      "body": "📝 Docs preview for commit f4b2ff41bc7f7b2a81ba68bf0db001b8d94b96fb at: https://df5e320b.fastapitiangolo.pages.dev\n\n### Modified Pages\n\n* https://df5e320b.fastapitiangolo.pages.dev/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://df5e320b.fastapitiangolo.pages.dev/de/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/de/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://df5e320b.fastapitiangolo.pages.dev/es/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/es/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://df5e320b.fastapitiangolo.pages.dev/pt/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/pt/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n"
+    },
+    {
+      "external_message_id": "comment:2678751015",
+      "author": "@joakimnordling",
+      "posted_at": "2025-02-24T15:10:10+00:00",
+      "body": "@ziglef if you want a quick workaround to get the latest ReDoc 2.4.0 and SwaggerUI 5.19.0 and are fine with them being loaded from your servers instead of a CDN, I could mention that I just published version 0.2.0 of [fastapi-standalone-docs](https://pypi.org/project/fastapi-standalone-docs/). And sorry for marketing this in this thread."
+    },
+    {
+      "external_message_id": "comment:2700722552",
+      "author": "@ziglef",
+      "posted_at": "2025-03-05T11:56:50+00:00",
+      "body": "Hey @joakimnordling thanks for the ping, we have internally been using the custom version for docs as explained in [FastAPI Docs - Custom Docs UI](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/#include-the-custom-docs) and that has worked for us for now.\r\n\r\nI do appreciate your efforts into keeping this issue alive for consideration. I personally believe that keeping just the major versions `redoc 2` and `swagger-ui 5` should be perfectly fine for most people, but I understand some might prefer the extra consistency of fixing a minor version instead.\r\nThe downsides of keeping a minor version is that if we wanted to keep this updated it would require more maintenance effort but on the other hand it could potentially mean less regressions/breaks on new updates."
+    },
+    {
+      "external_message_id": "comment:2721274402",
+      "author": "@3ddi",
+      "posted_at": "2025-03-13T13:32:28+00:00",
+      "body": "Hey, any plans on pushing this soon? Are there any blockers?"
+    },
+    {
+      "external_message_id": "review:2725991020",
+      "author": "@svlandeg",
+      "posted_at": "2025-03-28T15:53:57+00:00",
+      "body": "Thanks for updating to 2.4.0 @joakimnordling! This looks good to me."
+    },
+    {
+      "external_message_id": "comment:2763243931",
+      "author": "@tiangolo",
+      "posted_at": "2025-03-29T09:04:47+00:00",
+      "body": "Thank you @joakimnordling!\r\n\r\nI would go with `redoc@2` so we get future updates for that major version.\r\n\r\nAfter that, the only missing step is for one of the team members (e.g. @svlandeg, me) to try this branch locally and ensure nothing obvious is breaking, and then I'll merge it. :nerd_face: "
+    },
+    {
+      "external_message_id": "comment:2765372170",
+      "author": "@github-actions[bot]",
+      "posted_at": "2025-03-31T07:37:29+00:00",
+      "body": "📝 Docs preview for commit f8b3a13e398f935fbe9f8640fd5e9b3a02a10c8a at: https://c1b690fd.fastapitiangolo.pages.dev\n\n### Modified Pages\n\n* https://c1b690fd.fastapitiangolo.pages.dev/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://c1b690fd.fastapitiangolo.pages.dev/de/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/de/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://c1b690fd.fastapitiangolo.pages.dev/es/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/es/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n* https://c1b690fd.fastapitiangolo.pages.dev/pt/how-to/custom-docs-ui-assets/ - ([before](https://fastapi.tiangolo.com/pt/how-to/custom-docs-ui-assets/)) - ([English](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/))\n"
+    },
+    {
+      "external_message_id": "comment:2765392075",
+      "author": "@joakimnordling",
+      "posted_at": "2025-03-31T07:46:48+00:00",
+      "body": "> Thank you @joakimnordling!\r\n> \r\n> I would go with `redoc@2` so we get future updates for that major version.\r\n> \r\n> After that, the only missing step is for one of the team members (e.g. @svlandeg, me) to try this branch locally and ensure nothing obvious is breaking, and then I'll merge it. 🤓\r\n\r\nThanks @tiangolo ! I've now updated to `@2` instead of `@2.4.0` in all places. Also merged in latest master to ensure there's no new translations added that would have referenced the old URLs. \r\n\r\nMinor note that I could not verify the URL on UNPKG (https://unpkg.com/redoc@2/bundles/redoc.standalone.js, used in the tutorial for using an alternative CDN) actually works because that CDN seems to be down at least for me and based on [some comments online](https://github.com/unpkg/unpkg/issues/412) it seems to have had some issues for some time now. I don't think it should matter for the concepts shown in the guides, but still preferred to mention this."
+    },
+    {
+      "external_message_id": "comment:2765513061",
+      "author": "@svlandeg",
+      "posted_at": "2025-03-31T08:36:48+00:00",
+      "body": "\r\n> After that, the only missing step is for one of the team members (e.g. @svlandeg, me) to try this branch locally and ensure nothing obvious is breaking, and then I'll merge it. 🤓\r\n\r\nI'll try and do that this week!"
+    },
+    {
+      "external_message_id": "comment:2765789239",
+      "author": "@joakimnordling",
+      "posted_at": "2025-03-31T10:18:36+00:00",
+      "body": "> Minor note that I could not verify the URL on UNPKG (https://unpkg.com/redoc@2/bundles/redoc.standalone.js, used in the tutorial for using an alternative CDN) actually works because that CDN seems to be down at least for me and based on [some comments online](https://github.com/unpkg/unpkg/issues/412) it seems to have had some issues for some time now. I don't think it should matter for the concepts shown in the guides, but still preferred to mention this.\r\n\r\nSeems like the UNPKG CDN now works and https://unpkg.com/redoc@2/bundles/redoc.standalone.js does a nice 302 redirect to https://unpkg.com/redoc@2.4.0/bundles/redoc.standalone.js and serves the content."
+    },
+    {
+      "external_message_id": "review:2742343540",
+      "author": "@svlandeg",
+      "posted_at": "2025-04-04T09:18:44+00:00",
+      "body": "> the only missing step is for one of the team members (e.g. @svlandeg, me) to try this branch locally and ensure nothing obvious is breaking, and then I'll merge it. :nerd_face: \r\n\r\nAll looks good to me!"
+    },
+    {
+      "external_message_id": "review:2800282086",
+      "author": "@tiangolo",
+      "posted_at": "2025-04-28T18:28:16+00:00",
+      "body": "Let's get this in, thank you everyone! :rocket: \r\n\r\nAnd thanks @svlandeg for checking and confirming. :raised_hands: "
+    }
+  ]
+}

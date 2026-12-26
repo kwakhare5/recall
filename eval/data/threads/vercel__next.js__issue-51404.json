@@ -1,0 +1,137 @@
+{
+  "slug": "vercel__next.js__issue-51404",
+  "url": "https://github.com/vercel/next.js/issues/51404",
+  "repo": "vercel/next.js",
+  "kind": "github_issue",
+  "title": "Docs: App Router docs for gracefully handling shutdowns still requires pages/_document.js",
+  "author": "@osdiab",
+  "date": "2023-06-16",
+  "messages": [
+    {
+      "external_message_id": "issue:1760360214",
+      "author": "@osdiab",
+      "posted_at": "2023-06-16T10:35:38+00:00",
+      "body": "### What is the improvement or update you wish to see?\n\n[The docs for NextJS using the App Router for `Manual graceful shutdowns`](https://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns) use the `pages/_document.js` file to handle shutdown signals, though my project doesn't even have a `pages/` directory anymore now that everything is moved over to App Router.\r\n\r\nThe migration docs from the Pages to App Router [even has a section on getting rid of the `_document.js` file](https://nextjs.org/docs/app/building-your-application/upgrading/app-router-migration#migrating-_documentjs-and-_appjs), so I would assume this is not supposed to be the way moving forward. Am I wrong?\r\n\r\nIs it still the \"proper\" way to handle this, or is there some other App Router-native method of handling shutdown signals? Thanks!\n\n### Is there any context that might help us understand?\n\nI posted [a discussion about this](https://github.com/vercel/next.js/discussions/51402#discussion-5304875) but figured that this might be a useful docs improvement (or maybe a missing piece of functionality with the App Router).\n\n### Does the docs page already exist? Please link to it.\n\nhttps://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns\n\n<sub>[DX-1692](https://linear.app/vercel/issue/DX-1692/docs-app-router-docs-for-gracefully-handling-shutdowns-still-requires)</sub>"
+    },
+    {
+      "external_message_id": "comment:1607333941",
+      "author": "@balazsorban44",
+      "posted_at": "2023-06-26T12:07:08+00:00",
+      "body": "Hi, when self-hosting, the best place to do this might be the emitted `server.js` file instead, exactly what's the current default already:\r\n\r\nhttps://github.com/vercel/next.js/blob/0dd0ef226cd88a66dca94aa5ce4e55abd1750f1a/packages/next/src/build/utils.ts#L1949-L1954\r\n\r\nIf you need to override it, you can do so by adding the `NEXT_MANUAL_SIG_HANDLE` environment variable and adding your own handler.\r\n\r\nThe documentation on this can be updated to reference `server.js` instead of `pages/_document`"
+    },
+    {
+      "external_message_id": "comment:1608804190",
+      "author": "@osdiab",
+      "posted_at": "2023-06-27T05:05:36+00:00",
+      "body": "Thanks for the reply - i'm not sure I follow, are you saying that one needs to write a build script to manually patch the generated `server.js` file? or that you can put a file called `server.js` in your project to override the default?\r\n\r\nIf that's the default behavior, it seems that deploying an app on Render's free tier doesn't cause it to be triggered gracefully, I just kept on getting errors reported whenever the app went to sleep."
+    },
+    {
+      "external_message_id": "comment:1646747731",
+      "author": "@ncrmro",
+      "posted_at": "2023-07-23T05:08:46+00:00",
+      "body": "I'm also wondering about this, was hoping to close a database connection on sigterm.\r\n\r\nhttps://github.com/ncrmro/nextjs-sqlite"
+    },
+    {
+      "external_message_id": "comment:1709329122",
+      "author": "@uyeong",
+      "posted_at": "2023-09-07T01:23:52+00:00",
+      "body": "In App routes, the code below doesn't seem to work, even though I specify NEXT_MANUAL_SIG_HANDLE as true. \r\n\r\nIt closes before the graceful shutdown code writed in server.ts (or js) is executed."
+    },
+    {
+      "external_message_id": "comment:1746487115",
+      "author": "@mdio",
+      "posted_at": "2023-10-04T09:26:47+00:00",
+      "body": "@balazsorban44 could you maybe give an example how your proposed solution would work?\r\nFor standalone the build process will output a `server.js` which contains the default signal handlers.\r\nTo register our own, we can set the environment variable `NEXT_MANUAL_SIG_HANDLE` but then where should the custom signal handling code be put?\r\nI can confirm that `_document.js` from the [graceful shutdowns documentation](https://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns) is not working.\r\n\r\nWithout this we currently experience a downtime of a few seconds every time a Kubernetes pod with Next.js is shut down because it still receives new requests during the shutdown."
+    },
+    {
+      "external_message_id": "comment:1747742756",
+      "author": "@jschmidtdev",
+      "posted_at": "2023-10-04T22:37:20+00:00",
+      "body": "> @balazsorban44 could you maybe give an example how your proposed solution would work? For standalone the build process will output a `server.js` which contains the default signal handlers. To register our own, we can set the environment variable `NEXT_MANUAL_SIG_HANDLE` but then where should the custom signal handling code be put? I can confirm that `_document.js` from the [graceful shutdowns documentation](https://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns) is not working.\r\n> \r\n> Without this we currently experience a downtime of a few seconds every time a Kubernetes pod with Next.js is shut down because it still receives new requests during the shutdown.\r\n\r\nIncluding NEXT_MANUAL_SIG_HANDLE=true in my .env and setting the handler in the layout.tsx file like so solves the problem for me. Needs to be called in the layout function. "
+    },
+    {
+      "external_message_id": "comment:1748809840",
+      "author": "@mdio",
+      "posted_at": "2023-10-05T12:34:42+00:00",
+      "body": "Thank you for help!\r\nWe're using the Pages Router so layout.tsx is not available. But I tried `_document.tsx` and it doesn't matter if I put the signal handling code (below) inside the exported render function or outside of it.\r\nThe result is always that \"manual signal handling active\" is logged (when passing `NEXT_MANUAL_SIG_HANDLE` via env) but e.g. \"Received SIGINT...\" is not logged.\r\n\r\nIf I manually edit the standalone `server.js` and add the same listener functions to the event handling there, the \"Received SIGINT...\" is logged.\r\nHowever, I don't think it's a very stable solution to monkey-patch a generated file.\r\nIt would be great to have a proper way to hook into signals like it is documented.\r\n\r\n\r\nThe signal handling code I use:\r\n```js\r\nif (process.env.NEXT_MANUAL_SIG_HANDLE) {\r\n  console.log('manual signal handling active');\r\n  process.on('SIGTERM', () => {\r\n    console.log('Received SIGTERM: ', 'cleaning up');\r\n    process.exit(0);\r\n  });\r\n\r\n  process.on('SIGINT', () => {\r\n    console.log('Received SIGINT: ', 'cleaning up');\r\n    process.exit(0);\r\n  });\r\n}\r\n```"
+    },
+    {
+      "external_message_id": "comment:1762054614",
+      "author": "@higgins",
+      "posted_at": "2023-10-13T19:08:07+00:00",
+      "body": "As many have observed in this issue, the feature appears to not work. Since this ticket was logged about changing the reference from `pages/_document.js`, I've reported the bug independently here:\r\n\r\nhttps://github.com/vercel/next.js/issues/56810"
+    },
+    {
+      "external_message_id": "comment:1762124993",
+      "author": "@higgins",
+      "posted_at": "2023-10-13T19:52:43+00:00",
+      "body": "> > @balazsorban44 could you maybe give an example how your proposed solution would work? For standalone the build process will output a `server.js` which contains the default signal handlers. To register our own, we can set the environment variable `NEXT_MANUAL_SIG_HANDLE` but then where should the custom signal handling code be put? I can confirm that `_document.js` from the [graceful shutdowns documentation](https://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns) is not working.\r\n> > Without this we currently experience a downtime of a few seconds every time a Kubernetes pod with Next.js is shut down because it still receives new requests during the shutdown.\r\n> \r\n> Including NEXT_MANUAL_SIG_HANDLE=true in my .env and setting the handler in the layout.tsx file like so solves the problem for me. Needs to be called in the layout function.\r\n\r\n@jschmidtmac By registering the `process.on` event handler within the layout function, I suspect this will introduce a memory leak. Each request will register the handler, no?"
+    },
+    {
+      "external_message_id": "comment:1762240390",
+      "author": "@jschmidtdev",
+      "posted_at": "2023-10-13T21:19:38+00:00",
+      "body": "> > > @balazsorban44 could you maybe give an example how your proposed solution would work? For standalone the build process will output a `server.js` which contains the default signal handlers. To register our own, we can set the environment variable `NEXT_MANUAL_SIG_HANDLE` but then where should the custom signal handling code be put? I can confirm that `_document.js` from the [graceful shutdowns documentation](https://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns) is not working.\r\n> > > Without this we currently experience a downtime of a few seconds every time a Kubernetes pod with Next.js is shut down because it still receives new requests during the shutdown.\r\n> > \r\n> > \r\n> > Including NEXT_MANUAL_SIG_HANDLE=true in my .env and setting the handler in the layout.tsx file like so solves the problem for me. Needs to be called in the layout function.\r\n> \r\n> @jschmidtmac By registering the `process.on` event handler within the layout function, I suspect this will introduce a memory leak. Each request will register the handler, no?\r\n\r\nGood point. We thought that and just tried it anyways, when testing we didn't notice any leaks, we have monitored this since the update as well and haven't noticed anything. This could be with the size of our application/user base. Would think on a larger scale it would cause that. With layout.js replacing both _app.js and _document.js that is kinda where our minds went. \r\n\r\n\r\n"
+    },
+    {
+      "external_message_id": "comment:1912701275",
+      "author": "@lukevers",
+      "posted_at": "2024-01-26T21:11:19+00:00",
+      "body": "So... `NEXT_MANUAL_SIG_HANDLE` does not seem to be working for me. I just spent a few minutes on an idea, but am trying to figure out how crazy I am:\r\n\r\n```js\r\nconst process = require('process');\r\nconst spawn = require('child_process').spawn;\r\n\r\n// Adding `detatched: true` makes sure the signal doesn't send down automatically\r\nconst server = spawn('pnpm', ['run', 'start'], { detached: true });\r\nserver.stdout.on('data', function(data) {\r\n  process.stdout.write(data);\r\n});\r\n\r\nserver.stderr.on('data', function (data) {\r\n  process.stderr.write(data);\r\n});\r\n\r\nserver.on('exit', function (code) {\r\n  console.log('Application exited with code:', code.toString());\r\n});\r\n\r\n['SIGTERM', 'SIGINT'].forEach((signal) => {\r\n  process.on(signal, function (signal) {\r\n    console.log('Caught signal', signal, '-- Allowing requests to drain');\r\n\r\n    setTimeout(() => {\r\n      console.log('Terminating Application')\r\n      server.kill(signal);\r\n    }, 15 * 1000);\r\n\r\n    setTimeout(function() {\r\n      console.log('Terminating Wrapper');\r\n      process.exit(0);\r\n    }, 20 * 1000);\r\n  });\r\n});\r\n```"
+    },
+    {
+      "external_message_id": "comment:2007656756",
+      "author": "@yubinTW",
+      "posted_at": "2024-03-19T16:41:51+00:00",
+      "body": "I added `process.on` function in [instrumentation.ts](https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation)\r\n\r\n```typescript\r\n// instrumentation.ts\r\nexport function register() {\r\n\r\n  if (process.env.NEXT_RUNTIME === 'nodejs') {\r\n       if (process.env.NEXT_MANUAL_SIG_HANDLE) {\r\n        process.on('SIGTERM', () => {\r\n          /** graceful shutdown **/\r\n        })\r\n      }\r\n  }\r\n\r\n}\r\n```\r\n"
+    },
+    {
+      "external_message_id": "comment:2176204641",
+      "author": "@zenvisuals",
+      "posted_at": "2024-06-18T14:10:35+00:00",
+      "body": "> I added `process.on` function in [instrumentation.ts](https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation)\r\n> \r\n> ```ts\r\n> // instrumentation.ts\r\n> export function register() {\r\n> \r\n>   if (process.env.NEXT_RUNTIME === 'nodejs') {\r\n>        if (process.env.NEXT_MANUAL_SIG_HANDLE) {\r\n>         process.on('SIGTERM', () => {\r\n>           /** graceful shutdown **/\r\n>         })\r\n>       }\r\n>   }\r\n> \r\n> }\r\n> ```\r\n\r\nCan confirm this works - thanks @yubinTW ! This is probably the best workaround so far until the team adds in a shutdown hook. Remember to put `instrumentation.ts` in your `src` folder and enable the instrumentationHook on the config"
+    },
+    {
+      "external_message_id": "comment:2695446594",
+      "author": "@markedwards",
+      "posted_at": "2025-03-03T20:17:57+00:00",
+      "body": "I can also confirm the suggestion by @yubinTW works -- would it kill Next to document this?  This is pretty easy to implement, but it's made into a huge hassle because it's not documented."
+    },
+    {
+      "external_message_id": "comment:2799856786",
+      "author": "@Ashvith10",
+      "posted_at": "2025-04-13T08:23:54+00:00",
+      "body": "@yubinTW @markedwards Is there a reason why we are wrapping the code inside  `if (process.env.NEXT_RUNTIME === 'nodejs') { ... }`? Shouldn't our app be compulsorily using the Node runtime? Or is this cleanup only required while using a Node runtime?"
+    },
+    {
+      "external_message_id": "comment:2799867469",
+      "author": "@markedwards",
+      "posted_at": "2025-04-13T08:58:17+00:00",
+      "body": "> @yubinTW @markedwards Is there a reason why we are wrapping the code inside  `if (process.env.NEXT_RUNTIME === 'nodejs') { ... }`? Shouldn't our app be compulsorily using the Node runtime? Or is this cleanup only required while using a Node runtime?\n\nThe code in instrumentation also executes in the browser and in middleware, for example, and neither of those use the nodejs runtime."
+    },
+    {
+      "external_message_id": "comment:2801371165",
+      "author": "@Ashvith10",
+      "posted_at": "2025-04-14T11:17:38+00:00",
+      "body": "Unfortunately, the `instrumentation.ts` method doesn't seem to be working for me..."
+    },
+    {
+      "external_message_id": "comment:3837616517",
+      "author": "@matko031",
+      "posted_at": "2026-02-02T22:20:44+00:00",
+      "body": "I tried adding a console log and await timeout for a few seconds inside instrumentaiton.ts and on SIGTERM, I see the console log, but the process still stops immediately. Anyone else experiencing this?"
+    },
+    {
+      "external_message_id": "comment:3837858419",
+      "author": "@icyJoseph",
+      "posted_at": "2026-02-02T23:44:25+00:00",
+      "body": "@matko031 code example?"
+    },
+    {
+      "external_message_id": "comment:3839752377",
+      "author": "@matko031",
+      "posted_at": "2026-02-03T08:11:00+00:00",
+      "body": "@icyJoseph \n\n```typescript\n// src/instrumentation.ts\nexport function register() {\n    console.log('Hello from instrumentation!');\n\n    ['SIGINT', 'SIGTERM'].forEach((signal) => {\n        process.on(signal, async () => {\n            console.log(`Received ${signal}. Shutting down gracefully...`);\n            await new Promise((resolve) => setTimeout(resolve, 1000));\n            console.log('here');\n        });\n    });\n}\n\n```\n\n```txt\n# dev mode and SIGINT\n\n> npm run dev\n\n> AskWhisper@0.1.0 dev\n> NODE_OPTIONS='--inspect=0.0.0.0:9229' next dev\n\nDebugger listening on ws://0.0.0.0:9229/f28f86f0-d080-4a14-a628-cfc0649b6acc\nFor help, see: https://nodejs.org/en/docs/inspector\nDebugger listening on ws://0.0.0.0:9230/5d909261-0d69-40cd-8d84-43bde1088e85\nFor help, see: https://nodejs.org/en/docs/inspector\n▲ Next.js 16.1.1 (Turbopack)\n- Local:         http://localhost:3000\n- Network:       http://192.168.1.20:3000\n- Debugger port: 9230\n- Environments: .env.development.local, .env.development\n\n✓ Starting...\nHello from instrumentation!\n✓ Ready in 470ms\n^CReceived SIGINT. Shutting down gracefully...\nReceived SIGINT. Shutting down gracefully...\n```\n\n```txt\n\n# production mode and SIGINT\n\n> npm run start\n\n> AskWhisper@0.1.0 start\n> next start\n\n▲ Next.js 16.1.1\n- Local:         http://localhost:3000\n- Network:       http://192.168.1.20:3000\n\n✓ Starting...\nHello from instrumentation!\n✓ Ready in 135ms\n(node:72109) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\n^CReceived SIGINT. Shutting down gracefully...\n```\n\n```txt\n\n# dev mode and SIGTERM\n\n> npm run dev\n\n> AskWhisper@0.1.0 dev\n> NODE_OPTIONS='--inspect=0.0.0.0:9229' next dev\n\nDebugger listening on ws://0.0.0.0:9229/219696f4-aac4-433e-9002-396411db7d90\nFor help, see: https://nodejs.org/en/docs/inspector\nDebugger listening on ws://0.0.0.0:9230/6cfc9bdc-ae1e-4f2e-bacb-eac2a7707cca\nFor help, see: https://nodejs.org/en/docs/inspector\n▲ Next.js 16.1.1 (Turbopack)\n- Local:         http://localhost:3000\n- Network:       http://192.168.1.20:3000\n- Debugger port: 9230\n- Environments: .env.development.local, .env.development\n\n✓ Starting...\nHello from instrumentation!\n✓ Ready in 427ms\n\n# Executed kill -SIGTERM  here\n\nReceived SIGTERM. Shutting down gracefully...\n\n```\n\n```txt\n\n# production mode and SIGTERM\n\n> npm run start\n\n> AskWhisper@0.1.0 start\n> next start\n\n▲ Next.js 16.1.1\n- Local:         http://localhost:3000\n- Network:       http://192.168.1.20:3000\n\n✓ Starting...\nHello from instrumentation!\n✓ Ready in 132ms\n(node:74123) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\n\n# Executed kill -SIGTERM  here\n\nReceived SIGTERM. Shutting down gracefully...\n```\n\n\n"
+    }
+  ]
+}

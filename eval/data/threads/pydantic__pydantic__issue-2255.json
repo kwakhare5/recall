@@ -1,0 +1,137 @@
+{
+  "slug": "pydantic__pydantic__issue-2255",
+  "url": "https://github.com/pydantic/pydantic/issues/2255",
+  "repo": "pydantic/pydantic",
+  "kind": "github_issue",
+  "title": "Add `deprecated` marker for fields in a model",
+  "author": "@gautamsinghania95",
+  "date": "2021-01-11",
+  "messages": [
+    {
+      "external_message_id": "issue:783094776",
+      "author": "@gautamsinghania95",
+      "posted_at": "2021-01-11T06:10:05+00:00",
+      "body": "### Checks\r\n\r\n* [x] I added a descriptive title to this issue\r\n* [x] I have searched (google, github) for similar issues and couldn't find anything\r\n* [x] I have read and followed [the docs](https://pydantic-docs.helpmanual.io/) and still think this feature/change is needed\r\n* [x] After submitting this, I commit to one of:\r\n    * Look through open issues and helped at least one other person\r\n    * Hit the \"watch\" button on this repo to receive notifications and I commit to help at least 2 people that ask questions in the future\r\n    * Implement a Pull Request for a confirmed bug\r\n\r\n# Feature Request\r\n\r\nPydantic Fields should have a boolean option `deprecated` (default False) which can be used to mark deprecated fields. Pydantic plugin for Pycharm can also use this field to see if the field should be used any longer, and show code hints if someone is trying to interact with deprecated fields.\r\n\r\nOutput of `python -c \"import pydantic.utils; print(pydantic.utils.version_info())\"`:\r\n```\r\n$ python -c \"import pydantic.utils; print(pydantic.utils.version_info())\"\r\n             pydantic version: 1.6.1\r\n            pydantic compiled: True\r\n                 install path: ...\r\n               python version: 3.6.8 |Anaconda, Inc.| (default, Dec 29 2018, 19:04:46)  [GCC 4.2.1 Compatible Clang 4.0.1 (tags/RELEASE_401/final)]\r\n                     platform: Darwin-19.6.0-x86_64-i386-64bit\r\n     optional deps. installed: ['typing-extensions']\r\n```\r\n\r\nSample Code Snippet\r\n```py\r\nfrom pydantic import BaseModel, Field\r\n\r\nclass MyModel(BaseModel):\r\n     oldField: Optional[int] = Field(None, deprecated=True, description=\"Use `newField` instead of this\")\r\n     newField: Dict[str, int] = Field({}, description=\"New field to accept string to key values\")\r\n```\r\n"
+    },
+    {
+      "external_message_id": "comment:784257309",
+      "author": "@ssbarnea",
+      "posted_at": "2021-02-23T14:52:22+00:00",
+      "body": "I would find this extremely useful as I often encounter usage that is still accepted but discouraged in favour of other approaches."
+    },
+    {
+      "external_message_id": "comment:795123476",
+      "author": "@lsorber",
+      "posted_at": "2021-03-10T09:08:48+00:00",
+      "body": "Doesn't this work out of the box? The [Field docs](https://pydantic-docs.helpmanual.io/usage/schema/#field-customisation) explain that any keyword arguments are added verbatim to the field's schema."
+    },
+    {
+      "external_message_id": "comment:795141223",
+      "author": "@ghost",
+      "posted_at": "2021-03-10T09:24:30+00:00",
+      "body": "As per @lsorber, the schema gets updated with keyword arguments like `deprecated` when added to the `Field()` function:\r\n\r\n```Python\r\nfrom pydantic import BaseModel, Field\r\nfrom typing import Optional, Dict\r\n\r\nclass MyModel(BaseModel):\r\n    oldField: Optional[int] = Field(\r\n        None, deprecated=True, description=\"Use `newField` instead of this\"\r\n    )\r\n    newField: Dict[str, int] = Field(\r\n        {},\r\n        description=\"New field to accept string to key values\",\r\n        my_keyword_arg=\"my_keyword_value\",\r\n    )\r\n\r\nprint(MyModel.schema_json(indent=2))\r\n```\r\n\r\n```JSON\r\n{\r\n  \"title\": \"MyModel\",\r\n  \"type\": \"object\",\r\n  \"properties\": {\r\n    \"oldField\": {\r\n      \"title\": \"Oldfield\",\r\n      \"description\": \"Use `newField` instead of this\",\r\n      \"deprecated\": true,\r\n      \"type\": \"integer\"\r\n    },\r\n    \"newField\": {\r\n      \"title\": \"Newfield\",\r\n      \"description\": \"New field to accept string to key values\",\r\n      \"default\": {},\r\n      \"my_keyword_arg\": \"my_keyword_value\",\r\n      \"type\": \"object\",\r\n      \"additionalProperties\": {\r\n        \"type\": \"integer\"\r\n      }\r\n    }\r\n  }\r\n}\r\n```"
+    },
+    {
+      "external_message_id": "comment:795851169",
+      "author": "@dominikandreas",
+      "posted_at": "2021-03-10T18:14:57+00:00",
+      "body": "Before stumbling upon pydantic, I've implemented something very similar (not as awesome as pydantic of course), but with this deprecation feature and I found this extremely useful. Now we'd like to migrate to pydantic and I'm looking for a way to reproduce this behavior.\r\n\r\nSpecifically, we had the following features:\r\n- Deprecation warn version and remove version: Depending of the current schema version, it would either print a warning at construction time or raise an exception at declaration time.\r\n- Deprecation alias: name of another attribute that would be used instead during de-serialization in case something just got renamed\r\n\r\nIt looked similar to this:\r\n```python\r\nclass DeprecatedField(Field):\r\n     ...\r\nclass DeprecatedAlias(DeprecatedField):\r\n    ....\r\n\r\nclass MyModel(BaseModel):\r\n     version = \"0.1.0\"\r\n     to_be_removed_field: str = DeprecatedField(warn_version=\"0.1.0\", remove_version=\"1.0.0\", reason=\"for a very good reason\")\r\n     renamed_field: str = DeprecatedAlias(alias=\"new_field\",  warn_version=.... ) \r\n     new_field: str = Field({}, description=\"New field to accept string to key values\")\r\n\r\n```\r\n\r\nCould this be implemented by automatically inserting validators for those fields in the `ModelMetaclass`? Or is there be a better way to do it?"
+    },
+    {
+      "external_message_id": "comment:810142727",
+      "author": "@nuno-andre",
+      "posted_at": "2021-03-30T11:25:04+00:00",
+      "body": "Maybe this implementation should emit a `DeprecationWarning` on the model's instantiation. This warning is [_ignored by default, unless triggered by code in `__main__`_](https://docs.python.org/3/library/warnings.html), so it wouldn't modify the common behavior and would make it easier to implement deprecation policies.\r\n\r\nIf so, it may also be convenient a method to easily distinguish the deprecation warnings, e.g. a global var or a specific _Pydantic_ warning.\r\n```python\r\nimport pydantic\r\n\r\nclass MyLibDeprecation(DeprecationWarning): ...\r\n\r\npydantic.DEPRECATION_WARNING = MyLibDeprecation\r\n```  \r\n\r\nAlso, `deprecated` was included as a boolean meta-data annotation in [JSON Schema Validation 2019-09](https://json-schema.org/draft/2019-09/json-schema-validation.html#rfc.section.9.3), so this `Field` property would also facilitate to implement JSON Schema to Pydantic proxies.\r\n\r\n@dominikandreas I think this option would probably work better just as an annotation to be implemented at a validation level. A field can be deprecated by several fields or by none at all. Also, `DeprecatedAlias` is confusing since it could be interpreted as the `alias` property of the `DeprecatedField` instead of as the substitute field."
+    },
+    {
+      "external_message_id": "comment:1450228095",
+      "author": "@orlevii",
+      "posted_at": "2023-03-01T14:18:43+00:00",
+      "body": "Any update regarding this? Can be very helpful."
+    },
+    {
+      "external_message_id": "comment:1450462665",
+      "author": "@dmontagu",
+      "posted_at": "2023-03-01T16:42:38+00:00",
+      "body": "It will remain possible to set the `deprecated` field in the JSON schema in v2, though it will change from being a keyword argument to the `Field` to going on a new keyword argument called `json_schema_extra`.\r\n\r\nRegarding emitting DeprecationWarnings, IDE-integration, etc., I think that's a bigger discussion. You could definitely create a reusable validator that would emit a DeprecationWarning on initialization and use it in your own code.\r\n\r\nBased on the suggestions already received in this thread (most of which I do think are reasonable), I think if we try to provide built-in support there will be a lot of debate about exactly how it should work, and it will come with a significant maintenance burden. I think we'd need to wait until v2 is released to look at this more seriously, but in principle I'd be open to a PR if whoever wants to open it can establish consensus on how the functionality would work. (That would also assume, and maybe this is a big assumption, that the implementation doesn't require adding a significant amount of complexity/maintenance burden to the library.)"
+    },
+    {
+      "external_message_id": "comment:1456937257",
+      "author": "@nuno-andre",
+      "posted_at": "2023-03-06T20:35:00+00:00",
+      "body": "@dmontagu There's an open PEP ([PEP 702](https://peps.python.org/pep-0702/)) to marking deprecations using `@typing.deprecated`, which adds a `DeprecationWarning` to classes and functions/methods and sets a `__deprecated__` attribute with the deprecation message. (It was implemented as an [expermiental feature in `typing_extensions`](https://github.com/python/typing_extensions/blob/ac52ac5f2cb0e00e7988bae1e2a1b8257ac88d6d/src/typing_extensions.py#L2134) a couple of moths ago).\r\n\r\nI think that enabling a similar approach through `Field(deprecated=...)` be interesting for several reasons.\r\n\r\n- the warning: `DeprecationWarning` is the builtin way to mark an object as deprecated. These warnings are ignored by default, so it has less to do with the warning itself as with the generated event. It's much simpler to capture these warnings and act accordingly than to check whether a deprecated field has been instantiated in each case.\r\n\r\n- the field: Relegating the property to a simple annotation in the JSON schema excludes it from the API. Whether a property is deprecated should not only have to do with the JSON schema, but also with the model. Having to go through the schema to determine if an attribute is deprecated would be cumbersome and error prone. \r\n\r\n- type checking: this PEP comes from suggestions made by mypy and Pyright. This would be a simple way of making deprecations visible to type checkers.\r\n\r\nThe implementation could be something like:\r\n\r\n```python\r\ndef Field(\r\n    ...\r\n    deprecated: bool | str = False,\r\n):\r\n    ...\r\n    if deprecated is not False:\r\n        if isinstance(deprecated, str):\r\n            _deprecated_msg = deprecated\r\n        else:\r\n            _deprecated_msg = f'{alias!r} is deprecated'\r\n\r\n        # wraps the field as in typing.deprecated\r\n        ...\r\n```\r\n\r\nI would be happy to submit a PR if you are open to consider this alternative :)"
+    },
+    {
+      "external_message_id": "comment:1458431991",
+      "author": "@dmontagu",
+      "posted_at": "2023-03-07T16:08:26+00:00",
+      "body": "Well, if that PEP gets accepted, that would definitely offload the burden of figuring out how it should work; I'd be inclined to follow similar patterns as `@typing.deprecated` for fields, and use that information to populate the JSON schema fields.\r\n\r\nGiven that there is a PEP, I'm pretty reluctant to implement our own approach until we see how that shakes out because the last thing I'd want is to have our own approach that ends up incompatible with how that PEP works (_especially_ if `dataclasses` ends up adding deprecation support in some manner, which I'd want to replicate as closely as possible), and then ending up unable to course-correct for reasons of backwards compatibility."
+    },
+    {
+      "external_message_id": "comment:1458632447",
+      "author": "@nuno-andre",
+      "posted_at": "2023-03-07T18:26:10+00:00",
+      "body": "Glad to hear you will follow this pattern if the PEP is accepted :) And yes, it makes perfect sense to wait for the acceptance of the PEP before making a decision. But although\r\n\r\n<details>\r\n<summary><code>@typing.deprecated</code> is also meant for dataclasses,</summary>\r\n\r\n```python\r\nfrom typing_extensions import deprecated\r\nfrom dataclasses import dataclass\r\nimport warnings\r\n\r\nwarnings.filterwarnings('error', category=DeprecationWarning)\r\n\r\n@deprecated('this model is deprecated')\r\n@dataclass\r\nclass Model:\r\n    prop: int = 1\r\n\r\ntry:\r\n    i = Model()\r\nexcept DeprecationWarning as e:\r\n    print(e)\r\n#> this model is deprecated\r\n\r\nprint(Model.__deprecated__)\r\n#> this model is deprecated\r\n```\r\n</details>\r\n\r\n<details>\r\n<summary>(and it just works with Pydantic models)</summary>\r\n\r\n```python\r\nfrom typing_extensions import deprecated\r\nfrom pydantic import BaseModel\r\n\r\n@deprecated('submodel is deprecated')\r\nclass SubModel(BaseModel):\r\n    prop: int = 1\r\n\r\nclass Model(BaseModel):\r\n    sub: SubModel | None\r\n\r\nm = Model()\r\n#> Ok\r\n\r\nm = Model(sub=SubModel(prop=1))\r\n#> DeprecationWarning: submodel is deprecated\r\n```\r\n</details>\r\n\r\nI think this is more about deprecating fields than models... and `typing.deprecated` is not directly usable with fields:\r\n\r\n\r\n```python\r\nfrom pydantic import BaseModel, Field\r\nfrom typing_extensions import deprecated\r\n\r\nclass Model(BaseModel):\r\n    id: str = deprecated('prop is deprecated')(Field(alias='_id'))\r\n#> raises TypeError (receives an instance, not a class or a callable)\r\n\r\nclass Model(BaseModel):\r\n    id: str = deprecated('prop is deprecated')(Field)(alias='_id')\r\n#> raises DeprecationWarning (FieldInfo is called on declaration)\r\n```\r\n\r\nSo this is a _please don't definitively discard the `deprecated` argument yet_, rather than a _please implement this asap_ ;)\r\n"
+    },
+    {
+      "external_message_id": "comment:1458637519",
+      "author": "@dmontagu",
+      "posted_at": "2023-03-07T18:30:18+00:00",
+      "body": "> I think this is more about deprecating fields than models... and typing.deprecated is not directly usable with fields:\r\n\r\nYes, I understand this. I'm hoping that it either ends up being clear that `dataclasses` has no intention of ever supporting deprecating fields, _or_ that some approach to deprecating fields ends up being part of that PEP. (My main concern is another PEP will come along that will add deprecation to individual fields of a dataclass.)\r\n\r\nEither way, I think it will make sense to add support for deprecating fields (beyond just on the level of JSON schema) once there is a little more clarity around the right behavior."
+    },
+    {
+      "external_message_id": "comment:1522495524",
+      "author": "@samuelcolvin",
+      "posted_at": "2023-04-25T22:22:34+00:00",
+      "body": "Our plan is to add this to [annotated-types](https://github.com/annotated-types/annotated-types), then respect that."
+    },
+    {
+      "external_message_id": "comment:1546691268",
+      "author": "@samuelcolvin",
+      "posted_at": "2023-05-13T15:31:47+00:00",
+      "body": "This would be nice to have in V2, but since adding it should be entirely backwards compatible, it's not a blocker for V2 - can easily be added in 2.1 etc."
+    },
+    {
+      "external_message_id": "comment:1787319750",
+      "author": "@ziyuang",
+      "posted_at": "2023-10-31T14:22:28+00:00",
+      "body": "> Doesn't this work out of the box? The [Field docs](https://pydantic-docs.helpmanual.io/usage/schema/#field-customisation) explain that any keyword arguments are added verbatim to the field's schema.\r\n\r\nThe page is gone/moved and shows 404."
+    },
+    {
+      "external_message_id": "comment:1971669989",
+      "author": "@sydney-runkle",
+      "posted_at": "2024-02-29T18:00:11+00:00",
+      "body": "Marking this as complete via https://github.com/pydantic/pydantic/pull/8237.\r\n\r\nThanks for the awesome work, @Viicos!!! This will be one of our highlight features for 2.7.0 🚀 !!\r\n\r\nNext steps:\r\n- [ ] Adding support for deprecated models\r\n- [ ] Adding support for configuring params like stacklevel, etc"
+    },
+    {
+      "external_message_id": "comment:1971692590",
+      "author": "@Viicos",
+      "posted_at": "2024-02-29T18:13:52+00:00",
+      "body": "Great!\r\n\r\nI'll open a follow up issue to track remaining features that I had in mind"
+    },
+    {
+      "external_message_id": "comment:2188442957",
+      "author": "@tmax22",
+      "posted_at": "2024-06-25T09:39:25+00:00",
+      "body": "how to disable warning for specific access made in our class internally(to copy the old name to the new one if exists)? \r\n\r\n```python \r\nclass MyClass(BaseModel):\r\n    def __init__(self, **data: Any) -> None:\r\n        super().__init__(**data)\r\n        # todo @V2: drop support for 'num_of_users' in favor of 'num_of_workers'\r\n        if self.num_of_users is not None:\r\n            self.num_of_workers = self.num_of_users\r\n\r\n```\r\n\r\nthis results in the each usage of our class:\r\n```\r\n/home/tmax/development/project/config/models.py:195: DeprecationWarning: deprecated\r\n  if self.num_of_users is not None:\r\n```\r\n\r\nhow to skip warning for very specific usages?"
+    },
+    {
+      "external_message_id": "comment:2188499969",
+      "author": "@Viicos",
+      "posted_at": "2024-06-25T10:06:59+00:00",
+      "body": "> how to skip warning for very specific usages?\r\n\r\nSee the warning note under https://docs.pydantic.dev/latest/concepts/fields/#deprecated-as-a-boolean"
+    },
+    {
+      "external_message_id": "comment:2188632331",
+      "author": "@tmax22",
+      "posted_at": "2024-06-25T11:01:10+00:00",
+      "body": "actually the does not relate to my question. @Viicos \r\n\r\nbut i we want to skip certain warning we can just use `warnings.catch_warnings` with  `warnings.filterwarnings`:\r\n\r\n```python \r\n    def __init__(self, **data: Any) -> None:\r\n        super().__init__(**data)\r\n        # todo @V2: drop support for 'num_of_users' in favor of 'num_of_workers'\r\n        with warnings.catch_warnings():\r\n            # this is to ignore the deprecation warning from pydantic only on very this specific case\r\n            warnings.filterwarnings(\"ignore\", category=DeprecationWarning)\r\n            if self.num_of_users is not None:\r\n                self.num_of_workers = self.num_of_users\r\n\r\n```"
+    },
+    {
+      "external_message_id": "comment:2188653921",
+      "author": "@Viicos",
+      "posted_at": "2024-06-25T11:12:10+00:00",
+      "body": "Yep, this is what the note I linked does"
+    }
+  ]
+}

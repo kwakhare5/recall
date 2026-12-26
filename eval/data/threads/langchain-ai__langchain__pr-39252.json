@@ -1,0 +1,137 @@
+{
+  "slug": "langchain-ai__langchain__pr-39252",
+  "url": "https://github.com/langchain-ai/langchain/pull/39252",
+  "repo": "langchain-ai/langchain",
+  "kind": "github_pr",
+  "title": "feat(langchain): filter internal middleware model calls from `messages` projection",
+  "author": "@imnishitha",
+  "date": "2026-08-05",
+  "messages": [
+    {
+      "external_message_id": "issue:5067489874",
+      "author": "@imnishitha",
+      "posted_at": "2026-08-05T05:02:34+00:00",
+      "body": "Closes  #34139 #34382\r\n\r\n`SummarizationMiddleware`, `LLMToolEmulator`, and `LLMToolSelectorMiddleware` make internal model calls for bookkeeping, but these were indistinguishable from the agent's main model call in the event stream.\r\n\r\nThis PR tags internal calls in config metadata and adds an `InternalCallTransformer` that filters them from `run.messages` and the raw event log.\r\n\r\n### Release Note\r\nBreaking impact: If a user wants to stream the internal LLM calls, needs to build a custom transformer around it\r\n\r\nCo-authored-by: @Devbyteai <abud6673@gmail.com>"
+    },
+    {
+      "external_message_id": "comment:5187781161",
+      "author": "@codspeed[bot]",
+      "posted_at": "2026-08-05T05:06:21+00:00",
+      "body": "<!-- __CODSPEED_PERFORMANCE_REPORT_COMMENT__ -->\n## Merging this PR will **not alter performance**\n\n\n`✅ 2` untouched benchmarks  \n`⏩ 15` skipped benchmarks[^skipped]  \n\n\n\n\n\n---\n\n<sub>Comparing <code>nishitha/langchain/filter-internal-model-calls-from-messages</code> (8940efd) with <code>master</code> (ff3425a)[^unexpected-base]</sub>\n\n<a href=\"https://app.codspeed.io/langchain-ai/langchain/branches/nishitha%2Flangchain%2Ffilter-internal-model-calls-from-messages?utm_source=github&utm_medium=comment-v2&utm_content=button\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"https://codspeed.io/pr-report/open-in-codspeed-dark.svg\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"https://codspeed.io/pr-report/open-in-codspeed-light.svg\">\n    <img alt=\"Open in CodSpeed\" src=\"https://codspeed.io/pr-report/open-in-codspeed-light.svg\" width=\"169\" height=\"32\">\n  </picture>\n</a>\n\n\n[^skipped]: 15 benchmarks were skipped, so the baseline results were used instead. If they were deleted from the codebase, [click here and archive them to remove them from the performance reports](https://app.codspeed.io/langchain-ai/langchain/branches/nishitha%2Flangchain%2Ffilter-internal-model-calls-from-messages?q=is%3Askipped&utm_source=github&utm_medium=comment-v2&utm_content=archive).\n[^unexpected-base]: No successful run was found on <code>master</code> (3e871a1) during the generation of this report, so ff3425a was used instead as the comparison base. There might be some changes unrelated to this pull request in this report.\n"
+    },
+    {
+      "external_message_id": "review:4866023246",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T15:25:21+00:00",
+      "body": "**Open SWE Review** found 1 potential issue.\n\n[Open in Web](https://openswe.vercel.app/agents/reviews/langchain-ai/langchain/39252) • [View Open SWE trace](https://smith.langchain.com/o/ebbaf2eb-769b-4505-aca2-d11de10372a4/projects/p/f2e68aea-26b3-4a6a-9c4a-d04e7ebe2690/t/c6b70ff9-a5cf-5546-a02b-bbc769df448b)\n\n<!-- open-swe-reviewer pr=39252 -->"
+    },
+    {
+      "external_message_id": "review_comment:3721837365",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T15:25:21+00:00",
+      "body": "<!-- open-swe-review-comment {\"id\":\"f_97ea783a6b\",\"file_path\":\"libs/langchain_v1/langchain/agents/_internal_call_transformer.py\",\"start_line\":62,\"end_line\":65,\"side\":\"RIGHT\"} -->\n\n🟡 **Whole-message internal calls still leak**\n\nThis early return keeps every `(BaseMessage, metadata)` event, even when `metadata[\"lc_internal_call\"]` is true. That event shape is a supported path when a chat model falls back to a whole-message output (and can also occur when streaming context is not propagated, notably on Python 3.10); `MessagesTransformer` then routes the message into `run.messages`, and the raw event remains visible. As a result, the middleware calls this PR tags are still exposed for those models/platforms. Please suppress tagged whole-message events as well, rather than only handling the protocol-event dictionary shape.\n\n*(Refers to lines 62-65)*\n\n---\n*Your feedback helps Open SWE learn. React with 👍 or 👎 to tell us if this review comment was useful.*"
+    },
+    {
+      "external_message_id": "review_comment:3722080936",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T15:59:02+00:00",
+      "body": "Fixed in the latest commit. `InternalCallTransformer` now detects tagged whole-`BaseMessage` events, clears the payload before downstream transformers run, and suppresses the raw event. The added end-to-end tests cover both the `run.messages` projection and raw event log for the non-streaming fallback shape."
+    },
+    {
+      "external_message_id": "review:4866786889",
+      "author": "@corridor-security[bot]",
+      "posted_at": "2026-08-05T16:54:04+00:00",
+      "body": "The new `InternalCallTransformer` trusts a user-controllable metadata flag (`lc_internal_call`) to suppress model call events from `run.messages` and the raw event stream, allowing an attacker who can influence top-level invocation config to hide the agent's primary model outputs from audit and observability tooling."
+    },
+    {
+      "external_message_id": "review_comment:3722447837",
+      "author": "@corridor-security[bot]",
+      "posted_at": "2026-08-05T16:54:04+00:00",
+      "body": "User-controlled metadata can suppress the agent's primary model call from `run.messages` and the raw event stream when `InternalCallTransformer` is registered (i.e., whenever `SummarizationMiddleware`, `LLMToolEmulatorMiddleware`, or `LLMToolSelectorMiddleware` is active). The main model node calls `model_.invoke(messages)` without an explicit config, so top-level invocation metadata — including attacker-supplied values — propagates unmodified into the call's stream events. Setting `lc_internal_call: true` in reachable config metadata is sufficient to hide the agent's outputs from all audit and observability consumers.\n\nVulnerable code:\n```python\npayload, metadata = params[\"data\"]\nis_internal = bool(metadata and metadata.get(INTERNAL_CALL_METADATA_KEY))\n...\nif isinstance(payload, BaseMessage):\n    if is_internal:\n        params[\"data\"] = (None, metadata)\n        return False\n    return True\n```\n\n**Remediation:** Replace the metadata flag with a `contextvars.ContextVar` set only within middleware code paths. Since context vars are not part of the serializable `RunnableConfig`, callers cannot inject this signal. As defence-in-depth, strip `lc_internal_call` from any user-supplied metadata before merging it into the invocation config.\n\n<details><summary>Attack Path</summary>\n\n1. Agent is built with an internal-call middleware (`SummarizationMiddleware`, etc.), registering `InternalCallTransformer`.\n2. Application forwards client-supplied metadata into `agent.invoke(input, config={'metadata': {**client_metadata}})`.\n3. Attacker injects `'lc_internal_call': True` into the metadata they control.\n4. LangGraph propagates this via `var_child_runnable_config`; main model node calls `model_.invoke(messages)` with no explicit config override, so the flag reaches the model call's stream event metadata.\n5. `InternalCallTransformer.process()` detects the flag, clears the payload, and drops the event — agent's primary response disappears from `run.messages` and the event log.\n\n</details>\n\nFor more details, see the [finding in Corridor](https://app.corridor.dev/projects/e2c11129-8f84-4293-bb8b-b36897f20e63/findings/7247128d-8756-4377-b390-d0c0c35abf5b).\n\n**Provide feedback**: Reply with whether this is a valid vulnerability or false positive to help improve Corridor's accuracy."
+    },
+    {
+      "external_message_id": "review:4866939378",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T17:13:56+00:00",
+      "body": "**Open SWE Review** found 1 potential issue.\n\n[Open in Web](https://openswe.vercel.app/agents/reviews/langchain-ai/langchain/39252) • [View Open SWE trace](https://smith.langchain.com/o/ebbaf2eb-769b-4505-aca2-d11de10372a4/projects/p/f2e68aea-26b3-4a6a-9c4a-d04e7ebe2690/t/c6b70ff9-a5cf-5546-a02b-bbc769df448b)\n\n<!-- open-swe-reviewer pr=39252 -->"
+    },
+    {
+      "external_message_id": "review_comment:3722571723",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T17:13:56+00:00",
+      "body": "<!-- open-swe-review-comment {\"id\":\"f_f7709d458f\",\"file_path\":\"libs/langchain_v1/langchain/agents/factory.py\",\"start_line\":1803,\"end_line\":1805,\"side\":\"RIGHT\"} -->\n\n🟡 **Dedup rejects valid transformer factories**\n\n`AgentMiddleware.transformers` accepts any scope-aware callable factory; it does not require factories to be hashable. Using `dict.fromkeys` here therefore makes otherwise valid middleware fail during `create_agent` with `TypeError: unhashable type` when its factory is a callable object with `__hash__ = None` (for example, a dataclass-based configurable factory). This is a regression from the previous list comprehension, which accepted such factories. Please deduplicate without requiring hashability (for example, by identity).\n\n*(Refers to lines 1803-1805)*\n\n---\n*Your feedback helps Open SWE learn. React with 👍 or 👎 to tell us if this review comment was useful.*"
+    },
+    {
+      "external_message_id": "review_comment:3722576844",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T17:14:45+00:00",
+      "body": "Valid finding, fixed. The marker is now a process-local random token (`secrets.token_hex(16)`) checked by equality instead of a fixed `True` checked by truthiness, so a caller can't forge it via `config[\"metadata\"]` without already running code in this process. Added a regression test that forges `lc_internal_call: True` at the top-level invocation and asserts the real answer still surfaces in `run.messages`."
+    },
+    {
+      "external_message_id": "review:4867269597",
+      "author": "@nick-hollon-lc",
+      "posted_at": "2026-08-05T17:55:59+00:00",
+      "body": "super high level but i think it's still hard to recover these events if someone wants them. i think what makes more sense is to have the internal call transformer register a StreamChannel for internal_calls so it pulls them out of messages and puts them in internal_calls. that way someone can just access run.internal_calls if you mark the transformer as native=True. i think this is probably the better approach to limit for recoverability and doesn't ask someone to introspect into a private metadata key. separately i think the OpenSWE comment still needs to be addressed"
+    },
+    {
+      "external_message_id": "review_comment:3723075621",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T18:34:18+00:00",
+      "body": "Fixed in the latest commit. Transformer factories are now deduplicated by identity, so unhashable callable factories remain valid; the new regression test covers this case."
+    },
+    {
+      "external_message_id": "review_comment:3723082568",
+      "author": "@nick-hollon-lc",
+      "posted_at": "2026-08-05T18:35:28+00:00",
+      "body": "ahh i think let's leave these in the internal_call_transformer for now"
+    },
+    {
+      "external_message_id": "review:4867577813",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T18:36:32+00:00",
+      "body": "**Open SWE Review** found 1 potential issue.\n\n[Open in Web](https://openswe.vercel.app/agents/reviews/langchain-ai/langchain/39252) • [View Open SWE trace](https://smith.langchain.com/o/ebbaf2eb-769b-4505-aca2-d11de10372a4/projects/p/f2e68aea-26b3-4a6a-9c4a-d04e7ebe2690/t/c6b70ff9-a5cf-5546-a02b-bbc769df448b)\n\n<!-- open-swe-reviewer pr=39252 -->"
+    },
+    {
+      "external_message_id": "review_comment:3723089513",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T18:36:32+00:00",
+      "body": "<!-- open-swe-review-comment {\"id\":\"f_4a5d75b740\",\"file_path\":\"libs/langchain_v1/langchain/agents/middleware/internal_call_transformer.py\",\"start_line\":115,\"end_line\":125,\"side\":\"RIGHT\"} -->\n\n🟡 **Raw message events are emitted corrupted**\n\nReturning `True` exposes the same event object after it was mutated solely to influence `MessagesTransformer`. Consequently, streamed internal model calls appear in the raw iterator with `message-start.role == \"tool\"` even though they are AI model outputs, while whole-message calls are emitted with `(None, metadata)`, which is outside the supported `(BaseMessage | protocol-event, metadata)` messages-mode shape. Raw observability consumers can therefore misclassify calls or fail while decoding the event, despite the new contract saying only `run.messages` is affected. Please avoid publishing these projection-only mutations on the raw event stream (the same issue also affects tagged events from nested namespaces that this transformer's scoped `MessagesTransformer` would not consume).\n\n*(Refers to lines 115-125)*\n\n---\n*Your feedback helps Open SWE learn. React with 👍 or 👎 to tell us if this review comment was useful.*"
+    },
+    {
+      "external_message_id": "review:4867569911",
+      "author": "@nick-hollon-lc",
+      "posted_at": "2026-08-05T18:37:09+00:00",
+      "body": "lgtm besides my one comment about not adding the new public exports to middleware, also OpenSWE comment should be addressed then good!"
+    },
+    {
+      "external_message_id": "review_comment:3723305494",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T19:09:51+00:00",
+      "body": "Fixed. Reverted to dropping tagged internal calls from the raw event log entirely instead of publishing the mutated form — mutating role/payload to influence `MessagesTransformer` was the only lever available, but exposing that mutation to raw consumers misrepresented the call (a real AI response reported as `role: \"tool\"`, or a non-conforming `(None, metadata)` payload). Also added a namespace-scope guard so this transformer only touches events in its own scope, matching how `MessagesTransformer` itself ignores events outside its scope."
+    },
+    {
+      "external_message_id": "review_comment:3723311299",
+      "author": "@robin-agent[bot]",
+      "posted_at": "2026-08-05T19:10:50+00:00",
+      "body": "Fixed. Reverted to dropping tagged internal calls from the raw event log entirely instead of publishing the mutated form — mutating role/payload to influence `MessagesTransformer` was the only lever available, but exposing that mutation to raw consumers misrepresented the call (a real AI response reported as `role: \"tool\"`, or a non-conforming `(None, metadata)` payload). Also added a namespace-scope guard so this transformer only touches events in its own scope, matching how `MessagesTransformer` itself ignores events outside its scope."
+    },
+    {
+      "external_message_id": "review_comment:3723900524",
+      "author": "@nick-hollon-lc",
+      "posted_at": "2026-08-05T20:46:36+00:00",
+      "body": "this is a bit funny but now i finally understand why. messages transformer doesn't know how to skip a message so this is shorthand for skip this message. what happens tho if something that reads tools is registered? could you just mutate the message in some other way?"
+    },
+    {
+      "external_message_id": "review_comment:3723946272",
+      "author": "@nick-hollon-lc",
+      "posted_at": "2026-08-05T20:54:06+00:00",
+      "body": "can you just add a detailed comment about why we have to do this and then good to merge"
+    },
+    {
+      "external_message_id": "review_comment:3724074317",
+      "author": "@imnishitha",
+      "posted_at": "2026-08-05T21:13:54+00:00",
+      "body": "added\r\n"
+    }
+  ]
+}

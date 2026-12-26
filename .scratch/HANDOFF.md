@@ -1,15 +1,17 @@
 # Handoff — Recall
 
-## Current state
+## Current state (2026-12-26)
 - Repo: `d:\recall` (`origin` → `https://github.com/kwakhare5/recall.git`, branch `main`).
-- **Phase 1 complete:** Next.js frontend in `frontend/` (`/` landing page, `/app` workspace with mock data). `npm run lint` and `npm run build` passed.
-- **Phase 2 complete:** FastAPI backend core in `backend/` with `uv`, config guard, `GET /health` (`SELECT 1` → `200`/`503`), Neon Postgres + `pgvector` schema (`0001_initial.sql`, `prepare_threshold=None`, `uuid` PKs, partial `UNIQUE(card_id, url)`, evidence offset `CHECK`), idempotent GitHub REST fetcher (all 4 PR endpoints, pagination, prefixed IDs) + raw text ingest, Groq extraction client, and verbatim **Evidence Span** verifier.
-  - Verification: `cd backend; uv run pytest -v` → `16 passed, 1 warning in 10.49s` (live Neon Postgres + `pgvector` verified).
-- **Providers & env (`backend/.env`, gitignored):**
-  - Switched from OpenRouter to **Groq** (`GROQ_API_KEY`, `EXTRACTION_MODEL=openai/gpt-oss-120b` — beat `qwen/qwen3.8-27b` live at `1.56s`, `3/3 VERIFIED`, zero future-leakage) + **Google Gemini** (`GEMINI_API_KEY`, `gemini-embedding-001` verified live HTTP `200` at `1536` dims).
-  - Keys present: `DATABASE_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `EXTRACTION_MODEL`, `NEXT_PUBLIC_API_URL`.
-  - Reminder: rotate pasted API keys before deploying.
-- **Docs updated:** `AGENTS.md`, `ARCHITECTURE.md`, `TASKS.md`, `docs/adr/0003-openrouter-single-provider.md` (marked superseded), `backend/.env.example`, `.scratch/backend-core/`.
+- **Phase 1–3 complete:** Next.js frontend (`/` and `/app`), FastAPI backend (`backend/`), Neon Postgres + `pgvector` schema, idempotent GitHub REST fetcher, Groq extraction (`openai/gpt-oss-120b`) + Gemini embeddings (`gemini-embedding-001`, `1536` dims), judgment engine, and wired API/UI (commit `742817d`).
+- **Phase 4 in progress (not complete):**
+  - Spec & tickets written under `.scratch/public-github-eval/`.
+  - Harness built & committed (`5e81af0`) under `eval/`: `schemas.py`, `fetch_threads.py`, `answer_key.py`, `runner.py`, `scorer.py`, `tests/test_eval_harness.py` (`4 passed in 0.48s`).
+  - `GITHUB_TOKEN` added to `backend/.env` (gitignored); `eval/fetch_threads.py` updated to load `backend/.env`.
+  - **20 / 20** real public GitHub threads frozen under `eval/data/threads/` (from `eval/data/pilot_urls.txt`).
+  - **14 / 20** draft answer keys saved under `eval/data/labels/` (`258` facts, `242` verbatim-verified = `93.8%`, `0 invalid`). AI-reviewed pass marked `11 dead` + `6 conflict` (2 groups) across 7 threads; all remain `review_status: "draft"`.
+  - **Not done yet:** remaining 6/20 drafts (stopped due to Groq free-tier TPM pacing ~50s/call), human spot-check/verification, actual Step 3 benchmark run (no scores generated yet), 100-thread expansion, and frontier model baseline key.
+- **Known code note:** `backend/app/api/ingest.py` does not compare same-batch extracted facts against each other yet (only against older DB facts).
 
-## Next step (in new chat)
-- Run `/grill-with-docs` for **Phase 3 — Judgment engine & frontend wiring** (`3.1` Gemini `gemini-embedding-001` embeddings + `pgvector` lookup inside same **Card**, `3.2` `kill` / `confirm` / `conflict` / `unrelated` rules via Groq, `3.3` wire REST endpoints `GET/POST /cards`, `GET /cards/{id}`, `POST /cards/{id}/ingest`, `POST /cards/{id}/commit`, `POST /conflicts/{group_id}/resolve` to `/app`).
+## Next steps
+- Option A: Finish the last 6 pilot drafts and run the real benchmark (`eval/runner.py` + `eval/scorer.py`) — ideally with a higher-limit/paid Groq key or small 3–5 thread smoke test on the free tier.
+- Option B: Build Phase 5.1 — read-only `GET /cards/{id}/live` endpoint (optional MCP tool) for AI coding agents.

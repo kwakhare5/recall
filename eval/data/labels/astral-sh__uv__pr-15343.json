@@ -1,0 +1,162 @@
+{
+  "slug": "astral-sh__uv__pr-15343",
+  "url": "https://github.com/astral-sh/uv/pull/15343",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with Groq extraction. Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3329632775",
+      "claim": "Adds comma-separated support for `--extra` and `--group` flags in uv commands.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "Adds comma-separated support for `--extra` and `--group` flags in uv commands.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:3329632775",
+      "claim": "Maintains full backward compatibility with existing individual flag usage.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "Maintains full backward compatibility with existing individual flag usage.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:3329632775",
+      "claim": "Added comprehensive unit tests covering basic comma-separated usage, mixed syntax (combinin comma-separated and individual flags), and error handling for non-existent extras/groups",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "Added comprehensive unit tests covering basic comma-separated usage, mixed syntax (combinin comma-separated and individual flags), and error handling for non-existent extras/groups",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "review_comment:2283019991",
+      "claim": "the documentation should state that multiple values may be provided separated by commas or by repeating the flag",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "Multiple values may be provided separated by commas or by repeating the flag.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:2283111094",
+      "claim": "InvalidNameError has a generic message",
+      "lane": "error",
+      "status": "live",
+      "evidence_quote": "`InvalidNameError` because it has a generic message",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:2283111094",
+      "claim": "A dedicated error variant should be introduced to map the error",
+      "lane": "error",
+      "status": "live",
+      "evidence_quote": "We should probably introduce a dedicated error variant and map the error?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:2283123449",
+      "claim": "PipGroupName supports path-prefixed syntax that GroupName does not",
+      "lane": "group_name",
+      "status": "live",
+      "evidence_quote": "`PipGroupName` supports path-prefixed syntax like \"pyproject.toml:dev\" that `GroupName` doesn't handle.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:2283129309",
+      "claim": "Trimming could be implemented in PipGroupName::from_str instead of an extra function",
+      "lane": "parsing",
+      "status": "live",
+      "evidence_quote": "but that could just be implemented in `PipGroupName::from_str`?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review_comment:2283133288",
+      "claim": "A generic function name_with_clap_error should be added to trim arguments and error on empty strings",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "fn name_with_clap_error<T>(arg: &str, name_type: &str) -> Result<T>\nwhere\n    T: FromStr,\n    T::Err: std::fmt::Display,\n{\n    let trimmed = arg.trim();\n    if trimmed.is_empty() {\n        return Err(anyhow!(\"{} cannot be empty\", name_type));\n    }\n    T::from_str(trimmed).map_err(|err| anyhow!(\"{}\", err))\n}",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:2283134787",
+      "claim": "will update all about the comment issue tomorrow",
+      "lane": "comment",
+      "status": "live",
+      "evidence_quote": "I will update all about the comment issue tomorrow",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:2283140901",
+      "claim": "is fine opening an issue to track this work",
+      "lane": "issue",
+      "status": "live",
+      "evidence_quote": "I'm fine opening an issue to track this work — this pull request doesn't make it worse.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:3198967383",
+      "claim": "refactored the implementation of `extra/group/pip_group_name_with_clap_error` so that their error output is consistent",
+      "lane": "error",
+      "status": "live",
+      "evidence_quote": "I've refactored the implementation of `extra/group/pip_group_name_with_clap_error` so that their error output is consistent.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:3198967383",
+      "claim": "modified all related comments",
+      "lane": "comment",
+      "status": "live",
+      "evidence_quote": "I've modified all related comments.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:3201727501",
+      "claim": "There is no need to ping us again less than 24 hours after making a change.",
+      "lane": "ping",
+      "status": "live",
+      "evidence_quote": "There's no need to ping us again less than 24 hours after making a change",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

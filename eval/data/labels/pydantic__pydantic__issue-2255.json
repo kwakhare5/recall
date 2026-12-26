@@ -1,0 +1,140 @@
+{
+  "slug": "pydantic__pydantic__issue-2255",
+  "url": "https://github.com/pydantic/pydantic/issues/2255",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:783094776",
+      "claim": "Pydantic Fields should have a boolean option `deprecated` (default False) to mark deprecated fields.",
+      "lane": "field",
+      "status": "live",
+      "evidence_quote": "Pydantic Fields should have a boolean option `deprecated` (default False) which can be used to mark deprecated fields.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:795123476",
+      "claim": "Pydantic adds any keyword arguments passed to Field verbatim to the field's schema.",
+      "lane": "schema",
+      "status": "live",
+      "evidence_quote": "any keyword arguments are added verbatim to the field's schema.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:795141223",
+      "claim": "Using Field with deprecated=True adds a `deprecated: true` entry to the field's JSON schema.",
+      "lane": "schema",
+      "status": "dead",
+      "evidence_quote": "\"deprecated\": true,",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:795851169",
+      "claim": "They propose a deprecation warn version and remove version feature that prints a warning at construction time or raises an exception at declaration time depending on the current schema version.",
+      "lane": "deprecation",
+      "status": "live",
+      "evidence_quote": "Deprecation warn version and remove version: Depending of the current schema version, it would either print a warning at construction time or raise an exception at declaration time.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1450462665",
+      "claim": "the `deprecated` field in the JSON schema will remain possible in v2 but will move from a `Field` keyword argument to a new keyword argument called `json_schema_extra`",
+      "lane": "json schema",
+      "status": "live",
+      "evidence_quote": "It will remain possible to set the `deprecated` field in the JSON schema in v2, though it will change from being a keyword argument to the `Field` to going on a new keyword argument called `json_schema_extra`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1450462665",
+      "claim": "the team will postpone considering built‑in support for deprecation warnings until after v2 is released",
+      "lane": "deprecation",
+      "status": "dead",
+      "evidence_quote": "I think we'd need to wait until v2 is released to look at this more seriously",
+      "evidence_verified": true,
+      "killed_by_id": "gold-9",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1522495524",
+      "claim": "add support for deprecating fields to annotated-types",
+      "lane": "annotated-types",
+      "status": "live",
+      "evidence_quote": "Our plan is to add this to [annotated-types](https://github.com/annotated-types/annotated-types), then respect that.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1546691268",
+      "claim": "deprecating fields support is not a blocker for V2 and can be added in version 2.1",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "This would be nice to have in V2, but since adding it should be entirely backwards compatible, it's not a blocker for V2 - can easily be added in 2.1 etc.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:1971669989",
+      "claim": "mark this feature as complete via PR #8237",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "Marking this as complete via https://github.com/pydantic/pydantic/pull/8237.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:1971669989",
+      "claim": "add support for deprecated models",
+      "lane": "feature",
+      "status": "live",
+      "evidence_quote": "- [ ] Adding support for deprecated models",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:1971669989",
+      "claim": "add support for configuring params like stacklevel",
+      "lane": "feature",
+      "status": "live",
+      "evidence_quote": "- [ ] Adding support for configuring params like stacklevel, etc",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:1971692590",
+      "claim": "open a follow-up issue to track remaining features",
+      "lane": "issue",
+      "status": "live",
+      "evidence_quote": "I'll open a follow up issue to track remaining features that I had in mind",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

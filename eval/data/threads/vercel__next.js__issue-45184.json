@@ -1,0 +1,137 @@
+{
+  "slug": "vercel__next.js__issue-45184",
+  "url": "https://github.com/vercel/next.js/issues/45184",
+  "repo": "vercel/next.js",
+  "kind": "github_issue",
+  "title": "CSP error when using next/image",
+  "author": "@ennair",
+  "date": "2023-01-23",
+  "messages": [
+    {
+      "external_message_id": "issue:1553277512",
+      "author": "@ennair",
+      "posted_at": "2023-01-23T15:16:02+00:00",
+      "body": "### Verify canary release\n\n- [X] I verified that the issue exists in the latest Next.js canary release\n\n### Provide environment information\n\nOperating System:\r\n      Platform: darwin\r\n      Arch: arm64\r\n      Version: Darwin Kernel Version 21.6.0: Sun Nov  6 23:29:57 PST 2022; root:xnu-8020.240.14~1/RELEASE_ARM64_T8101\r\n    Binaries:\r\n      Node: 18.12.1\r\n      npm: 9.3.1\r\n      Yarn: 3.3.1\r\n      pnpm: N/A\r\n    Relevant packages:\r\n      next: 13.1.5-canary.2\r\n      eslint-config-next: 13.1.4\r\n      react: 18.2.0\r\n      react-dom: 18.2.0\n\n### Which area(s) of Next.js are affected? (leave empty if unsure)\n\nImage optimization (next/image, next/legacy/image)\n\n### Link to the code that reproduces this issue\n\nhttps://github.com/ennair/next-test/tree/next-image-test\n\n### To Reproduce\n\n1. Checkout the project.\r\n2. Run yarn\r\n3. Run yarn build\r\n4. Run yarn start\r\n5. Open localhost:3000\r\n6. You will see the page loading with an image and in the console a CSP error.\n\n### Describe the Bug\n\nWhen using next/image it always adds inline styling on the image. It adds: style=\"color:transparent\".\r\nAlso in case I add my own styling. Because of this, I get a CSP error. I have to add style-src 'unsafe-inline', which I do not want to add.\n\n### Expected Behavior\n\nNext/image should not add inline styling on the image component. \n\n### Which browser are you using? (if relevant)\n\n_No response_\n\n### How are you deploying your application? (if relevant)\n\n_No response_"
+    },
+    {
+      "external_message_id": "comment:1500823574",
+      "author": "@MrFiskarBengt",
+      "posted_at": "2023-04-08T08:19:54+00:00",
+      "body": "I have the same issue.\r\nI'm generating my content-security-policy (csp) header in _document (not using the new app-structure), and adding it to a meta tag, and that seems to do the trick for all scripts and styles, except for static file images in the /public folder.\r\n\r\nI haven't applied any inline styles, but as ennair says next seem to add style=\"color:transparent\" which triggers an error."
+    },
+    {
+      "external_message_id": "comment:1620741771",
+      "author": "@vzrenggamani",
+      "posted_at": "2023-07-04T21:05:14+00:00",
+      "body": "Same problems here, does the `color:transparent` could be disabled in some reason or just we need `blurdDataUrl` @MrEmanuel ?"
+    },
+    {
+      "external_message_id": "comment:1646226023",
+      "author": "@basvkl",
+      "posted_at": "2023-07-21T20:53:09+00:00",
+      "body": "Is there an update on this? I'm running into the same thing"
+    },
+    {
+      "external_message_id": "comment:1704041132",
+      "author": "@xecrets",
+      "posted_at": "2023-09-03T07:56:59+00:00",
+      "body": "Still getting `color:transparent` inline style when using the `<Image />`  component in Next.js 13.4.19, and still causing SEO validation errors. Either get rid of the inline style, or provide a css that includes the required styles and use it."
+    },
+    {
+      "external_message_id": "comment:1717148309",
+      "author": "@MathiasGruber",
+      "posted_at": "2023-09-13T08:08:20+00:00",
+      "body": "This is quite annoying when trying to enforce strict CSP. A workaround is to add `style={{ color: undefined }}` to the `<Image />` tag "
+    },
+    {
+      "external_message_id": "comment:1729218366",
+      "author": "@xecrets",
+      "posted_at": "2023-09-21T09:39:08+00:00",
+      "body": "@MathiasGruber I just tried your `style={{ color: undefined }}` workaround, but I can't seem to get it to work. It seems to be just ignored, and I still get `style=\"color: transparent;\"` in the generated `img` tag.\r\n\r\nAre you sure your workaround works, what can I be doing wrong if so?"
+    },
+    {
+      "external_message_id": "comment:1839261959",
+      "author": "@jordanpurinton",
+      "posted_at": "2023-12-04T18:47:49+00:00",
+      "body": "Bump\n\n_Edit by maintainers: Comment was **automatically** minimized because it was considered unhelpful. (If you think this was by mistake, let us know). Please only comment if it adds context to the issue. If you want to express that you have the same problem, use the upvote 👍 on the issue description or subscribe to the issue for updates. Thanks!_"
+    },
+    {
+      "external_message_id": "comment:1839331031",
+      "author": "@jordanpurinton",
+      "posted_at": "2023-12-04T19:27:46+00:00",
+      "body": "I also am experiencing this error. If we follow the CSP docs as laid out, you encounter errors in the console in prod mode when using the next image component since there is an inline style applied."
+    },
+    {
+      "external_message_id": "comment:1916771370",
+      "author": "@icyJoseph",
+      "posted_at": "2024-01-30T12:46:43+00:00",
+      "body": "This is still an issue. Though there's a workaround in Next 14.1.0, with `getImageProps`, and at the risk of having bad UI because of not applying the color transparent. \r\n\r\n- https://github.com/vercel/next.js/discussions/61209#discussioncomment-8280888\r\n\r\nI wonder if there are grounds to have an API to tell Next.js to apply CSS classes instead? In a sort of, I know what I am doing, we'd tell Next.js that, these styles are found in a global CSS class, and it would have to trust that they do exist."
+    },
+    {
+      "external_message_id": "comment:1988285150",
+      "author": "@sneko",
+      "posted_at": "2024-03-11T12:04:00+00:00",
+      "body": "I found a way to use my custom style with `next/image` while being a minimal workaround: https://github.com/vercel/next.js/issues/61388#issuecomment-1988278891"
+    },
+    {
+      "external_message_id": "comment:1988314309",
+      "author": "@icyJoseph",
+      "posted_at": "2024-03-11T12:20:30+00:00",
+      "body": "Now in 14.1.x, you can use `getImageProps` though, and peel out the style object if you don't want it."
+    },
+    {
+      "external_message_id": "comment:1988319088",
+      "author": "@sneko",
+      "posted_at": "2024-03-11T12:23:04+00:00",
+      "body": "Yeah, I started to make a reusable component at start, but at the end I preferred having the little style override.\r\n\r\nFor record:\r\n```tsx\r\n// Image.tsx\r\n\r\nimport NextImage, { getImageProps } from 'next/image';\r\nimport { ComponentProps } from 'react';\r\n\r\nexport default function Image(props: ComponentProps<typeof NextImage>) {\r\n  const { props: nextProps } = getImageProps({\r\n    ...props,\r\n  });\r\n\r\n  const { style: _omit, ...delegated } = nextProps;\r\n\r\n  return <img {...delegated} />;\r\n}\r\n```\r\n\r\nThen use `import Image from './Image';` instead of `import Image from 'next/image';`.\r\n\r\nEDIT: my workaround mentioned above is more about using a custom style despite having the `next/image` workaround."
+    },
+    {
+      "external_message_id": "comment:2017231370",
+      "author": "@BrianHHough",
+      "posted_at": "2024-03-25T05:12:15+00:00",
+      "body": "Thank you for sharing this @sneko - this worked great for me and got me around the CSP issues I was facing! I like this reusable component approach and how it doesn't trigger the CSP error: `Refused to apply inline style because it violates the following Content Security Policy directive:`\r\n\r\nReally appreciate you making this and sharing it!"
+    },
+    {
+      "external_message_id": "comment:2061872111",
+      "author": "@KoenBrouwer",
+      "posted_at": "2024-04-17T17:47:24+00:00",
+      "body": "I'm facing the same issue, where the discussions about removing `unsafe-inline` from the Content Security Policy are driving me absolutely nuts.\r\n\r\n> @icyJoseph Now in 14.1.x, you can use `getImageProps` though, and peel out the style object if you don't want it.\r\n\r\nI've (quickly) tested this today (on 14.2.1) and there doesn't seem to be any visual regression as far as I can see. \r\nHowever in https://github.com/vercel/next.js/discussions/45209#discussioncomment-4762949 @leerob mentions that the styles are needed for the component to work properly. \r\n\r\nObviously @icyJoseph's solution will omit the style tag, and in https://github.com/vercel/next.js/issues/61388#issuecomment-1988278891 @sneko's solution seems viable, but do we know if @leerob's claim that they are really necessary is valid? Why are the inline styles added in the first place? If they are needed, what breaks if they are not?\r\n"
+    },
+    {
+      "external_message_id": "comment:2147848236",
+      "author": "@psztoch",
+      "posted_at": "2024-06-04T15:38:50+00:00",
+      "body": "style=\"color: transparent\" is very bad for Svg with fill=\"currentColor\"!"
+    },
+    {
+      "external_message_id": "comment:2217669484",
+      "author": "@Bernardoow",
+      "posted_at": "2024-07-09T12:57:15+00:00",
+      "body": "Help us @leerob!!! .. can you explain why `color: transparent ` is required ?"
+    },
+    {
+      "external_message_id": "comment:2217675584",
+      "author": "@icyJoseph",
+      "posted_at": "2024-07-09T12:58:37+00:00",
+      "body": "> Help us @leerob!!! .. can you explain why `color: transparent ` is required ?\n\nSome browsers show the alt text, while the image is loading, and that can cause CLS. \n\n- https://github.com/vercel/next.js/pull/39366\n\n@Bernardoow I added a link to the PR that introduced that "
+    },
+    {
+      "external_message_id": "comment:2218415129",
+      "author": "@Bernardoow",
+      "posted_at": "2024-07-09T18:49:08+00:00",
+      "body": "Heeeyy @icyJoseph !!\r\n\r\nThank you !! I'm new with NextJS and with your link I got what I was looking for.\r\n\r\nI found where was added the `color: transparent` [1][2]. \r\nMy solution is similar to @MathiasGruber solution but I added just an empty string. It worked to NextJS 14.2.4 and the CSP was gone.\r\n\r\n`<Image style={{color: ''}} />`\r\n\r\n[1] https://github.com/vercel/next.js/blob/30784418f8a3763273439cfd7bff133203fa8efd/packages/next/src/shared/lib/get-img-props.ts#L608C5-L608C16\r\n[2] https://github.com/vercel/next.js/blob/30784418f8a3763273439cfd7bff133203fa8efd/packages/next/src/client/image-component.tsx#L394\r\n"
+    },
+    {
+      "external_message_id": "comment:2325748200",
+      "author": "@Mithradatis",
+      "posted_at": "2024-09-03T07:01:25+00:00",
+      "body": "> @MathiasGruber I just tried your `style={{ color: undefined }}` workaround, but I can't seem to get it to work. It seems to be just ignored, and I still get `style=\"color: transparent;\"` in the generated `img` tag.\r\n> \r\n> Are you sure your workaround works, what can I be doing wrong if so?\r\n\r\nThis workground only works in client components"
+    },
+    {
+      "external_message_id": "comment:2447176942",
+      "author": "@styfle",
+      "posted_at": "2024-10-30T13:33:09+00:00",
+      "body": "> Why are the inline styles added in the first place? If they are needed, what breaks if they are not?\r\n\r\nWithout inline styles, these props won't work:\r\n\r\n- `placeholder`\r\n- `fill`\r\n- `objectFit`\r\n- `objectPosition`\r\n- `style`\r\n\r\nAnd the `alt` prop will be visible while loading the image (see PR https://github.com/vercel/next.js/pull/39366).\r\n\r\nIf you're not using any of those props or you don't mind the missing features, you can use [`getImageProps`](https://nextjs.org/docs/app/api-reference/components/image#getimageprops) as suggested above in https://github.com/vercel/next.js/issues/45184#issuecomment-1988319088\r\n \r\nIf you want to submit a PR with a more comprehensive solution, the source code is here: \r\n\r\nhttps://github.com/vercel/next.js/blob/eca4c8d397ad25ff5703fa862f13e2ddae07dfd4/packages/next/src/shared/lib/get-img-props.ts#L691"
+    }
+  ]
+}

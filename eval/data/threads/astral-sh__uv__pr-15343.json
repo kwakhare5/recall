@@ -1,0 +1,137 @@
+{
+  "slug": "astral-sh__uv__pr-15343",
+  "url": "https://github.com/astral-sh/uv/pull/15343",
+  "repo": "astral-sh/uv",
+  "kind": "github_pr",
+  "title": "Add comma-separated support for --extra and --group flags",
+  "author": "@yumeminami",
+  "date": "2025-08-18",
+  "messages": [
+    {
+      "external_message_id": "issue:3329632775",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T08:01:35+00:00",
+      "body": "\r\n\r\n<!--\r\nThank you for contributing to uv! To help us out with reviewing, please consider the following:\r\n\r\n- Does this pull request include a summary of the change? (See below.)\r\n- Does this pull request include a descriptive title?\r\n- Does this pull request include references to any relevant issues?\r\n-->\r\n\r\n## Summary\r\n\r\nSupport https://github.com/astral-sh/uv/issues/15332, Adds comma-separated support for `--extra` and `--group` flags in uv commands. Users can now specify multiple extras or groups with syntax like `--extra dev,test,docs` instead of requiring separate `--extra dev --extra test --extra docs` flags. Maintains full backward compatibility with existing individual flag usage.\r\n\r\n## Test Plan\r\n- Added comprehensive unit tests covering basic comma-separated usage, mixed syntax (combinin comma-separated and individual flags), and error handling for non-existent extras/groups- Tests verify functionality across sync, export, and run commands\r\n- All existing tests continue to pass, ensuring backward compatibility\r\n\r\n"
+    },
+    {
+      "external_message_id": "comment:3196434699",
+      "author": "@paduszyk",
+      "posted_at": "2025-08-18T12:16:41+00:00",
+      "body": "@yumeminami Thanks for dealing with it so quickly. I would only suggest to link this PR by using one of the linking [keywords](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue#linking-a-pull-request-to-an-issue-using-a-keyword), so that the community can see that somebody works on the ticket."
+    },
+    {
+      "external_message_id": "comment:3196753734",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T13:06:32+00:00",
+      "body": "@paduszyk \n\nI really like this tool, so I'd like to contribute to the community.\n\nI think using a comma instead of writing '--extra' or '--group' again would improve the user experience."
+    },
+    {
+      "external_message_id": "review_comment:2282821433",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T15:59:56+00:00",
+      "body": "Can you move this down so it fits with the existing comment about multiples? e.g., \r\n\r\n```\r\n/// Multiple values may be provided with comma separated values or by repeating the flag.\r\n```\r\n\r\n(this applies throughout)"
+    },
+    {
+      "external_message_id": "review_comment:2283015954",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T17:26:58+00:00",
+      "body": "Thanks! It's not moved down though."
+    },
+    {
+      "external_message_id": "review_comment:2283019991",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T17:28:13+00:00",
+      "body": "i.e., it reads\r\n\r\n```\r\n    /// Install the specified dependency group from a `pyproject.toml`.\r\n    /// Multiple values may be provided with comma separated values or by repeating the flag.\r\n    ///\r\n    /// If no path is provided, the `pyproject.toml` in the working directory is used.\r\n    ///\r\n    /// May be provided multiple times.\r\n```\r\n\r\ninstead of\r\n\r\n```\r\n    /// Install the specified dependency group from a `pyproject.toml`.\r\n    ///\r\n    /// If no path is provided, the `pyproject.toml` in the working directory is used.\r\n    ///\r\n    /// Multiple values may be provided with comma separated values or by repeating the flag.\r\n```\r\n\r\nOn re-reading though, we should probably say...\r\n\r\n> Multiple values may be provided separated by commas or by repeating the flag."
+    },
+    {
+      "external_message_id": "review_comment:2283021508",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T17:28:55+00:00",
+      "body": "Can you explain why we need this?"
+    },
+    {
+      "external_message_id": "review_comment:2283022538",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T17:29:25+00:00",
+      "body": "Here we're just dropping the error that `GroupName::from_str` returns and constructing a new one? Why?"
+    },
+    {
+      "external_message_id": "review_comment:2283023754",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T17:30:03+00:00",
+      "body": "I guess this matches `extra_name_with_clap_error`?"
+    },
+    {
+      "external_message_id": "review_comment:2283103765",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T18:07:27+00:00",
+      "body": "I think `Invalid extra name` and `Invalid group name` will be more intuitive for CLI users than \"Not a valid package or extra name\" - it's more direct and context-aware.\r\n\r\n```\r\ncurrent output: ✗ Invalid extra name 'invalid#name': Extra names must start and end with a letter or digit and may only contain -, _, ., and alphanumeric characters\r\noriginal output: ✗ Not a valid package or extra name: \"invalid#name\". Names must start and end with a letter or digit and may only contain -, _, ., and alphanumeric characters.\r\n```\r\n\r\nShould we just use the original errors like `pip_group_name_with_clap_error` does?\r\n\r\n```rust\r\nGroupName::from_str(trimmed).map_err(|err| anyhow!(\"{}\", err))\r\n```\r\n\r\nThis would be simpler and consistent across all functions."
+    },
+    {
+      "external_message_id": "review_comment:2283111094",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T18:11:06+00:00",
+      "body": "Thanks for explaining!\r\n\r\nI would expect to use the original error. I think the problem is that the original error is bad? e.g., at\r\n\r\nhttps://github.com/astral-sh/uv/blob/3f83390e342dcb6fccc449335c15d1255885ad20/crates/uv-normalize/src/group_name.rs#L38-L45\r\n\r\nwe should not just be using `InvalidNameError` because it has a generic message\r\n\r\nhttps://github.com/astral-sh/uv/blob/3f83390e342dcb6fccc449335c15d1255885ad20/crates/uv-normalize/src/lib.rs#L111-L120\r\n\r\nWe should probably introduce a dedicated error variant and map the error? Or we should make `InvalidNameError` more advanced?\r\n\r\nI'm fine opening an issue to track this work — this pull request doesn't make it worse."
+    },
+    {
+      "external_message_id": "review_comment:2283123449",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T18:18:11+00:00",
+      "body": "We need it because `PipGroupName` supports path-prefixed syntax like `\"pyproject.toml:dev\"` that `GroupName` doesn't handle.\r\n\r\n- `GroupName`: `\"dev\"`, `\"test\"`\r\n- `PipGroupName`: `\"dev\"`, `\"test\"`, `\"pyproject.toml:dev\"`, `\"path/to/pyproject.toml:test\"`"
+    },
+    {
+      "external_message_id": "review_comment:2283129309",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T18:21:17+00:00",
+      "body": "Why does that mean we need an extra function? I think the answer is that this implements trimming? but that could just be implemented in `PipGroupName::from_str`? I guess the question is whether we want that or not? (it seems reasonable _not_ to trim there)."
+    },
+    {
+      "external_message_id": "review_comment:2283130333",
+      "author": "@zanieb",
+      "posted_at": "2025-08-18T18:21:51+00:00",
+      "body": "This is inconsistent with the other text."
+    },
+    {
+      "external_message_id": "review_comment:2283133288",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T18:23:22+00:00",
+      "body": "how about this changes? \r\n\r\n```rust\r\nfn name_with_clap_error<T>(arg: &str, name_type: &str) -> Result<T>\r\nwhere\r\n    T: FromStr,\r\n    T::Err: std::fmt::Display,\r\n{\r\n    let trimmed = arg.trim();\r\n    if trimmed.is_empty() {\r\n        return Err(anyhow!(\"{} cannot be empty\", name_type));\r\n    }\r\n    T::from_str(trimmed).map_err(|err| anyhow!(\"{}\", err))\r\n}\r\n\r\nfn extra_name_with_clap_error(arg: &str) -> Result<ExtraName> {\r\n    name_with_clap_error::<ExtraName>(arg, \"Extra name\")\r\n}\r\n\r\nfn group_name_with_clap_error(arg: &str) -> Result<GroupName> {\r\n    name_with_clap_error::<GroupName>(arg, \"Group name\")\r\n}\r\n\r\nfn pip_group_name_with_clap_error(arg: &str) -> Result<PipGroupName> {\r\n    name_with_clap_error::<PipGroupName>(arg, \"Group name\")\r\n}\r\n```"
+    },
+    {
+      "external_message_id": "review_comment:2283134787",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T18:24:09+00:00",
+      "body": "I will update all about the comment issue tomorrow, thanks your review!"
+    },
+    {
+      "external_message_id": "review_comment:2283140901",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T18:27:32+00:00",
+      "body": "> Thanks for explaining!\r\n> \r\n> I would expect to use the original error. I think the problem is that the original error is bad? e.g., at\r\n> \r\n> https://github.com/astral-sh/uv/blob/3f83390e342dcb6fccc449335c15d1255885ad20/crates/uv-normalize/src/group_name.rs#L38-L45\r\n> \r\n> we should not just be using `InvalidNameError` because it has a generic message\r\n> \r\n> https://github.com/astral-sh/uv/blob/3f83390e342dcb6fccc449335c15d1255885ad20/crates/uv-normalize/src/lib.rs#L111-L120\r\n> \r\n> We should probably introduce a dedicated error variant and map the error? Or we should make `InvalidNameError` more advanced?\r\n> \r\n> I'm fine opening an issue to track this work — this pull request doesn't make it worse.\r\n\r\nyeah! if we can map the error, for users who mix `--group` and `--extra`, this will make it quicker and more straightforward to see where the error occurred. I’m happy to contribute to improving the user experience."
+    },
+    {
+      "external_message_id": "review_comment:2283155184",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-18T18:35:23+00:00",
+      "body": "I think `trimming` is more of a CLI-layer concern. The type-level `PipGroupName::from_str` should focus on pure validation logic\r\n\r\nWhat do you think?"
+    },
+    {
+      "external_message_id": "comment:3198967383",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-19T02:02:53+00:00",
+      "body": "1. I've refactored the implementation of `extra/group/pip_group_name_with_clap_error` so that their error output is consistent.\r\n2. I've modified all related comments."
+    },
+    {
+      "external_message_id": "comment:3201678259",
+      "author": "@yumeminami",
+      "posted_at": "2025-08-19T17:58:55+00:00",
+      "body": "hey! some one continue to review the pr?"
+    },
+    {
+      "external_message_id": "comment:3201727501",
+      "author": "@zanieb",
+      "posted_at": "2025-08-19T18:15:20+00:00",
+      "body": "There's no need to ping us again less than 24 hours after making a change, we're busy and have a lot to review."
+    }
+  ]
+}

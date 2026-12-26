@@ -1,0 +1,42 @@
+# 20 real public GitHub threads for Phase 4 pilot eval (curated via GitHub Search API)
+
+# [fastapi/fastapi] (18 comments) ✨ Add `lifespan` dependency scope
+https://github.com/fastapi/fastapi/pull/12529
+# [fastapi/fastapi] (14 comments) Add support for query parameter serialization styles
+https://github.com/fastapi/fastapi/pull/2078
+# [fastapi/fastapi] (16 comments) ⬆️ Update ReDoc to version 2.x
+https://github.com/fastapi/fastapi/pull/9700
+# [fastapi/fastapi] (20 comments) Also dump v2 models in `_prepare_response_content`
+https://github.com/fastapi/fastapi/pull/14582
+# [pydantic/pydantic] (7 comments) Refactor `FieldInfo` creation implementation
+https://github.com/pydantic/pydantic/pull/11898
+# [pydantic/pydantic] (20 comments) Wrong serializer picked on Union Field
+https://github.com/pydantic/pydantic/issues/6830
+# [pydantic/pydantic] (20 comments) Add `deprecated` marker for fields in a model
+https://github.com/pydantic/pydantic/issues/2255
+# [pydantic/pydantic] (20 comments) Allow a WithConfig Annotation
+https://github.com/pydantic/pydantic/issues/11455
+# [vercel/next.js] (14 comments) chore(build): replace deprecated critters package with beasties in post-process
+https://github.com/vercel/next.js/pull/88640
+# [vercel/next.js] (20 comments) Docs: App Router docs for gracefully handling shutdowns still requires pages/_document.js
+https://github.com/vercel/next.js/issues/51404
+# [vercel/next.js] (2 comments) Per-route prerender-manifest.json
+https://github.com/vercel/next.js/pull/102670
+# [vercel/next.js] (20 comments) CSP error when using next/image
+https://github.com/vercel/next.js/issues/45184
+# [langchain-ai/langchain] (20 comments) core: leak when using object member in a `RunnableSequence`
+https://github.com/langchain-ai/langchain/issues/30667
+# [langchain-ai/langchain] (1 comments) feat(langchain): filter internal middleware model calls from `messages` projection
+https://github.com/langchain-ai/langchain/pull/39252
+# [langchain-ai/langchain] (7 comments) feat(openai): add callable support for openai_api_key parameter
+https://github.com/langchain-ai/langchain/pull/33532
+# [langchain-ai/langchain] (5 comments) Improvements to `ChatPerplexity` Integration 
+https://github.com/langchain-ai/langchain/pull/30802
+# [astral-sh/uv] (20 comments) Should `uvx` use a project dependency if available?
+https://github.com/astral-sh/uv/issues/7186
+# [astral-sh/uv] (5 comments) Add comma-separated support for --extra and --group flags
+https://github.com/astral-sh/uv/pull/15343
+# [astral-sh/uv] (20 comments) UV upgrades packages inherited with --system-site-packages
+https://github.com/astral-sh/uv/issues/4466
+# [astral-sh/uv] (4 comments) Symlink top-level package directories in symlink mode
+https://github.com/astral-sh/uv/pull/21376

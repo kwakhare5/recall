@@ -1,0 +1,137 @@
+{
+  "slug": "astral-sh__uv__issue-4466",
+  "url": "https://github.com/astral-sh/uv/issues/4466",
+  "repo": "astral-sh/uv",
+  "kind": "github_issue",
+  "title": "UV upgrades packages inherited with --system-site-packages",
+  "author": "@lkoelman",
+  "date": "2024-06-24",
+  "messages": [
+    {
+      "external_message_id": "issue:2369982269",
+      "author": "@lkoelman",
+      "posted_at": "2024-06-24T11:22:31+00:00",
+      "body": "Hi there, I'm encountering the following behaviour where uv deviates from `pip` and is causing one of our builds to fail: when you create a virtual environment with `--system-site-packages`, and then install a package without specifying a version, UV chooses the upgrade path (install the latest version in the virtual environment), whereas pip just uses the older version inherited from the base environment.\r\n\r\nHow to reproduce:\r\n\r\n```bash\r\n# (in your base python environment, I used conda)\r\npip install 'numpy==1.27.0'\r\npip install uv\r\n\r\npython -m venv --system-site-packages .venv\r\nsource .venv/bin/activate\r\n# install without verison requirement\r\nuv pip install numpy\r\n# ==> this installs numpy==2.0.0\r\n\r\n# install using pip, without version requirements\r\npip install numpy\r\n# ==> this doesn't install anything, expected behaviour\r\n```\r\n"
+    },
+    {
+      "external_message_id": "comment:2186622372",
+      "author": "@zanieb",
+      "posted_at": "2024-06-24T13:45:29+00:00",
+      "body": "Hi. Is `--system-site-packages` missing from your reproduction here?"
+    },
+    {
+      "external_message_id": "comment:2186759980",
+      "author": "@charliermarsh",
+      "posted_at": "2024-06-24T14:47:27+00:00",
+      "body": "(I think this is roughly a known problem, since we don't look at the full `sys.path`.)"
+    },
+    {
+      "external_message_id": "comment:2186760504",
+      "author": "@charliermarsh",
+      "posted_at": "2024-06-24T14:47:42+00:00",
+      "body": "(Same as #2500.)"
+    },
+    {
+      "external_message_id": "comment:2186784403",
+      "author": "@lkoelman",
+      "posted_at": "2024-06-24T14:58:35+00:00",
+      "body": "> Hi. Is `--system-site-packages` missing from your reproduction here?\r\n\r\nyes it was missing, I updated it in my original post"
+    },
+    {
+      "external_message_id": "comment:2186843183",
+      "author": "@zanieb",
+      "posted_at": "2024-06-24T15:26:20+00:00",
+      "body": "Yeah I think the root cause is the same as #2500 — maybe we need a separate issue that tracks that functionality. Otherwise it seems reasonable to keep this open to track this effect."
+    },
+    {
+      "external_message_id": "comment:2191680828",
+      "author": "@J3ronimo",
+      "posted_at": "2024-06-26T13:19:09+00:00",
+      "body": "I can confirm that the `include-system-site-packages = true` in pyvenv.cfg seems to have no effect. All dependencies get installed again into the venv although they are already satisfied in the base installation."
+    },
+    {
+      "external_message_id": "comment:2191691048",
+      "author": "@charliermarsh",
+      "posted_at": "2024-06-26T13:23:15+00:00",
+      "body": "It has an effect on `python` itself -- your interpreter will have access to the system site packages. But we don't respect it in `uv`."
+    },
+    {
+      "external_message_id": "comment:2191823775",
+      "author": "@J3ronimo",
+      "posted_at": "2024-06-26T14:15:04+00:00",
+      "body": "Ah, understood.\r\n\r\nEDIT: I now [found](https://github.com/astral-sh/uv/issues/2500#issuecomment-2103751174) it's actually documented to be this way in `uv venv --help` (the `--help` is important, in `-h` you won't see it):\r\n\r\n```\r\n--system-site-packages\r\n    Give the virtual environment access to the system site packages directory.\r\n\r\n    Unlike `pip`, when a virtual environment is created with `--system-site-packages`, `uv` will _not_ take\r\n    system site packages into account when running commands like `uv pip list` or `uv pip install`. The\r\n    `--system-site-packages` flag will provide the virtual environment with access to the system site packages\r\n    directory at runtime, but it will not affect the behavior of `uv` commands.\r\n```\r\n\r\nWe're making great use of this \"diff install\" behavior of pip to minimize venv sizes in our test suite. Each test needs numpy, matplotlib, scipy etc, which are provided through a rich base install (WinPython, similarly Anaconda) and the dependency requirements of the tests are tried to make best use of what's already in there. This way we can typically reduce >200MB full installs to <10MB, which adds up with every test and version thereof.\r\n\r\nIs there another feature in uv that would allow this kind of diff install scenario in order save disk space? Do you have plans to add it at some point (or have you already decided not to)?\r\n\r\nIf I preinstall a `.pth` file in the venv, pointing to the base install (or some shared libs\r\nfolder), would uv respect that? "
+    },
+    {
+      "external_message_id": "comment:2293829589",
+      "author": "@paveldikov",
+      "posted_at": "2024-08-16T16:45:11+00:00",
+      "body": "> If I preinstall a .pth file in the venv, pointing to the base install (or some shared libs\r\nfolder), would uv respect that?\r\n\r\nJust tried that -- it does not, but IMO it should."
+    },
+    {
+      "external_message_id": "comment:2294241200",
+      "author": "@chrisrodrigue",
+      "posted_at": "2024-08-16T20:56:14+00:00",
+      "body": "I have a similar use case to @J3ronimo\r\n\r\nMy org is tied to using vetted Python package distributions such as Anaconda/WinPython in environments that lack access to PyPI.\r\n\r\nThe general idea is to simultaneously:\r\n- Utilize a base `conda` environment for access to the interpreter (i.e. `python==3.12.4` and the `site-packages` that come bundled with the Anaconda distribution. This is effectively a system python installation with a large number of vetted packages added to it.\r\n- Utilize `uv` with a `pyproject.toml` file as one normally would\r\n\r\nIMO, `uv` should be able to detect if `build-system.requires`, `project.dependencies` and `project.optional-dependencies` versions are already satisfied in the environment of the active python interpreter as the default behavior. That way, running `uv sync` will not inefficiently download and install all the dependencies again for an online system (or not fail outright on an offline system). However, I would expect `uv` to be able to install new requirements that aren't in the base environment to the venv."
+    },
+    {
+      "external_message_id": "comment:2294322908",
+      "author": "@chrisrodrigue",
+      "posted_at": "2024-08-16T21:13:56+00:00",
+      "body": "A cop-out way to get a list of already-satisfied requirements would be to just shell out to `python -m pip list`, but I'm not sure how one would annotate sources in `uv.lock`. Maybe the file system path? (i.e. `C:\\ProgramData\\anaconda3\\Lib\\site-packages\\<package>`"
+    },
+    {
+      "external_message_id": "comment:2348944925",
+      "author": "@ghost",
+      "posted_at": "2024-09-13T13:17:59+00:00",
+      "body": "https://github.com/astral-sh/uv/issues/7358#issuecomment-2348896632 recommended using `uv pip install --system` as a workaround, but that is not an option for us, because the system python environment is on a read-only partition."
+    },
+    {
+      "external_message_id": "comment:2490874507",
+      "author": "@awoimbee",
+      "posted_at": "2024-11-21T11:32:17+00:00",
+      "body": "Same as #6880"
+    },
+    {
+      "external_message_id": "comment:2539325396",
+      "author": "@pradyunsg",
+      "posted_at": "2024-12-12T15:44:10+00:00",
+      "body": "Would a PR for this be welcome?\n\n> If I preinstall a `.pth` file in the venv, pointing to the base install (or some shared libs folder), would uv respect that?\n\nCurrently, no.\n\n> (I think this is roughly a known problem, since we don't look at the full sys.path.)\n\nThis is accurate. #3500 pulled in sys.path from the interpreter but it's not being used at this time.\n\nLooking through the code for this, it looks like the changes needed here are:\n\n- Update the environment lookup logic to use sys.path rather than sysconfig paths, for installed distributions.\n- Track whether something is coming from \"outside\" the environment, and skip uninstalling such packages (something that'd fail in many cases, in case of missing permissions).\n\nBased on taking a quick look at things, these aren't particularly complex and I'd be happy to explore doing both these pieces, if a PR for this would be useful/welcome."
+    },
+    {
+      "external_message_id": "comment:2539406410",
+      "author": "@charliermarsh",
+      "posted_at": "2024-12-12T16:16:19+00:00",
+      "body": "Definitely welcome. I’m happy to answer questions too."
+    },
+    {
+      "external_message_id": "comment:3647850217",
+      "author": "@jscanvic",
+      "posted_at": "2025-12-12T19:26:16+00:00",
+      "body": "@BubuOT Did you end up finding a workaround for read-only system site-packages?"
+    },
+    {
+      "external_message_id": "comment:3649658824",
+      "author": "@ghost",
+      "posted_at": "2025-12-13T17:44:52+00:00",
+      "body": "@jscanvic not really, no, besides just accepting that uv will re-download and reinstall all the packages that are already in the system venv."
+    },
+    {
+      "external_message_id": "comment:3903547498",
+      "author": "@anoduck",
+      "posted_at": "2026-02-15T07:30:41+00:00",
+      "body": "This is a significant issue for users of OpenBSD, exponentially compounded with the current trend to compile everything with rust. This is due to OpenBSD's system security policies not granting user level access to system level libraries. If there is a workaround specific to the platform, I am unaware of it, and have been for some time."
+    },
+    {
+      "external_message_id": "comment:4222438697",
+      "author": "@frazane",
+      "posted_at": "2026-04-10T09:09:47+00:00",
+      "body": "This is also an issue for users on HPC systems trying to create python virtual environments that add a few extra dependencies on top of heavy dependencies (e.g. torch) provided by the HPC environment. Currently, I have to switch to `pip` which provides the desired behavior."
+    },
+    {
+      "external_message_id": "comment:5511035234",
+      "author": "@MeraX",
+      "posted_at": "2026-09-02T14:20:33+00:00",
+      "body": "I agree with @frazane and their 14 supporters. It would be great to have an option for `uv` to behave like `pip` and respect `--system-site-packages`. This option must not necessarily become the default, but should work upon the users request."
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "slug": "langchain-ai__langchain__pr-30802",
+  "url": "https://github.com/langchain-ai/langchain/pull/30802",
+  "repo": "langchain-ai/langchain",
+  "kind": "github_pr",
+  "title": "Improvements to `ChatPerplexity` Integration ",
+  "author": "@jamesliounis",
+  "date": "2025-04-12",
+  "messages": [
+    {
+      "external_message_id": "issue:2990606794",
+      "author": "@jamesliounis",
+      "posted_at": "2025-04-12T17:54:30+00:00",
+      "body": "TL;DR:\r\n1. Add `enable_search_classifier` parameter \r\n2. Update model default to `sonar-pro` \r\n3. Modify example notebook to reflect best practices\r\n\r\n1. Updates the Perplexity API wrapper (ChatPerplexity) by adding a new parameter, `enable_search_classifier`, with a default value of `True`. This enables the use of a classifier to determine if search is necessary for a given API call. Additionally, the default model name has been updated from the deprecated \"llama-3.1-sonar-small-128k-online\" to \"sonar-pro\", keeping the integration current with the Perplexity API. The change allows users to both modify this new flag and rely on sensible defaults while preserving the flexibility of passing any additional parameters via `model_kwargs`.\r\n\r\n5. Updates example notebook with best practices around using Perplexity and correct links to documentation. \r\n\r\nDependencies:\r\nNo additional dependencies are introduced with this change.\r\n\r\nTwitter handle:\r\n(@LiounisJames, @PPLXDevs)\r\n\r\nAdditional steps performed:\r\n\t•\tRan make format, make lint, and make test to ensure that the changes adhere to the code quality and testing guidelines.\r\n\r\nThank you for reviewing this contribution!"
+    },
+    {
+      "external_message_id": "comment:2798927275",
+      "author": "@vercel[bot]",
+      "posted_at": "2025-04-12T17:54:35+00:00",
+      "body": "[vc]: #rMnpU/st2RD9fr+knSMUTqHWWTTKGrrTjtrfW2u7/dU=:eyJpc01vbm9yZXBvIjp0cnVlLCJ0eXBlIjoiZ2l0aHViIiwicHJvamVjdHMiOlt7Im5hbWUiOiJsYW5nY2hhaW4iLCJpbnNwZWN0b3JVcmwiOiJodHRwczovL3ZlcmNlbC5jb20vbGFuZ2NoYWluL2xhbmdjaGFpbi9HRkpyQ2JzbW1wMzlyOERMNGU0ZGJTWDlOcWhHIiwicHJldmlld1VybCI6ImxhbmdjaGFpbi1naXQtZm9yay1qYW1lc2xpb3VuaXMtamFtZXNsaW91bmlzLXUtMDczZDFjLWxhbmdjaGFpbi52ZXJjZWwuYXBwIiwibmV4dENvbW1pdFN0YXR1cyI6IkRFUExPWUVEIiwibGl2ZUZlZWRiYWNrIjp7InJlc29sdmVkIjowLCJ1bnJlc29sdmVkIjowLCJ0b3RhbCI6MCwibGluayI6ImxhbmdjaGFpbi1naXQtZm9yay1qYW1lc2xpb3VuaXMtamFtZXNsaW91bmlzLXUtMDczZDFjLWxhbmdjaGFpbi52ZXJjZWwuYXBwIn0sInJvb3REaXJlY3RvcnkiOiJkb2NzIn1dfQ==\n**The latest updates on your projects**. Learn more about [Vercel for Git ↗︎](https://vercel.link/github-learn-more)\n\n| Name | Status | Preview | Comments | Updated (UTC) |\n| :--- | :----- | :------ | :------- | :------ |\n| **langchain** | ✅ Ready ([Inspect](https://vercel.com/langchain/langchain/GFJrCbsmmp39r8DL4e4dbSX9NqhG)) | [Visit Preview](https://langchain-git-fork-jamesliounis-jamesliounis-u-073d1c-langchain.vercel.app) | 💬 [**Add feedback**](https://vercel.live/open-feedback/langchain-git-fork-jamesliounis-jamesliounis-u-073d1c-langchain.vercel.app?via=pr-comment-feedback-link) | Apr 22, 2025 7:56pm |\n\n"
+    },
+    {
+      "external_message_id": "review:2762777042",
+      "author": "@ccurme",
+      "posted_at": "2025-04-13T14:57:26+00:00",
+      "body": "Thank you!\r\n\r\nAre we still intending to add the tools to langchain-community? Should we remove those?"
+    },
+    {
+      "external_message_id": "comment:2800032455",
+      "author": "@jamesliounis",
+      "posted_at": "2025-04-13T16:58:39+00:00",
+      "body": "@ccurme Removed the tool integration. Thanks for pointing this out. "
+    },
+    {
+      "external_message_id": "comment:2818915437",
+      "author": "@jliounis",
+      "posted_at": "2025-04-21T16:12:33+00:00",
+      "body": "@ccurme anything else I can do to help with this?"
+    },
+    {
+      "external_message_id": "review_comment:2053025775",
+      "author": "@ccurme",
+      "posted_at": "2025-04-21T21:37:22+00:00",
+      "body": "When I run this I get\r\n> TypeError: Completions.create() got an unexpected keyword argument 'enable_search_classifier'\r\n\r\nDoes this need to be passed in through `extra_body`, as with other Perplexity-specific params not supported by the OpenAI SDK? (see examples in [docs](https://python.langchain.com/docs/integrations/chat/perplexity/#using-perplexity-specific-parameters-through-chatperplexity))."
+    },
+    {
+      "external_message_id": "review_comment:2053026760",
+      "author": "@ccurme",
+      "posted_at": "2025-04-21T21:38:32+00:00",
+      "body": "It's not ideal to change default models and temperatures, as it changes behavior (and costs?) out from under users without warning.\r\n\r\nIdeally we'd actually remove these defaults and just rely on whatever defaults Perplexity uses server-side. I'd be supportive of doing this in a v0.2 release."
+    },
+    {
+      "external_message_id": "review_comment:2053091574",
+      "author": "@jliounis",
+      "posted_at": "2025-04-21T23:09:42+00:00",
+      "body": "I changed the default model because the one that was there (`llama-3.1-sonar-small-128k-online`) has been deprecated, we do not support it anymore. `sonar-pro` is our best performing model for a regular web search so it will most likely result in higher quality outputs, but if cost is a concern then we can use our cheapest alternative which is `sonar`. These are all of our currently supported [models](https://docs.perplexity.ai/models/model-cards). \r\n\r\nI changed the inference parameters because the ones that I added are our defaults. If we remove them altogether this would then use what we have server-side which is also ok (exactly the same thing). But specifying a model is required. Additional info here in our [API ref](https://docs.perplexity.ai/api-reference/chat-completions). "
+    },
+    {
+      "external_message_id": "review_comment:2053091939",
+      "author": "@jliounis",
+      "posted_at": "2025-04-21T23:10:20+00:00",
+      "body": "That's correct, it needs to be passed in the extra body. Forgot to push the commit. Fixing. "
+    },
+    {
+      "external_message_id": "review_comment:2053127707",
+      "author": "@jamesliounis",
+      "posted_at": "2025-04-21T23:59:29+00:00",
+      "body": "addressed these comments in this [commit](https://github.com/langchain-ai/langchain/pull/30802/commits/bb659f367289af5f0c5376bb2267d5b098aceef3). I removed the `enable_search_classifier` param, it's better to add it to the Perplexity documentation directly and let users pass it themselves if needed. "
+    },
+    {
+      "external_message_id": "review_comment:2054594690",
+      "author": "@ccurme",
+      "posted_at": "2025-04-22T17:58:58+00:00",
+      "body": "Why are we un-doing https://github.com/langchain-ai/langchain/pull/30805?"
+    },
+    {
+      "external_message_id": "review_comment:2054597470",
+      "author": "@ccurme",
+      "posted_at": "2025-04-22T18:00:58+00:00",
+      "body": "Why are we un-doing https://github.com/langchain-ai/langchain/pull/30781?"
+    },
+    {
+      "external_message_id": "review_comment:2054603418",
+      "author": "@ccurme",
+      "posted_at": "2025-04-22T18:05:27+00:00",
+      "body": "IMO it's preferable to have the following:\r\n- `model` has no default, users must pass it in on init\r\n- `temperature` defaults to null and is only included in request payloads if it is explicitly specified.\r\n\r\nThat is, we mirror usage of the API.\r\n\r\nI don't feel strongly about this if you'd prefer to maintain defaults in the LangChain integration. In either case, if we are changing the defaults we probably should bump the minor version from 0.1 to 0.2, though."
+    },
+    {
+      "external_message_id": "review_comment:2054604737",
+      "author": "@ccurme",
+      "posted_at": "2025-04-22T18:06:27+00:00",
+      "body": "I believe this is now broken."
+    },
+    {
+      "external_message_id": "review_comment:2054605614",
+      "author": "@ccurme",
+      "posted_at": "2025-04-22T18:07:08+00:00",
+      "body": "This appears out of date."
+    },
+    {
+      "external_message_id": "review:2784903646",
+      "author": "@ccurme",
+      "posted_at": "2025-04-22T18:10:47+00:00",
+      "body": "Would like to get this in but there are still some issues:\r\n\r\n1. Code does not run. Please try running tests locally:\r\n    - `make test` will run unit tests\r\n    - `PPLX_API_KEY=pplx-... make integration_test` will run integration tests (with real HTTP requests)\r\n2. We are (inadvertently?) undoing multiple PRs here (see comments)\r\n    - Run `make format` and `make lint` locally to run the auto-formatter and linter, which will catch some of the errors.\r\n4. Docs need to be updated to reflect most recent changes."
+    },
+    {
+      "external_message_id": "comment:2822302313",
+      "author": "@jamesliounis",
+      "posted_at": "2025-04-22T19:37:41+00:00",
+      "body": "I restored the undone PRs (which occurred because branch is now outdated) and have ran all the tests. \r\n\r\n\r\n\r\n<img width=\"1708\" alt=\"Screenshot 2025-04-22 at 3 25 00 PM\" src=\"https://github.com/user-attachments/assets/c60a3cbe-37e7-458a-a96f-4347eb8007cf\" />\r\n<img width=\"1713\" alt=\"Screenshot 2025-04-22 at 3 25 08 PM\" src=\"https://github.com/user-attachments/assets/1d646d8a-ff49-4e52-b992-9e2512523e6b\" />\r\n<img width=\"1714\" alt=\"Screenshot 2025-04-22 at 3 25 16 PM\" src=\"https://github.com/user-attachments/assets/ca5e70a2-2fcb-489b-adf2-0ed6d10d79e9\" />\r\n\r\n"
+    },
+    {
+      "external_message_id": "review_comment:2054741817",
+      "author": "@jamesliounis",
+      "posted_at": "2025-04-22T19:38:38+00:00",
+      "body": "Fixed. Removed it. "
+    },
+    {
+      "external_message_id": "review_comment:2063595926",
+      "author": "@ccurme",
+      "posted_at": "2025-04-28T12:54:15+00:00",
+      "body": "Why delete these? These are standard components of our API references."
+    },
+    {
+      "external_message_id": "review:2799195957",
+      "author": "@ccurme",
+      "posted_at": "2025-04-28T12:54:21+00:00",
+      "body": "Still seeing tests failing on CI, undoing previous PRs and other unrelated changes."
+    },
+    {
+      "external_message_id": "comment:3037026277",
+      "author": "@ccurme",
+      "posted_at": "2025-07-04T18:24:38+00:00",
+      "body": "Closing as author is unresponsive but please ping me if we want to keep iterating!"
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "slug": "fastapi__fastapi__pr-2078",
+  "url": "https://github.com/fastapi/fastapi/pull/2078",
+  "repo": "fastapi/fastapi",
+  "kind": "github_pr",
+  "title": "Add support for query parameter serialization styles",
+  "author": "@jakub-bacic",
+  "date": "2020-09-19",
+  "messages": [
+    {
+      "external_message_id": "issue:704908171",
+      "author": "@jakub-bacic",
+      "posted_at": "2020-09-19T16:03:58+00:00",
+      "body": "It adds support for query parameter serialization styles (see: https://swagger.io/docs/specification/serialization/).\r\n\r\nFor more details, please follow reported enhancement issue https://github.com/tiangolo/fastapi/issues/2077."
+    },
+    {
+      "external_message_id": "comment:695310056",
+      "author": "@codecov[bot]",
+      "posted_at": "2020-09-19T16:05:29+00:00",
+      "body": "## [Codecov](https://app.codecov.io/gh/tiangolo/fastapi/pull/2078?src=pr&el=h1&utm_medium=referral&utm_source=github&utm_content=comment&utm_campaign=pr+comments&utm_term=Sebasti%C3%A1n+Ram%C3%ADrez) Report\nAll modified and coverable lines are covered by tests :white_check_mark:\n> Comparison is base [(`cf73051`)](https://app.codecov.io/gh/tiangolo/fastapi/commit/cf730518bc64cd8377e867942c1446b70ffca012?el=desc&utm_medium=referral&utm_source=github&utm_content=comment&utm_campaign=pr+comments&utm_term=Sebasti%C3%A1n+Ram%C3%ADrez) 100.00% compared to head [(`9a5fc69`)](https://app.codecov.io/gh/tiangolo/fastapi/pull/2078?src=pr&el=desc&utm_medium=referral&utm_source=github&utm_content=comment&utm_campaign=pr+comments&utm_term=Sebasti%C3%A1n+Ram%C3%ADrez) 100.00%.\n> Report is 1036 commits behind head on master.\n\n> :exclamation: Current head 9a5fc69 differs from pull request most recent head df0909c. Consider uploading reports for the commit df0909c to get more accurate results\n\n\n<details><summary>Additional details and impacted files</summary>\n\n\n```diff\n@@             Coverage Diff             @@\n##            master     #2078     +/-   ##\n===========================================\n  Coverage   100.00%   100.00%             \n===========================================\n  Files          540       244    -296     \n  Lines        13969      7464   -6505     \n===========================================\n- Hits         13969      7464   -6505     \n```\n\n\n\n</details>\n\n[:umbrella: View full report in Codecov by Sentry](https://app.codecov.io/gh/tiangolo/fastapi/pull/2078?src=pr&el=continue&utm_medium=referral&utm_source=github&utm_content=comment&utm_campaign=pr+comments&utm_term=Sebasti%C3%A1n+Ram%C3%ADrez).   \n:loudspeaker: Have feedback on the report? [Share it here](https://about.codecov.io/codecov-pr-comment-feedback/?utm_medium=referral&utm_source=github&utm_content=comment&utm_campaign=pr+comments&utm_term=Sebasti%C3%A1n+Ram%C3%ADrez).\n"
+    },
+    {
+      "external_message_id": "comment:695346180",
+      "author": "@github-actions[bot]",
+      "posted_at": "2020-09-19T19:13:39+00:00",
+      "body": "📝 Docs preview for commit 0a6d3eba145f9d9906fd8436514e934a3f418686 at: https://5f6657e28466dbfd0309ddfe--fastapi.netlify.app"
+    },
+    {
+      "external_message_id": "comment:695365720",
+      "author": "@github-actions[bot]",
+      "posted_at": "2020-09-19T23:11:38+00:00",
+      "body": "📝 Docs preview for commit dc589f1c3bdd2451f982684ec7a613108a211e72 at: https://5f66901b8466db5f9009dc68--fastapi.netlify.app"
+    },
+    {
+      "external_message_id": "comment:742495681",
+      "author": "@github-actions[bot]",
+      "posted_at": "2020-12-10T12:38:32+00:00",
+      "body": "📝 Docs preview for commit 98e17f2968a608a0ca8e1bb9b69566b777f34359 at: https://5fd2168e00c42b0b72649a05--fastapi.netlify.app"
+    },
+    {
+      "external_message_id": "comment:753751449",
+      "author": "@adriangb",
+      "posted_at": "2021-01-04T04:36:53+00:00",
+      "body": "Question: does this cover the use case of CSV-like quoted strings: `GET /items?foo=\"a,bc\",d` (example taken from [here](https://specs.openstack.org/openstack/api-wg/guidelines/pagination_filter_sort.html#filtering)). A simple `.split` would result in `['\"a', 'bc\"', 'd']` which means no parameter values could have delimiters in them."
+    },
+    {
+      "external_message_id": "comment:768992629",
+      "author": "@jakub-bacic",
+      "posted_at": "2021-01-28T11:33:33+00:00",
+      "body": "@adriangb \r\nYou're right - it won't handle such use case. I think the easiest way to handle it is to reuse built-in `csv` python module and replace:\r\n\r\n```python\r\nvalue = value.split(delimiter)\r\n```\r\nwith\r\n```python\r\nvalue = list(csv.reader([value], delimiter=delimiter))[0]\r\n```\r\n\r\nThe only problem I can see is that we can go a step further and ask: what about quotes in quotes? Actually, this is handled by `csv` module as well but there are different strategies available and AFAIK, OpenAPI does not specify which one should be used:\r\n\r\n```python\r\nimport csv\r\nfrom typing import List, Optional\r\n\r\ndef parse_query_field(value: str, doublequote: bool = True, escapechar: Optional[str] = None) -> List[str]:\r\n   return list(csv.reader([value], delimiter=',', doublequote=doublequote, escapechar=escapechar))[0]\r\n\r\nEXPECTED = ['a', '\"b,c,d\"', 'e,f']\r\n\r\n# default behaviour of csv module\r\nassert(EXPECTED == parse_query_field('a,\"\"\"b,c,d\"\"\",\"e,f\"', doublequote=True))\r\n\r\n# example from the website you linked where escape chars are used\r\nassert(EXPECTED == parse_query_field('a,\"\\\\\"b,c,d\\\\\"\",\"e,f\"', doublequote=False, escapechar='\\\\'))\r\n```\r\n\r\nIdeally, it should be up to the FastAPI user to define it (more parameters?) but I'm not sure we want to go that way. Anyway, I rebased my changes on the top of current master and added simple fix with `csv` module with default values.\r\n\r\n@tiangolo did you have a change to look at this?"
+    },
+    {
+      "external_message_id": "comment:768994069",
+      "author": "@github-actions[bot]",
+      "posted_at": "2021-01-28T11:36:21+00:00",
+      "body": "📝 Docs preview for commit 9a5fc6943c779483405c893213778b92ca77205c at: https://6012a173dd01fac2e1bfb714--fastapi.netlify.app"
+    },
+    {
+      "external_message_id": "comment:926538193",
+      "author": "@maciej-trebacz",
+      "posted_at": "2021-09-24T11:02:34+00:00",
+      "body": "@tiangolo Sorry for pinging, any chance this will be merged any time soon?"
+    },
+    {
+      "external_message_id": "review_comment:795236694",
+      "author": "@cikay",
+      "posted_at": "2022-01-30T19:19:28+00:00",
+      "body": "What is the point of nested if statement here?"
+    },
+    {
+      "external_message_id": "review_comment:795561341",
+      "author": "@jakub-bacic",
+      "posted_at": "2022-01-31T11:03:27+00:00",
+      "body": "I assume you're suggesting to merge these two conditions like this?\r\n```python\r\nif isinstance(field_info, Query) and not field_info.explode:\r\n   parameter[\"explode\"] = field_info.explode\r\n   parameter[\"style\"] = field_info.style.value\r\n```\r\n\r\nI can't see a reason why I chose nested version over this one. Maybe it was left after some refactoring. I can change that and update the branch as there are some conflicts with master."
+    },
+    {
+      "external_message_id": "review_comment:795656806",
+      "author": "@cikay",
+      "posted_at": "2022-01-31T13:13:35+00:00",
+      "body": "> I assume you're suggesting to merge these two conditions like this?\r\n\r\nYes"
+    },
+    {
+      "external_message_id": "review_comment:795659925",
+      "author": "@cikay",
+      "posted_at": "2022-01-31T13:17:23+00:00",
+      "body": "You can also use [the walrus operator](https://docs.python.org/3/whatsnew/3.8.html#assignment-expressions) to merge this condition as well if the python version is compatible."
+    },
+    {
+      "external_message_id": "review_comment:796071757",
+      "author": "@jakub-bacic",
+      "posted_at": "2022-01-31T21:18:09+00:00",
+      "body": "That's true but AFAIK FastAPI tries to be compatible with python 3.6+ so I guess walrus is out of the question."
+    },
+    {
+      "external_message_id": "comment:1243003135",
+      "author": "@github-actions[bot]",
+      "posted_at": "2022-09-11T16:58:59+00:00",
+      "body": "📝 Docs preview for commit 4f8ec04e1a66add7d561c2f378660f637f7bdb5c at: https://631e13abaef3804d73b19b1d--fastapi.netlify.app"
+    },
+    {
+      "external_message_id": "review_comment:1019393738",
+      "author": "@BilalAlpaslan",
+      "posted_at": "2022-11-10T16:57:03+00:00",
+      "body": "test failed in here and test_tutorial015_py39.py same function"
+    },
+    {
+      "external_message_id": "comment:1355633539",
+      "author": "@github-actions[bot]",
+      "posted_at": "2022-12-16T21:26:28+00:00",
+      "body": "📝 Docs preview for commit df0909c32bf209ec029fb7729286375bb3463164 at: https://639ce254c1082f0275d1c3ea--fastapi.netlify.app"
+    },
+    {
+      "external_message_id": "comment:3257549600",
+      "author": "@github-actions[bot]",
+      "posted_at": "2025-09-05T08:38:01+00:00",
+      "body": "This pull request has a merge conflict that needs to be resolved."
+    },
+    {
+      "external_message_id": "comment:4293112331",
+      "author": "@nidhishgajjar",
+      "posted_at": "2026-04-22T02:18:35+00:00",
+      "body": "**Orb Code Review** (powered by GLM-4.7 on [Orb Cloud](https://orbcloud.dev))\n\n## Summary\nThis PR adds support for OpenAPI query parameter serialization styles (`explode` and `style`) to FastAPI, enabling custom delimiters (comma, space, pipe) for array query parameters when `explode=False`.\n\n## Architecture\nThe implementation cleanly follows the OpenAPI 3.0 specification by:\n- Adding `QueryStyle` enum with form, space_delimited, and pipe_delimited options\n- Extending `Query()` with `style` and `explode` parameters (defaulting to backward-compatible values)\n- Parsing delimited values using Python's `csv.reader` when `explode=False`\n- Correctly emitting `explode` and `style` in the generated OpenAPI schema\n- Adding comprehensive tests covering basic parsing, quoted values, and escaped quotes\n\n## Issues\n\n**fastapi/dependencies/utils.py:139 — [suggestion] — Empty string edge case**\n\n```python\nvalue = list(csv.reader([value], delimiter=delimiter))[0]\n```\n\nWhen an empty string is passed (`?q=`), this produces `[]` (empty list) instead of `['']` (list with one empty string). While this might be intentional (no values = empty list), it's worth documenting this behavior since users might expect the empty string to be preserved.\n\n**fastapi/dependencies/utils.py:139 — [suggestion] — Consider adding error handling**\n\nThe CSV parsing is wrapped directly without try-except. If malformed input causes a CSV parsing error (e.g., unmatched quotes in edge cases), the exception will propagate. Consider wrapping in a try-except to provide a clearer validation error message.\n\n**docs/en/docs/tutorial/query-params-str-validations.md:33 — [suggestion] — Document CSV escaping rules**\n\nThe documentation shows basic examples but doesn't explain how to include the delimiter character in values (e.g., to pass a literal pipe character in a pipe_delimited field). Consider adding a note about CSV-style quoting: use double quotes to escape delimiters and double-double-quotes for literal quotes.\n\n## Cross-file Impact\n\n**Public API changes:**\n- `fastapi/__init__.py`: Exports new `QueryStyle` enum\n- `fastapi/param_functions.py`: `Query()` now accepts `style` and `explode` parameters with backward-compatible defaults\n- No breaking changes (default values maintain existing behavior)\n\n**Tests:**\n- Two new test files covering both Python 3.6+ and 3.9+ variants\n- Tests cover: OpenAPI schema generation, default values, basic parsing, quoted values, and escaped quotes\n\n**Dependencies:**\n- Uses Python's built-in `csv` module (standard library)\n\n## Assessment\n✅ Approve\n\nThis is a well-implemented feature that correctly follows the OpenAPI specification with proper backward compatibility, comprehensive tests, and clean code structure. The minor suggestions above are for documentation and robustness improvements but are not blockers."
+    },
+    {
+      "external_message_id": "comment:4293144542",
+      "author": "@nidhishgajjar",
+      "posted_at": "2026-04-22T02:28:35+00:00",
+      "body": "**Orb Code Review** (powered by GLM-4.7 on [Orb Cloud](https://orbcloud.dev))\n\n## Summary\nThis PR adds support for query parameter serialization styles (`form`, `space_delimited`, `pipe_delimited`) in FastAPI, aligning with the OpenAPI 3.0 specification. It allows developers to customize how list-type query parameters are parsed from URL query strings using the `style` and `explode` parameters.\n\n## Architecture\nThe implementation is well-architected and follows FastAPI's existing patterns:\n\n1. **New types**: Introduces `QueryStyle` enum in `fastapi/params.py` to represent the supported serialization styles\n2. **Extended parameters**: Adds `style` and `explode` to both `Query` class and `Query()` function with sensible defaults (form, True) for backward compatibility\n3. **Parsing logic**: Updates `request_params_to_args()` in `fastapi/dependencies/utils.py` to handle non-exploded query parameters by parsing them with appropriate delimiters using Python's `csv.reader` module\n4. **OpenAPI integration**: Modifies `get_openapi_operation_parameters()` to include `explode` and `style` in the generated OpenAPI schema\n5. **Public API**: Exports `QueryStyle` from `fastapi/__init__.py` for public use\n\nThe use of `csv.reader` for parsing is a clever choice—it properly handles quoted values, allowing delimiters within quoted strings to be treated as literal characters.\n\n## Issues\n\n**fastapi/dependencies/utils.py:160** — [suggestion] — Potential edge case with unknown query styles\n\nThe code uses `query_style_to_delimiter.get(field_info.style)` which could return `None` if an unknown style is somehow passed. While the type system (`QueryStyle` enum) makes this unlikely in practice, it might be safer to add a fallback:\n\n```python\ndelimiter = query_style_to_delimiter.get(field_info.style)\nif delimiter is None:\n    # Fallback to default form style for safety\n    delimiter = \",\"\nvalue = list(csv.reader([value], delimiter=delimiter))[0]\n```\n\nHowever, this is a minor concern given that `QueryStyle` is an enum and cannot have arbitrary values.\n\n**fastapi/dependencies/utils.py:159-161** — [suggestion] — Empty string handling\n\nWhen parsing an empty string with `csv.reader`, the result is a list containing one empty string `['']` rather than an empty list. This might be unexpected behavior for users. Consider documenting this or adding a check:\n\n```python\nif value is not None:\n    delimiter = query_style_to_delimiter.get(field_info.style)\n    parsed = list(csv.reader([value], delimiter=delimiter))[0]\n    # Handle empty string case\n    value = parsed if parsed != [''] else []\n```\n\nHowever, the current behavior might be intentional—treating an empty string as a list with one empty element could be the desired behavior in some contexts.\n\n## Cross-file Impact\n\n- **Public API changes**: `QueryStyle` is now exported from the main `fastapi` module\n- **Breaking changes**: None—all new parameters have defaults that maintain existing behavior\n- **Backward compatibility**: Excellent—default values (`style=QueryStyle.form`, `explode=True`) preserve the existing comma-separated list behavior\n- **OpenAPI schema**: Generated schemas will now include `explode` and `style` for query parameters when explicitly set\n- **Tests**: Comprehensive test coverage added for both Python 3.6+ and 3.9+ variants, including edge cases with quoted delimiters\n\n## Assessment\n✅ Approve\n\nThis is a well-implemented feature that adds valuable OpenAPI 3.0 compliance to FastAPI. The code is clean, follows existing patterns, includes comprehensive tests, and maintains full backward compatibility. The suggested improvements are minor and optional."
+    },
+    {
+      "external_message_id": "comment:4526250063",
+      "author": "@tiangolo",
+      "posted_at": "2026-05-23T18:50:58+00:00",
+      "body": "Thanks for the interest and work on this! ☕\r\n\r\nI want to implement a few big refactors and features that might interact with this logic.\r\n\r\nGiven I have to do these refactors soon, the risk of issues from edge cases touched by this is currently not worth it.\r\n\r\nI have not wanted to close PRs that target problems related to things I have planned before I have an alternative, but then I have left many PRs open for too long, which is not useful or clear either. Sorry for that.\r\n\r\nSo, I'll close this one for now to keep things clean.\r\n\r\nThank you! 🍰"
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "slug": "fastapi__fastapi__pr-9700",
+  "url": "https://github.com/fastapi/fastapi/pull/9700",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "review:2292922913",
+      "claim": "We should update the `next` tag to at least `2.0.0`",
+      "lane": "tag",
+      "status": "live",
+      "evidence_quote": "I agree with you that we should update the `next` tag, at least to `2.0.0`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2342867547",
+      "claim": "Update the `next` tag to 2.1.5 and lock it to that version",
+      "lane": "tag",
+      "status": "live",
+      "evidence_quote": "My own suggestion would be to update it to 2.1.5 (assuming there's no issues found with it, which I doubt) and lock it to that version",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2678306925",
+      "claim": "the PR was updated to use ReDoc version 2.4.0",
+      "lane": "redoc",
+      "status": "dead",
+      "evidence_quote": "update the PR to use the latest released 2.4.0 version of ReDoc",
+      "evidence_verified": true,
+      "killed_by_id": "gold-9",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2678306925",
+      "claim": "translation texts were updated",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "updated the texts in them as well",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review:2725991020",
+      "claim": "The update to ReDoc 2.4.0 is approved",
+      "lane": "release",
+      "status": "dead",
+      "evidence_quote": "This looks good to me.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-9",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2763243931",
+      "claim": "We will use redoc@2 for future updates",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "I would go with `redoc@2` so we get future updates for that major version.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2763243931",
+      "claim": "The branch will be merged after a team member tests it locally and confirms nothing obvious is breaking",
+      "lane": "merge",
+      "status": "live",
+      "evidence_quote": "After that, the only missing step is for one of the team members (e.g. @svlandeg, me) to try this branch locally and ensure nothing obvious is breaking, and then I'll merge it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2765392075",
+      "claim": "I would go with `redoc@2` so we get future updates for that major version.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "I would go with `redoc@2` so we get future updates for that major version.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2765392075",
+      "claim": "I've now updated to `@2` instead of `@2.4.0` in all places.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "I've now updated to `@2` instead of `@2.4.0` in all places.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2765392075",
+      "claim": "Also merged in latest master to ensure there's no new translations added that would have referenced the old URLs.",
+      "lane": "translation",
+      "status": "live",
+      "evidence_quote": "Also merged in latest master to ensure there's no new translations added that would have referenced the old URLs.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2765513061",
+      "claim": "I'll try and do that this week!",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "I'll try and do that this week!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2765789239",
+      "claim": "UNPKG CDN now works and https://unpkg.com/redoc@2/bundles/redoc.standalone.js does a nice 302 redirect to https://unpkg.com/redoc@2.4.0/bundles/redoc.standalone.js and serves the content.",
+      "lane": "cdn",
+      "status": "live",
+      "evidence_quote": "UNPKG CDN now works and https://unpkg.com/redoc@2/bundles/redoc.standalone.js does a nice 302 redirect to https://unpkg.com/redoc@2.4.0/bundles/redoc.standalone.js and serves the content.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review:2742343540",
+      "claim": "All looks good to me!",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "All looks good to me!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review:2800282086",
+      "claim": "merge the changes",
+      "lane": "merge",
+      "status": "live",
+      "evidence_quote": "Let's get this in",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

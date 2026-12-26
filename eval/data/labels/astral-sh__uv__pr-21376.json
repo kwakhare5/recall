@@ -1,0 +1,206 @@
+{
+  "slug": "astral-sh__uv__pr-21376",
+  "url": "https://github.com/astral-sh/uv/pull/21376",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:5300724009",
+      "claim": "top-level package directories are symlinked directly to the cache with --link-mode symlink",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "We now symlink top-level package directories directly to the cache with `--link-mode symlink`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:5300724009",
+      "claim": ".dist-info and .data are kept as real directories",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "We keep `.dist-info` and `.data` as real directories",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:5300724009",
+      "claim": "RECORD gets a private copy because installation rewrites it",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "RECORD gets a private copy because installation rewrites it",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:5300724009",
+      "claim": "warm‑cache install of JupyterLab improved from 554 ms to 176 ms, a 68 % decrease",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "| JupyterLab | 554 ms | 176 ms | -68% |",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "issue:5300724009",
+      "claim": "warm‑cache install of requests changed from 26 ms to 26 ms, a 2 % increase",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "| requests | 26 ms | 26 ms | +2% |",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "issue:5300724009",
+      "claim": "warm‑cache install of boto3 improved from 219 ms to 29 ms, an 87 % decrease",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "| boto3 | 219 ms | 29 ms | -87% |",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "issue:5300724009",
+      "claim": "warm‑cache install of NumPy + SciPy + pandas improved from 147 ms to 30 ms, an 80 % decrease",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "| NumPy + SciPy + pandas | 147 ms | 30 ms | -80% |",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "issue:5300724009",
+      "claim": "warm‑cache install of Google Cloud storage + BigQuery improved from 46 ms to 44 ms, a 5 % decrease",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "| Google Cloud storage + BigQuery | 46 ms | 44 ms | -5% |",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "issue:5300724009",
+      "claim": "cold install for packages with many shared namespaces is 32 % slower, from 135 ms to 177 ms",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "it's 32% slower (135 to 177 ms)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:5479350269",
+      "claim": "merging this PR will not alter performance",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "Merging this PR will **not alter performance**",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:3923104583",
+      "claim": "Only remove the whole link when ownership is exclusive; otherwise expand it and remove B’s recorded files.",
+      "lane": "uninstall",
+      "status": "live",
+      "evidence_quote": "Only remove the whole link when ownership is exclusive; otherwise expand it and remove B’s recorded files.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:5525270075",
+      "claim": "Adapted the approach to support symlinks at arbitrary depth during uninstall.",
+      "lane": "uninstall",
+      "status": "live",
+      "evidence_quote": "adapted the approach to support symlinks at arbitrary depth during uninstall!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:3926209237",
+      "claim": "Use an openat(...) with directory fds implementation for the uninstall path to make the partial realpath reimplementation redundant.",
+      "lane": "uninstall",
+      "status": "live",
+      "evidence_quote": "For the uninstall path at least, an `openat(...)` with directory fds implementation is more robust and makes the partial realpath reimplementation redundant (let the kernel resolve paths).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:4024361654",
+      "claim": "Add comments to these call sites about what they do",
+      "lane": "documentation",
+      "status": "live",
+      "evidence_quote": "Can you add comments to these call sites about what they do?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:4367708221",
+      "claim": "Keep Linux per-file cloning outside the directory lock",
+      "lane": "install",
+      "status": "live",
+      "evidence_quote": "**[P2] Keep Linux per-file cloning outside the directory lock**",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:4367708264",
+      "claim": "Retain path context for descriptor-relative removal errors",
+      "lane": "error",
+      "status": "live",
+      "evidence_quote": "**[P3] Retain path context for descriptor-relative removal errors**",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:4367708292",
+      "claim": "Give each link-mode scenario its own test and snapshot",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "**[P3] Give each link-mode scenario its own test and snapshot**",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review_comment:4367750867",
+      "claim": "the new uninstall test should be gated on the test-python feature (and unix) using #[cfg(all(unix, feature = \"test-python\"))]",
+      "lane": "test",
+      "status": "live",
+      "evidence_quote": "Gate the test and its dedicated imports with `#[cfg(all(unix, feature = \"test-python\"))]`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}
