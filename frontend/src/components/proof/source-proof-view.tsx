@@ -13,8 +13,8 @@ interface SourceProofViewProps {
 }
 
 function renderHighlightedBody(body: string, quote: string, verified: boolean) {
-  if (!verified || !quote.trim()) return <span>{body}</span>;
-  const idx = body.toLowerCase().indexOf(quote.toLowerCase());
+  if (!verified || !quote) return <span>{body}</span>;
+  const idx = body.indexOf(quote);
   if (idx === -1) return <span>{body}</span>;
 
   return (

@@ -93,7 +93,7 @@ export function RecentCards({
             className="w-full h-9 px-3 rounded-[8px] border border-line-subtle bg-subtle text-[13.5px] text-ink placeholder:text-ink-muted focus:outline-none focus:border-line"
           />
           {createError && (
-            <p className="text-[13px] text-red-700">{createError}</p>
+            <p className="text-[13px] text-amber-text">{createError}</p>
           )}
           <div className="flex items-center justify-end gap-2">
             {!isTrulyEmpty && (
@@ -108,7 +108,7 @@ export function RecentCards({
             <button
               type="submit"
               disabled={creating || !name.trim()}
-              className="h-8 px-4 rounded-full bg-ink text-surface text-[13px] font-medium hover:bg-[#2a2a26] disabled:opacity-40 cursor-pointer"
+              className="h-8 px-4 rounded-full bg-ink text-surface text-[13px] font-medium hover:bg-ink-hover disabled:opacity-40 cursor-pointer"
             >
               {creating ? "creating..." : "new card"}
             </button>

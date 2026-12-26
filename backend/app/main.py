@@ -2,17 +2,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-import psycopg
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import cards_router, ingest_router
 from app.config import Settings, load_settings
+from app.db import connect
 
 
 def _ping_database(database_url: str) -> None:
-    with psycopg.connect(database_url, prepare_threshold=None, connect_timeout=5) as conn:
+    with connect(database_url, connect_timeout=5) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT 1")
             cur.fetchone()

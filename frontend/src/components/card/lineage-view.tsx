@@ -10,7 +10,37 @@ interface LineageViewProps {
   onSelectFact: (fact: Fact) => void;
 }
 
-const MONTHS = ["nov", "dec", "jan", "feb"];
+const MONTH_LABELS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
+
+function buildAxisTicks(minTime: number, maxTime: number): string[] {
+  const start = new Date(minTime);
+  const end = new Date(maxTime);
+  const totalSpan = Math.max(1, maxTime - minTime);
+  const tickCount = 4;
+  const ticks: string[] = [];
+  for (let i = 0; i < tickCount; i += 1) {
+    const t = new Date(start.getTime() + (totalSpan * i) / (tickCount - 1));
+    const label =
+      start.getUTCFullYear() === end.getUTCFullYear()
+        ? MONTH_LABELS[t.getUTCMonth()]
+        : `${MONTH_LABELS[t.getUTCMonth()]} ${String(t.getUTCFullYear()).slice(-2)}`;
+    if (ticks[ticks.length - 1] !== label) ticks.push(label);
+  }
+  return ticks;
+}
 
 function dateToPercent(isoDate: string, minTime: number, maxTime: number): number {
   const t = new Date(isoDate).getTime();
@@ -24,16 +54,18 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
 
   const sourceMap = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
 
-  const { lanes, minTime, maxTime, hasConflict } = useMemo(() => {
+  const { lanes, minTime, maxTime, axisTicks, hasConflict } = useMemo(() => {
     const grouped = new Map<string, Fact[]>();
-    let min = new Date("2026-11-01").getTime();
-    let max = new Date("2027-02-01").getTime();
+    let min = Infinity;
+    let max = -Infinity;
     let conflict = false;
 
     for (const fact of facts) {
       const t = new Date(fact.date).getTime();
-      if (t < min) min = t;
-      if (t > max) max = t;
+      if (Number.isFinite(t)) {
+        if (t < min) min = t;
+        if (t > max) max = t;
+      }
       if (fact.status === "conflict") conflict = true;
 
       const list = grouped.get(fact.lane) ?? [];
@@ -41,12 +73,30 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
       grouped.set(fact.lane, list);
     }
 
+    const hasDates = Number.isFinite(min) && Number.isFinite(max);
+    if (!hasDates) {
+      min = 0;
+      max = 0;
+    } else {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      if (max - min < 15 * DAY_MS) {
+        min -= 15 * DAY_MS;
+        max += 15 * DAY_MS;
+      }
+    }
+
     const sortedLanes = Array.from(grouped.entries()).map(([lane, items]) => ({
       lane,
       facts: [...items].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
     }));
 
-    return { lanes: sortedLanes, minTime: min, maxTime: max, hasConflict: conflict };
+    return {
+      lanes: sortedLanes,
+      minTime: min,
+      maxTime: max,
+      axisTicks: hasDates ? buildAxisTicks(min, max) : [],
+      hasConflict: conflict,
+    };
   }, [facts]);
 
   const getSourceShort = (fact: Fact) => {
@@ -220,7 +270,7 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
 
       <div className="mt-6 pl-[104px]">
         <div className="border-t border-line-subtle pt-2.5 flex justify-between text-[11.5px] text-ink-muted">
-          {MONTHS.map((m) => (
+          {axisTicks.map((m) => (
             <span key={m}>{m}</span>
           ))}
         </div>

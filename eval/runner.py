@@ -19,22 +19,17 @@ from eval.schemas import (
 )
 
 from app.extract.client import CandidateFact, extract_facts
+from app.groq import GROQ_CHAT_URL, groq_chat_json
+from app.ingest.github import parse_iso_datetime
 from app.ingest.service import StoredMessage
 from app.judge.embeddings import embed_text
-from app.judge.engine import GROQ_CHAT_URL, JudgmentResult, judge_fact
+from app.judge.engine import JudgmentResult, judge_fact
 from app.judge.lookup import DEFAULT_SIMILARITY_THRESHOLD, DEFAULT_TOP_K, NeighborFact
 
 BASELINE_SYSTEM_PROMPT = """You read an entire GitHub discussion thread and list the final status of each concrete project decision (Fact).
 Respond with strict JSON matching:
 {"facts": [{"source_message_id": "...", "claim": "...", "lane": "...", "author": "...", "date": "YYYY-MM-DD", "status": "live|dead|conflict", "evidence_quote": "..."}]}
 """
-
-
-def _parse_iso_datetime(raw: str) -> datetime:
-    parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed
 
 
 def _cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -157,7 +152,7 @@ def replay_thread_recall(
     store = InMemoryFactStore()
     ordered_messages: list[FixtureMessage] = sorted(
         fixture.messages,
-        key=lambda m: (_parse_iso_datetime(m.posted_at), m.external_message_id),
+        key=lambda m: (parse_iso_datetime(m.posted_at), m.external_message_id),
     )
     resolved_judgment_model = judgment_model or extraction_model
     fact_counter = 0
@@ -169,7 +164,7 @@ def replay_thread_recall(
             source_id=fixture.slug,
             external_message_id=msg.external_message_id,
             author=msg.author,
-            posted_at=_parse_iso_datetime(msg.posted_at),
+            posted_at=parse_iso_datetime(msg.posted_at),
             body=msg.body,
         )
         candidates = extract_fn([stored_msg], api_key=groq_api_key, model=extraction_model)
@@ -273,59 +268,43 @@ def run_baseline_single_shot(
             for msg in fixture.messages
         ],
     }
-    request_body = {
-        "model": model.strip(),
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": BASELINE_SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-        ],
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key.strip()}",
-        "Content-Type": "application/json",
-    }
-
     start_time = time.perf_counter()
-
-    def _run(http_client: httpx.Client) -> ThreadPrediction:
-        resp = http_client.post(api_url, headers=headers, json=request_body)
-        resp.raise_for_status()
-        data = resp.json()
-        usage = data.get("usage") or {}
-        content = data["choices"][0]["message"]["content"]
-        parsed = json.loads(content)
-        raw_facts = parsed.get("facts") or []
-        facts = [
-            PredictedFact(
-                id=f"{setup_name}-{idx}",
-                source_message_id=str(item.get("source_message_id", "")),
-                claim=str(item.get("claim", "")).strip(),
-                lane=str(item.get("lane", "general")).strip().lower() or "general",
-                author=str(item.get("author", "@unknown")).strip() or "@unknown",
-                date=str(item.get("date", fixture.date)).strip() or fixture.date,
-                status=item.get("status", "live"),
-                evidence_quote=str(item.get("evidence_quote", "")),
-                evidence_verified=False,
-            )
-            for idx, item in enumerate(raw_facts, start=1)
-            if item.get("source_message_id") and item.get("claim")
-        ]
-        elapsed = round(time.perf_counter() - start_time, 4)
-        return ThreadPrediction(
-            slug=fixture.slug,
-            setup=setup_name,
-            model=model.strip(),
-            latency_s=elapsed,
-            prompt_tokens=int(usage.get("prompt_tokens") or 0),
-            completion_tokens=int(usage.get("completion_tokens") or 0),
-            facts=facts,
+    content, usage = groq_chat_json(
+        api_key=api_key,
+        model=model,
+        system_prompt=BASELINE_SYSTEM_PROMPT,
+        user_prompt=json.dumps(payload, ensure_ascii=False),
+        api_url=api_url,
+        timeout=90.0,
+        client=client,
+    )
+    parsed = json.loads(content)
+    raw_facts = parsed.get("facts") or []
+    facts = [
+        PredictedFact(
+            id=f"{setup_name}-{idx}",
+            source_message_id=str(item.get("source_message_id", "")),
+            claim=str(item.get("claim", "")).strip(),
+            lane=str(item.get("lane", "general")).strip().lower() or "general",
+            author=str(item.get("author", "@unknown")).strip() or "@unknown",
+            date=str(item.get("date", fixture.date)).strip() or fixture.date,
+            status=item.get("status", "live"),
+            evidence_quote=str(item.get("evidence_quote", "")),
+            evidence_verified=False,
         )
-
-    if client is not None:
-        return _run(client)
-    with httpx.Client(timeout=90.0) as managed_client:
-        return _run(managed_client)
+        for idx, item in enumerate(raw_facts, start=1)
+        if item.get("source_message_id") and item.get("claim")
+    ]
+    elapsed = round(time.perf_counter() - start_time, 4)
+    return ThreadPrediction(
+        slug=fixture.slug,
+        setup=setup_name,
+        model=model.strip(),
+        latency_s=elapsed,
+        prompt_tokens=int(usage.get("prompt_tokens") or 0),
+        completion_tokens=int(usage.get("completion_tokens") or 0),
+        facts=facts,
+    )
 
 
 def save_predictions(

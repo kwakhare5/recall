@@ -7,9 +7,8 @@ import httpx
 from pydantic import BaseModel, Field
 
 from app.extract.verify import verify_evidence_span
+from app.groq import GROQ_CHAT_URL, groq_chat_json
 from app.ingest.service import StoredMessage
-
-GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 SYSTEM_PROMPT = """You extract atomic project decisions (Facts) from thread messages.
 Rules:
@@ -77,55 +76,37 @@ def extract_facts(
         return []
 
     messages_by_id = {msg.id: msg for msg in messages}
-    request_body = {
-        "model": model.strip(),
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": _build_user_prompt(messages)},
-        ],
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+    content, _ = groq_chat_json(
+        api_key=api_key,
+        model=model,
+        system_prompt=SYSTEM_PROMPT,
+        user_prompt=_build_user_prompt(messages),
+        api_url=GROQ_CHAT_URL,
+        client=client,
+    )
 
-    def _run(http_client: httpx.Client) -> list[CandidateFact]:
-        response = http_client.post(GROQ_CHAT_URL, headers=headers, json=request_body)
-        response.raise_for_status()
-        data = response.json()
-        try:
-            content = data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ValueError("Unexpected Groq response shape") from exc
+    try:
+        parsed = _RawFactBatch.model_validate_json(content)
+    except Exception as exc:
+        raise ValueError("Groq returned invalid fact JSON") from exc
 
-        try:
-            parsed = _RawFactBatch.model_validate_json(content)
-        except Exception as exc:
-            raise ValueError("Groq returned invalid fact JSON") from exc
-
-        results: list[CandidateFact] = []
-        for raw in parsed.facts:
-            source_msg = messages_by_id.get(raw.source_message_id)
-            if source_msg is None:
-                continue
-            start, end, verified = verify_evidence_span(source_msg.body, raw.evidence_quote)
-            results.append(
-                CandidateFact(
-                    source_message_id=raw.source_message_id,
-                    claim=raw.claim.strip(),
-                    lane=raw.lane.strip().lower(),
-                    author=raw.author.strip(),
-                    date=raw.date.strip(),
-                    evidence_quote=raw.evidence_quote,
-                    evidence_start=start,
-                    evidence_end=end,
-                    evidence_verified=verified,
-                )
+    results: list[CandidateFact] = []
+    for raw in parsed.facts:
+        source_msg = messages_by_id.get(raw.source_message_id)
+        if source_msg is None:
+            continue
+        start, end, verified = verify_evidence_span(source_msg.body, raw.evidence_quote)
+        results.append(
+            CandidateFact(
+                source_message_id=raw.source_message_id,
+                claim=raw.claim.strip(),
+                lane=raw.lane.strip().lower(),
+                author=raw.author.strip(),
+                date=raw.date.strip(),
+                evidence_quote=raw.evidence_quote,
+                evidence_start=start,
+                evidence_end=end,
+                evidence_verified=verified,
             )
-        return results
-
-    if client is not None:
-        return _run(client)
-    with httpx.Client(timeout=60.0) as managed_client:
-        return _run(managed_client)
+        )
+    return results

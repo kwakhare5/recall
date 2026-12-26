@@ -68,14 +68,17 @@ def _next_link(link_header: str | None) -> str | None:
     return match.group(1) if match else None
 
 
-def _parse_datetime(raw: str | None) -> datetime:
-    if not raw:
-        return datetime.now(timezone.utc)
-    normalized = raw.replace("Z", "+00:00")
-    parsed = datetime.fromisoformat(normalized)
+def parse_iso_datetime(raw: str) -> datetime:
+    parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=timezone.utc)
     return parsed
+
+
+def _parse_datetime(raw: str | None) -> datetime:
+    if not raw:
+        return datetime.now(timezone.utc)
+    return parse_iso_datetime(raw)
 
 
 def _format_author(user: dict | None) -> str:
@@ -121,7 +124,6 @@ def fetch_github_thread(
     headers = _build_headers(github_token)
 
     def _run(http_client: httpx.Client) -> GitHubThread:
-        # 1. Main post (works for both issues and PRs)
         issue_resp = http_client.get(f"{base}/issues/{ref.number}")
         issue_resp.raise_for_status()
         issue_data = issue_resp.json()
@@ -140,7 +142,6 @@ def fetch_github_thread(
             )
         ]
 
-        # 2. Conversation comments
         for comment in _fetch_paginated(http_client, f"{base}/issues/{ref.number}/comments"):
             body = comment.get("body") or ""
             if not body.strip():
@@ -155,7 +156,7 @@ def fetch_github_thread(
             )
 
         if ref.kind == "github_pr":
-            # 3. Review summaries (skip empty bodies such as bare approvals)
+            # Skip empty bodies such as bare approvals
             for review in _fetch_paginated(http_client, f"{base}/pulls/{ref.number}/reviews"):
                 body = review.get("body") or ""
                 if not body.strip():
@@ -169,7 +170,6 @@ def fetch_github_thread(
                     )
                 )
 
-            # 4. Inline code review comments
             for review_comment in _fetch_paginated(http_client, f"{base}/pulls/{ref.number}/comments"):
                 body = review_comment.get("body") or ""
                 if not body.strip():

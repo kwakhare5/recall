@@ -23,7 +23,7 @@ export default function LandingPage() {
           </a>
           <Link
             href="/app"
-            className="inline-flex items-center justify-center h-10 px-4.5 rounded-full bg-ink text-surface text-[14px] font-medium hover:bg-[#2a2a26] transition-colors"
+            className="inline-flex items-center justify-center h-10 px-4.5 rounded-full bg-ink text-surface text-[14px] font-medium hover:bg-ink-hover transition-colors"
           >
             open recall
           </Link>
@@ -42,7 +42,7 @@ export default function LandingPage() {
           <div className="mt-8 flex items-center justify-center gap-3">
             <Link
               href="/app"
-              className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-ink text-surface text-[15px] font-medium hover:bg-[#2a2a26] transition-colors"
+              className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-ink text-surface text-[15px] font-medium hover:bg-ink-hover transition-colors"
             >
               open recall
             </Link>
@@ -135,7 +135,7 @@ export default function LandingPage() {
           <div className="mt-8 flex items-center justify-center gap-3">
             <Link
               href="/app"
-              className="inline-flex items-center justify-center h-12 px-7 rounded-full bg-ink text-surface text-[15px] font-medium hover:bg-[#2a2a26] transition-colors"
+              className="inline-flex items-center justify-center h-12 px-7 rounded-full bg-ink text-surface text-[15px] font-medium hover:bg-ink-hover transition-colors"
             >
               open recall
             </Link>

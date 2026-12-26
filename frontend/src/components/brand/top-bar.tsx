@@ -28,7 +28,7 @@ export function TopBar({ onGoHome, onAddThread, rightSlot }: TopBarProps) {
         <button
           type="button"
           onClick={onAddThread}
-          className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-ink text-surface text-[13px] font-medium hover:bg-[#2a2a26] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-ink text-surface text-[13px] font-medium hover:bg-ink-hover transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
           add thread

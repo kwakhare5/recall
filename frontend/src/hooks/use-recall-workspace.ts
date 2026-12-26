@@ -1,0 +1,154 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import type { Card, CardDetailResponse, Fact, ProposedFact, Source } from "@/lib/types";
+import {
+  commitProposals,
+  createCard,
+  getCardDetail,
+  listCards,
+  resolveConflict,
+} from "@/lib/api";
+import { initialStateFromParams, type Screen } from "@/lib/workspace-navigation";
+
+export function useRecallWorkspace() {
+  const searchParams = useSearchParams();
+  const initial = useMemo(() => initialStateFromParams(searchParams), [searchParams]);
+
+  const [cards, setCards] = useState<Card[]>([]);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [facts, setFacts] = useState<Fact[]>([]);
+  const [loadingCards, setLoadingCards] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState(initial.query);
+  const [screen, setScreen] = useState<Screen>(initial.screen);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const applyDetail = useCallback((detail: CardDetailResponse) => {
+    setCards((prev) => {
+      const exists = prev.some((c) => c.id === detail.card.id);
+      if (!exists) return [detail.card, ...prev];
+      return prev.map((c) => (c.id === detail.card.id ? detail.card : c));
+    });
+    setSources(detail.sources);
+    setFacts(detail.facts);
+  }, []);
+
+  const selectedCardId = screen.view === "home" ? null : screen.cardId;
+
+  useEffect(() => {
+    let cancelled = false;
+    listCards()
+      .then((loaded) => {
+        if (cancelled) return;
+        setCards(loaded);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "could not reach backend API");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCards(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedCardId) return;
+    let cancelled = false;
+    getCardDetail(selectedCardId)
+      .then((detail) => {
+        if (cancelled) return;
+        applyDetail(detail);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "could not load card");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDetail(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCardId, applyDetail]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (screen.view !== "home" && screen.view !== "card") {
+          setScreen({ view: "home" });
+        }
+        setTimeout(() => searchRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [screen.view]);
+
+  const filteredCards = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return cards;
+    return cards.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.subtitle.toLowerCase().includes(q) ||
+        c.summary.toLowerCase().includes(q)
+    );
+  }, [cards, query]);
+
+  const activeCardId = screen.view === "home" ? cards[0]?.id : screen.cardId;
+  const activeCard = activeCardId
+    ? cards.find((c) => c.id === activeCardId)
+    : undefined;
+
+  const handleCreateCard = async (name: string, subtitle: string) => {
+    const created = await createCard(name, subtitle);
+    setCards((prev) => [created, ...prev]);
+    setSources([]);
+    setFacts([]);
+    setQuery(created.name);
+    setScreen({ view: "card", cardId: created.id });
+  };
+
+  const handleSaveProposals = async (cardId: string, proposals: ProposedFact[]) => {
+    const detail = await commitProposals(cardId, proposals);
+    applyDetail(detail);
+    setScreen({ view: "card", cardId });
+  };
+
+  const handleResolveConflict = async (winnerId: string, conflictGroupId: string) => {
+    setError(null);
+    try {
+      const detail = await resolveConflict(conflictGroupId, winnerId);
+      applyDetail(detail);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "could not resolve conflict");
+    }
+  };
+
+  return {
+    cards,
+    filteredCards,
+    sources,
+    facts,
+    activeCard,
+    loadingCards,
+    loadingDetail,
+    error,
+    query,
+    setQuery,
+    screen,
+    setScreen,
+    searchRef,
+    handleCreateCard,
+    handleSaveProposals,
+    handleResolveConflict,
+  };
+}

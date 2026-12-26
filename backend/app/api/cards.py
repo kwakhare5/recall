@@ -61,7 +61,8 @@ def create_card(
     conn.commit()
 
     card = fetch_card_summary(conn, card_id)
-    assert card is not None
+    if card is None:
+        raise HTTPException(status_code=500, detail="Created card could not be loaded")
     return card
 
 
@@ -144,5 +145,6 @@ def resolve_conflict(
     conn.commit()
 
     detail = fetch_card_detail(conn, card_id)
-    assert detail is not None
+    if detail is None:
+        raise HTTPException(status_code=500, detail="Updated card could not be loaded")
     return detail

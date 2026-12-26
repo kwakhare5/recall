@@ -159,7 +159,7 @@ export function AddThreadView({
       </div>
 
       {error && (
-        <p className="mt-4 px-4 py-3 rounded-[10px] bg-red-50 border border-red-200 text-[13.5px] text-red-700">
+        <p className="mt-4 px-4 py-3 rounded-[10px] bg-amber-bg border border-amber-line/40 text-[13.5px] text-amber-text">
           {error}
         </p>
       )}
@@ -203,7 +203,7 @@ export function AddThreadView({
                 type="button"
                 disabled={acceptedCount === 0 || saving}
                 onClick={handleSave}
-                className="h-9 px-4 rounded-full bg-ink text-surface text-[13px] font-medium hover:bg-[#2a2a26] disabled:opacity-40 transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-full bg-ink text-surface text-[13px] font-medium hover:bg-ink-hover disabled:opacity-40 transition-colors cursor-pointer"
               >
                 {saving
                   ? "saving..."

@@ -7,9 +7,8 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, Field
 
+from app.groq import GROQ_CHAT_URL, groq_chat_json
 from app.judge.lookup import NeighborFact
-
-GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 JudgmentKind = Literal["kill", "confirm", "conflict", "unrelated"]
 
@@ -95,60 +94,39 @@ def judge_fact(
         raise RuntimeError("Missing required environment variable: GROQ_API_KEY")
 
     candidate_ids = {c.id for c in candidates}
-    request_body = {
-        "model": model.strip(),
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": _build_user_prompt(
-                    claim=claim,
-                    author=author,
-                    date=date,
-                    candidates=candidates,
-                ),
-            },
-        ],
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key.strip()}",
-        "Content-Type": "application/json",
-    }
+    content, _ = groq_chat_json(
+        api_key=api_key,
+        model=model,
+        system_prompt=SYSTEM_PROMPT,
+        user_prompt=_build_user_prompt(
+            claim=claim,
+            author=author,
+            date=date,
+            candidates=candidates,
+        ),
+        api_url=GROQ_CHAT_URL,
+        client=client,
+    )
 
-    def _run(http_client: httpx.Client) -> JudgmentResult:
-        response = http_client.post(GROQ_CHAT_URL, headers=headers, json=request_body)
-        response.raise_for_status()
-        data = response.json()
-        try:
-            content = data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ValueError("Unexpected Groq judgment response shape") from exc
+    try:
+        parsed = _RawJudgment.model_validate_json(content)
+    except Exception as exc:
+        raise ValueError("Groq returned invalid judgment JSON") from exc
 
-        try:
-            parsed = _RawJudgment.model_validate_json(content)
-        except Exception as exc:
-            raise ValueError("Groq returned invalid judgment JSON") from exc
+    reason = parsed.reason.strip()
+    if parsed.judgment == "unrelated":
+        return JudgmentResult(judgment="unrelated", target_fact_id=None, reason=reason)
 
-        reason = parsed.reason.strip()
-        if parsed.judgment == "unrelated":
-            return JudgmentResult(judgment="unrelated", target_fact_id=None, reason=reason)
-
-        if parsed.target_fact_id is None or parsed.target_fact_id not in candidate_ids:
-            top_id = candidates[0].id
-            return JudgmentResult(
-                judgment="conflict",
-                target_fact_id=top_id,
-                reason=f"Model returned an unknown target fact; flagged as conflict for review. ({reason})",
-            )
-
+    if parsed.target_fact_id is None or parsed.target_fact_id not in candidate_ids:
+        top_id = candidates[0].id
         return JudgmentResult(
-            judgment=parsed.judgment,
-            target_fact_id=parsed.target_fact_id,
-            reason=reason,
+            judgment="conflict",
+            target_fact_id=top_id,
+            reason=f"Model returned an unknown target fact; flagged as conflict for review. ({reason})",
         )
 
-    if client is not None:
-        return _run(client)
-    with httpx.Client(timeout=60.0) as managed_client:
-        return _run(managed_client)
+    return JudgmentResult(
+        judgment=parsed.judgment,
+        target_fact_id=parsed.target_fact_id,
+        reason=reason,
+    )
