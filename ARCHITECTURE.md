@@ -15,7 +15,7 @@ The single source of truth for **how** Recall is built. Updated whenever modules
    ├── db.py + migrations/   (Neon Postgres + pgvector via psycopg v3)
    ├── ingest/               (raw text + idempotent GitHub REST fetcher)
    ├── extract/              (Groq extraction + verbatim Evidence Span verifier)
-   ├── judge/     (Phase 3)  (pgvector lookup + Kill/Confirm/Conflict/Unrelated)
+   ├── judge/                (pgvector lookup + Kill/Confirm/Conflict/Unrelated)
    └── api/                  (REST endpoints matching frontend/src/lib/types.ts)
 
 [eval/ harness]   (Phase 4)  ──► reuses ingest/ + extract/ + judge/ on 100 GitHub threads
@@ -25,11 +25,11 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 | Module / Service | Location | Owns | Boundary / Interface |
 |---|---|---|---|
 | Frontend app | `frontend/` | Landing page (`/`), interactive **Card**, **Lineage**, **Add thread**, **Source proof**, and **Timeline** views (`/app`) | HTTP JSON to backend (currently mock data) |
-| Config & startup guard | `backend/app/config.py` | Loads env vars; fails loud if `DATABASE_URL` or `OPENROUTER_API_KEY` is missing | Imported by app & scripts |
+| Config & startup guard | `backend/app/config.py` | Loads env vars; fails loud if `DATABASE_URL`, `GROQ_API_KEY`, or `GEMINI_API_KEY` is missing | Imported by app & scripts |
 | Database & migrations | `backend/app/db.py`, `backend/migrations/` | `psycopg` v3 connection helper and idempotent numbered SQL migrations (`schema_migrations` table) | SQL queries (parameterized only) |
 | Ingest & GitHub fetcher | `backend/app/ingest/` | Raw text saving; GitHub issue/PR REST fetcher skipping already-seen `external_message_id`s | Called by `/ingest` and `eval/` |
 | Extractor & proof checker | `backend/app/extract/` | Groq extraction (env-configured `EXTRACTION_MODEL`, no hardcoded default) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
-| Judgment engine *(Phase 3)* | `backend/app/judge/` | Embeds new **Facts**, queries `pgvector` inside same **Card**, runs `kill` / `confirm` / `conflict` / `unrelated` | Called by `/ingest` and `eval/` |
+| Judgment engine | `backend/app/judge/` | Embeds new **Facts**, queries `pgvector` inside same **Card**, runs `kill` / `confirm` / `conflict` / `unrelated` | Called by `/ingest` and `eval/` |
 | HTTP API routes | `backend/app/api/` | Cards, ingest (stateless proposals), commit, conflict resolution, and Phase 5 read-only agent endpoint | REST HTTP (`:8000`) |
 | Eval harness *(Phase 4)* | `eval/` | Labeled public GitHub thread dataset + cheap vs. frontier vs. Recall scorer | Local CLI scripts |
 

@@ -1,0 +1,263 @@
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+BACKEND_DIR = REPO_ROOT / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from app.extract.client import CandidateFact
+from app.ingest.github import GitHubThread, IngestedMessage
+from app.judge.engine import JudgmentResult
+
+from eval.answer_key import draft_answer_key, load_verified_dataset, validate_answer_key
+from eval.fetch_threads import freeze_threads
+from eval.runner import InMemoryFactStore, replay_thread_recall, run_baseline_single_shot
+from eval.schemas import AnswerKey, FixtureMessage, GoldFact, PredictedFact, ThreadFixture
+from eval.scorer import format_summary_markdown, score_setup, write_reports
+
+
+def _sample_fixture() -> ThreadFixture:
+    return ThreadFixture(
+        slug="acme__api__issue-1",
+        url="https://github.com/acme/api/issues/1",
+        repo="acme/api",
+        kind="github_issue",
+        title="Auth approach",
+        author="@maya",
+        date="2026-01-01",
+        messages=[
+            FixtureMessage(
+                external_message_id="issue:1",
+                author="@maya",
+                posted_at="2026-01-01T10:00:00+00:00",
+                body="Let's use JWTs for auth.",
+            ),
+            FixtureMessage(
+                external_message_id="comment:2",
+                author="@maya",
+                posted_at="2026-01-05T10:00:00+00:00",
+                body="Update: switch from JWTs to session cookies.",
+            ),
+            FixtureMessage(
+                external_message_id="comment:3",
+                author="@dev",
+                posted_at="2026-01-06T10:00:00+00:00",
+                body="Rate limit is 60 req/min per key.",
+            ),
+        ],
+    )
+
+
+def test_freeze_threads_serializes_chronologically_and_skips_existing(tmp_path: Path) -> None:
+    calls = 0
+
+    def fake_fetcher(url: str, *, github_token=None, client=None) -> GitHubThread:
+        nonlocal calls
+        calls += 1
+        return GitHubThread(
+            kind="github_issue",
+            url=url,
+            title="Auth approach",
+            author="@maya",
+            date=date(2026, 1, 1),
+            body="body",
+            messages=[
+                IngestedMessage(
+                    external_message_id="comment:2",
+                    author="@dev",
+                    posted_at=datetime(2026, 1, 2, tzinfo=timezone.utc),
+                    body="Second",
+                ),
+                IngestedMessage(
+                    external_message_id="issue:1",
+                    author="@maya",
+                    posted_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    body="First",
+                ),
+            ],
+        )
+
+    urls = ["https://github.com/acme/api/issues/1"]
+    first = freeze_threads(urls, output_dir=tmp_path, fetcher=fake_fetcher)
+    assert first == {"saved": ["acme__api__issue-1"], "skipped": []}
+    assert calls == 1
+
+    saved = ThreadFixture.model_validate_json((tmp_path / "acme__api__issue-1.json").read_text(encoding="utf-8"))
+    assert [m.external_message_id for m in saved.messages] == ["issue:1", "comment:2"]
+
+    second = freeze_threads(urls, output_dir=tmp_path, fetcher=fake_fetcher)
+    assert second == {"saved": [], "skipped": ["acme__api__issue-1"]}
+    assert calls == 1
+
+
+def test_validate_answer_key_catches_integrity_errors_and_gates_drafts(tmp_path: Path) -> None:
+    fixture = _sample_fixture()
+    bad_key = AnswerKey(
+        slug=fixture.slug,
+        url=fixture.url,
+        review_status="draft",
+        facts=[
+            GoldFact(
+                id="g1",
+                source_message_id="comment:missing",
+                claim="Unknown source",
+                lane="auth",
+                status="dead",
+                killed_by_id=None,
+            ),
+            GoldFact(
+                id="g2",
+                source_message_id="comment:3",
+                claim="Conflict missing group",
+                lane="rate limit",
+                status="conflict",
+            ),
+        ],
+    )
+    errors = validate_answer_key(bad_key, fixture)
+    assert any("unknown source_message_id" in e for e in errors)
+    assert any("missing killed_by_id" in e for e in errors)
+    assert any("missing conflict_group_id" in e for e in errors)
+
+    threads_dir = tmp_path / "threads"
+    labels_dir = tmp_path / "labels"
+    threads_dir.mkdir()
+    labels_dir.mkdir()
+    (threads_dir / f"{fixture.slug}.json").write_text(fixture.model_dump_json(), encoding="utf-8")
+    draft = draft_answer_key(
+        fixture,
+        api_key="fake",
+        model="fake-model",
+        extractor=lambda msgs, **_: [
+            CandidateFact(
+                source_message_id="issue:1",
+                claim="Use JWTs for auth",
+                lane="auth",
+                author="@maya",
+                date="2026-01-01",
+                evidence_quote="use JWTs for auth",
+                evidence_start=6,
+                evidence_end=23,
+                evidence_verified=True,
+            )
+        ],
+    )
+    assert draft.review_status == "draft"
+    assert draft.facts[0].evidence_verified is True
+    (labels_dir / f"{fixture.slug}.json").write_text(draft.model_dump_json(), encoding="utf-8")
+
+    pairs_default, counts = load_verified_dataset(threads_dir=threads_dir, labels_dir=labels_dir)
+    assert pairs_default == []
+    assert counts == {"verified": 0, "draft": 1, "invalid": 0}
+
+    pairs_with_drafts, _ = load_verified_dataset(
+        threads_dir=threads_dir, labels_dir=labels_dir, include_drafts=True
+    )
+    assert len(pairs_with_drafts) == 1
+
+
+def test_in_memory_store_and_chronological_replay_kill() -> None:
+    store = InMemoryFactStore()
+    store.add(
+        PredictedFact(
+            id="p1",
+            source_message_id="issue:1",
+            claim="Use JWTs",
+            lane="auth",
+            author="@maya",
+            date="2026-01-01",
+            status="live",
+            evidence_verified=True,
+        ),
+        [1.0, 0.0],
+    )
+    neighbors = store.find_candidates([0.9, 0.1], top_k=5, min_similarity=0.5)
+    assert [n.id for n in neighbors] == ["p1"]
+
+    fixture = _sample_fixture()
+
+    def fake_extract(messages, **_):
+        msg = messages[0]
+        if msg.id == "issue:1":
+            return [CandidateFact("issue:1", "Use JWTs for auth", "auth", "@maya", "2026-01-01", "use JWTs for auth", 6, 23, True)]
+        if msg.id == "comment:2":
+            return [CandidateFact("comment:2", "Use session cookies for auth", "auth", "@maya", "2026-01-05", "session cookies", 24, 39, True)]
+        return [CandidateFact("comment:3", "Rate limit is 60 req/min", "rate limit", "@dev", "2026-01-06", "60 req/min", 14, 24, True)]
+
+    def fake_embed(text: str, **_):
+        return [1.0, 0.0] if "auth" in text.lower() or "jwt" in text.lower() or "cookie" in text.lower() else [0.0, 1.0]
+
+    def fake_judge(*, claim: str, candidates, **_):
+        if "session cookies" in claim.lower() and candidates:
+            return JudgmentResult(judgment="kill", target_fact_id=candidates[0].id, reason="Explicit switch.")
+        return JudgmentResult(judgment="unrelated", target_fact_id=None, reason="New topic.")
+
+    pred = replay_thread_recall(
+        fixture,
+        groq_api_key="k",
+        gemini_api_key="k",
+        extraction_model="fake",
+        extract_fn=fake_extract,
+        embed_fn=fake_embed,
+        judge_fn=fake_judge,
+    )
+    by_msg = {f.source_message_id: f for f in pred.facts}
+    assert by_msg["issue:1"].status == "dead"
+    assert by_msg["issue:1"].killed_by_fact_id == by_msg["comment:2"].id
+    assert by_msg["comment:2"].status == "live"
+    assert by_msg["comment:3"].status == "live"
+
+    skipped = run_baseline_single_shot(fixture, setup_name="frontier", api_key=None, model=None)
+    assert skipped.error is not None
+    assert "Skipped" in skipped.error
+
+
+def test_scorer_computes_wrong_kills_conflicts_and_writes_reports(tmp_path: Path) -> None:
+    answer_key = AnswerKey(
+        slug="acme__api__issue-1",
+        url="https://github.com/acme/api/issues/1",
+        review_status="verified",
+        facts=[
+            GoldFact(id="g1", source_message_id="m1", claim="Rate limit is 60 req/min", lane="rate limit", status="live"),
+            GoldFact(id="g2", source_message_id="m2", claim="Auth uses session cookies", lane="auth", status="live"),
+            GoldFact(id="g3", source_message_id="m3", claim="Deploy on Friday", lane="deploy", status="conflict", conflict_group_id="c1"),
+            GoldFact(id="g4", source_message_id="m4", claim="Freeze deploys until Monday", lane="deploy", status="conflict", conflict_group_id="c1"),
+        ],
+    )
+    from eval.schemas import ThreadPrediction
+
+    pred = ThreadPrediction(
+        slug="acme__api__issue-1",
+        setup="recall",
+        model="fake",
+        latency_s=1.2,
+        prompt_tokens=100,
+        completion_tokens=40,
+        facts=[
+            PredictedFact(id="p1", source_message_id="m1", claim="Rate limit 60 req/min", lane="rate limit", author="@a", date="2026-01-01", status="live", evidence_verified=True),
+            PredictedFact(id="p2", source_message_id="m2", claim="Auth uses session cookies", lane="auth", author="@b", date="2026-01-02", status="dead", evidence_verified=False, judgment_reason="Bad guess"),
+            PredictedFact(id="p3", source_message_id="m3", claim="Deploy on Friday", lane="deploy", author="@c", date="2026-01-03", status="conflict", evidence_verified=True),
+            PredictedFact(id="p4", source_message_id="m4", claim="Freeze deploys until Monday", lane="deploy", author="@d", date="2026-01-04", status="conflict", evidence_verified=True),
+        ],
+    )
+    score = score_setup("recall", [answer_key], [pred])
+    assert score.gold_live_total == 2
+    assert score.live_facts_kept == 1
+    assert score.live_facts_wrongly_killed == 1
+    assert score.conflicts_caught == 1
+    assert score.unverified_evidence_count == 1
+    assert any(f.kind == "wrong_kill" for f in score.failures)
+
+    summary_md, failures_md = write_reports([score], run_id="unit-test", results_dir=tmp_path)
+    assert "recall" in summary_md.read_text(encoding="utf-8")
+    assert "wrong_kill" in failures_md.read_text(encoding="utf-8")
+    assert "50%" in format_summary_markdown([score])

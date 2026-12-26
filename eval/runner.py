@@ -1,0 +1,343 @@
+from __future__ import annotations
+
+import json
+import math
+import time
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+import httpx
+
+from eval.schemas import (
+    RESULTS_DIR,
+    FixtureMessage,
+    PredictedFact,
+    ThreadFixture,
+    ThreadPrediction,
+)
+
+from app.extract.client import CandidateFact, extract_facts
+from app.ingest.service import StoredMessage
+from app.judge.embeddings import embed_text
+from app.judge.engine import GROQ_CHAT_URL, JudgmentResult, judge_fact
+from app.judge.lookup import DEFAULT_SIMILARITY_THRESHOLD, DEFAULT_TOP_K, NeighborFact
+
+BASELINE_SYSTEM_PROMPT = """You read an entire GitHub discussion thread and list the final status of each concrete project decision (Fact).
+Respond with strict JSON matching:
+{"facts": [{"source_message_id": "...", "claim": "...", "lane": "...", "author": "...", "date": "YYYY-MM-DD", "status": "live|dead|conflict", "evidence_quote": "..."}]}
+"""
+
+
+def _parse_iso_datetime(raw: str) -> datetime:
+    parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def _cosine_similarity(a: list[float], b: list[float]) -> float:
+    if len(a) != len(b) or not a:
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
+@dataclass
+class _StoredEvalFact:
+    fact: PredictedFact
+    embedding: list[float]
+
+
+class InMemoryFactStore:
+    """In-memory replacement for pgvector lookup, keeping live Neon DB untouched."""
+
+    def __init__(self) -> None:
+        self._items: list[_StoredEvalFact] = []
+        self._by_id: dict[str, _StoredEvalFact] = {}
+
+    def add(self, fact: PredictedFact, embedding: list[float]) -> None:
+        entry = _StoredEvalFact(fact=fact, embedding=embedding)
+        self._items.append(entry)
+        self._by_id[fact.id] = entry
+
+    def get(self, fact_id: str) -> PredictedFact | None:
+        entry = self._by_id.get(fact_id)
+        return entry.fact if entry is not None else None
+
+    def find_candidates(
+        self,
+        embedding: list[float],
+        *,
+        top_k: int = DEFAULT_TOP_K,
+        min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
+    ) -> list[NeighborFact]:
+        if top_k <= 0 or not embedding:
+            return []
+
+        scored: list[tuple[float, PredictedFact]] = []
+        for entry in self._items:
+            if entry.fact.status not in ("live", "conflict"):
+                continue
+            sim = _cosine_similarity(embedding, entry.embedding)
+            if sim >= min_similarity:
+                scored.append((sim, entry.fact))
+
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        results: list[NeighborFact] = []
+        for sim, fact in scored[:top_k]:
+            try:
+                fact_date = date.fromisoformat(fact.date)
+            except ValueError:
+                fact_date = datetime.now(timezone.utc).date()
+            results.append(
+                NeighborFact(
+                    id=fact.id,
+                    claim=fact.claim,
+                    lane=fact.lane,
+                    author=fact.author,
+                    date=fact_date,
+                    status=fact.status,
+                    evidence_quote=fact.evidence_quote,
+                    conflict_group_id=fact.conflict_group_id,
+                    similarity=sim,
+                )
+            )
+        return results
+
+    def apply_kill(self, target_id: str, killed_by_id: str) -> None:
+        target = self._by_id.get(target_id)
+        if target is None:
+            return
+        target.fact = target.fact.model_copy(
+            update={
+                "status": "dead",
+                "conflict_group_id": None,
+                "killed_by_fact_id": killed_by_id,
+            }
+        )
+
+    def apply_conflict(self, target_id: str, conflict_group_id: str) -> None:
+        target = self._by_id.get(target_id)
+        if target is None:
+            return
+        target.fact = target.fact.model_copy(
+            update={
+                "status": "conflict",
+                "conflict_group_id": conflict_group_id,
+            }
+        )
+
+    def all_facts(self) -> list[PredictedFact]:
+        return [entry.fact for entry in self._items]
+
+
+def replay_thread_recall(
+    fixture: ThreadFixture,
+    *,
+    groq_api_key: str,
+    gemini_api_key: str,
+    extraction_model: str,
+    judgment_model: str | None = None,
+    embedding_model: str = "gemini-embedding-001",
+    embedding_dim: int = 1536,
+    top_k: int = DEFAULT_TOP_K,
+    min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
+    extract_fn: Callable[..., list[CandidateFact]] = extract_facts,
+    embed_fn: Callable[..., list[float]] = embed_text,
+    judge_fn: Callable[..., JudgmentResult] = judge_fact,
+) -> ThreadPrediction:
+    """Replay a frozen thread chronologically one message at a time through Recall."""
+    start_time = time.perf_counter()
+    store = InMemoryFactStore()
+    ordered_messages: list[FixtureMessage] = sorted(
+        fixture.messages,
+        key=lambda m: (_parse_iso_datetime(m.posted_at), m.external_message_id),
+    )
+    resolved_judgment_model = judgment_model or extraction_model
+    fact_counter = 0
+    conflict_counter = 0
+
+    for msg in ordered_messages:
+        stored_msg = StoredMessage(
+            id=msg.external_message_id,
+            source_id=fixture.slug,
+            external_message_id=msg.external_message_id,
+            author=msg.author,
+            posted_at=_parse_iso_datetime(msg.posted_at),
+            body=msg.body,
+        )
+        candidates = extract_fn([stored_msg], api_key=groq_api_key, model=extraction_model)
+        for candidate in candidates:
+            fact_counter += 1
+            new_id = f"pred-{fact_counter}"
+            vec = embed_fn(
+                candidate.claim,
+                api_key=gemini_api_key,
+                model=embedding_model,
+                output_dimensionality=embedding_dim,
+            )
+            neighbors = store.find_candidates(
+                vec,
+                top_k=top_k,
+                min_similarity=min_similarity,
+            )
+            judgment = judge_fn(
+                claim=candidate.claim,
+                author=candidate.author,
+                date=candidate.date,
+                candidates=neighbors,
+                api_key=groq_api_key,
+                model=resolved_judgment_model,
+            )
+
+            status = "live"
+            replaces_fact_id: str | None = None
+            conflict_group_id: str | None = None
+            target = store.get(judgment.target_fact_id) if judgment.target_fact_id else None
+
+            if judgment.judgment == "kill" and target is not None:
+                replaces_fact_id = target.id
+            elif judgment.judgment == "conflict" and target is not None:
+                status = "conflict"
+                if target.conflict_group_id:
+                    conflict_group_id = target.conflict_group_id
+                else:
+                    conflict_counter += 1
+                    conflict_group_id = f"conflict-{conflict_counter}"
+
+            new_fact = PredictedFact(
+                id=new_id,
+                source_message_id=candidate.source_message_id,
+                claim=candidate.claim,
+                lane=candidate.lane,
+                author=candidate.author,
+                date=candidate.date,
+                status=status,
+                evidence_quote=candidate.evidence_quote,
+                evidence_verified=candidate.evidence_verified,
+                replaces_fact_id=replaces_fact_id,
+                conflict_group_id=conflict_group_id,
+                judgment_reason=judgment.reason,
+            )
+            store.add(new_fact, vec)
+
+            if judgment.judgment == "kill" and target is not None:
+                store.apply_kill(target.id, new_id)
+            elif judgment.judgment == "conflict" and target is not None and conflict_group_id is not None:
+                store.apply_conflict(target.id, conflict_group_id)
+
+    elapsed = round(time.perf_counter() - start_time, 4)
+    return ThreadPrediction(
+        slug=fixture.slug,
+        setup="recall",
+        model=f"{extraction_model} / {resolved_judgment_model}",
+        latency_s=elapsed,
+        facts=store.all_facts(),
+    )
+
+
+def run_baseline_single_shot(
+    fixture: ThreadFixture,
+    *,
+    setup_name: str,
+    api_key: str | None,
+    model: str | None,
+    api_url: str = GROQ_CHAT_URL,
+    client: httpx.Client | None = None,
+) -> ThreadPrediction:
+    """Run a simple single-shot baseline prompt on the full frozen thread."""
+    if not api_key or not api_key.strip() or not model or not model.strip():
+        return ThreadPrediction(
+            slug=fixture.slug,
+            setup=setup_name,
+            model=model or "",
+            error=f"Skipped '{setup_name}': missing API key or model configuration.",
+        )
+
+    payload = {
+        "thread_title": fixture.title,
+        "thread_url": fixture.url,
+        "messages": [
+            {
+                "source_message_id": msg.external_message_id,
+                "author": msg.author,
+                "posted_at": msg.posted_at,
+                "body": msg.body,
+            }
+            for msg in fixture.messages
+        ],
+    }
+    request_body = {
+        "model": model.strip(),
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": BASELINE_SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key.strip()}",
+        "Content-Type": "application/json",
+    }
+
+    start_time = time.perf_counter()
+
+    def _run(http_client: httpx.Client) -> ThreadPrediction:
+        resp = http_client.post(api_url, headers=headers, json=request_body)
+        resp.raise_for_status()
+        data = resp.json()
+        usage = data.get("usage") or {}
+        content = data["choices"][0]["message"]["content"]
+        parsed = json.loads(content)
+        raw_facts = parsed.get("facts") or []
+        facts = [
+            PredictedFact(
+                id=f"{setup_name}-{idx}",
+                source_message_id=str(item.get("source_message_id", "")),
+                claim=str(item.get("claim", "")).strip(),
+                lane=str(item.get("lane", "general")).strip().lower() or "general",
+                author=str(item.get("author", "@unknown")).strip() or "@unknown",
+                date=str(item.get("date", fixture.date)).strip() or fixture.date,
+                status=item.get("status", "live"),
+                evidence_quote=str(item.get("evidence_quote", "")),
+                evidence_verified=False,
+            )
+            for idx, item in enumerate(raw_facts, start=1)
+            if item.get("source_message_id") and item.get("claim")
+        ]
+        elapsed = round(time.perf_counter() - start_time, 4)
+        return ThreadPrediction(
+            slug=fixture.slug,
+            setup=setup_name,
+            model=model.strip(),
+            latency_s=elapsed,
+            prompt_tokens=int(usage.get("prompt_tokens") or 0),
+            completion_tokens=int(usage.get("completion_tokens") or 0),
+            facts=facts,
+        )
+
+    if client is not None:
+        return _run(client)
+    with httpx.Client(timeout=90.0) as managed_client:
+        return _run(managed_client)
+
+
+def save_predictions(
+    predictions: list[ThreadPrediction],
+    *,
+    run_id: str,
+    results_dir: Path = RESULTS_DIR,
+) -> Path:
+    """Persist raw predictions for one eval run."""
+    run_dir = results_dir / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    out_path = run_dir / "predictions.json"
+    payload = [pred.model_dump(mode="json") for pred in predictions]
+    out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return out_path
