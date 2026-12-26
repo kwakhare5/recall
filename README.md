@@ -32,14 +32,11 @@
 - **Conflict resolution:** When two claims clash and judgment is uncertain, both stay flagged as **Conflict** until a human picks the winner.
 - **Source proof & lineage:** Click any **Fact** to see its exact verbatim quote highlighted in the original **Source**, or inspect its **Lineage** swimlane and **Timeline** chain.
 
-## How it works
+## Architecture
 
-```
-Next.js (/app) -> FastAPI backend -> Groq (extract + judge)
-                        |          -> Gemini (embeddings)
-                 Neon Postgres
-                  (pgvector)
-```
+<p align="center">
+  <img src="docs/architecture.svg" alt="Recall architecture diagram" width="100%">
+</p>
 
 ## Rules that never move
 

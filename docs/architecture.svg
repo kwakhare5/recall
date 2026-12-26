@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" font-family="Figtree, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5c5a54"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c79a3f"/>
+    </marker>
+    <filter id="card-shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#161614" flood-opacity="0.05"/>
+    </filter>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="0" y="0" width="960" height="400" rx="16" fill="#faf9f5" stroke="#eceae3" stroke-width="1"/>
+
+  <!-- Header -->
+  <text x="36" y="42" font-size="18" font-weight="600" fill="#161614" letter-spacing="-0.02em">recall architecture</text>
+  <text x="36" y="62" font-size="12.5" fill="#8f8c83">verbatim decision memory: live · dead · conflict</text>
+
+  <!-- Column 1: Inputs -->
+  <g filter="url(#card-shadow)">
+    <rect x="36" y="96" width="176" height="68" rx="12" fill="#ffffff" stroke="#dfdcd2" stroke-width="1.2"/>
+    <text x="54" y="122" font-size="13.5" font-weight="600" fill="#161614">human</text>
+    <text x="54" y="142" font-size="11.5" fill="#5c5a54">review · edit · resolve</text>
+  </g>
+
+  <g filter="url(#card-shadow)">
+    <rect x="36" y="182" width="176" height="68" rx="12" fill="#ffffff" stroke="#dfdcd2" stroke-width="1.2"/>
+    <text x="54" y="208" font-size="13.5" font-weight="600" fill="#161614">GitHub + notes</text>
+    <text x="54" y="228" font-size="11.5" fill="#5c5a54">issues · PRs · raw text</text>
+  </g>
+
+  <g filter="url(#card-shadow)">
+    <rect x="36" y="268" width="176" height="68" rx="12" fill="#fdf6e3" stroke="#c79a3f" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <text x="54" y="294" font-size="13.5" font-weight="600" fill="#8a5a12">AI agent</text>
+    <text x="54" y="314" font-size="11.5" fill="#8a5a12">read-only (phase 5)</text>
+  </g>
+
+  <!-- Column 2: Frontend -->
+  <g filter="url(#card-shadow)">
+    <rect x="262" y="96" width="176" height="104" rx="12" fill="#ffffff" stroke="#161614" stroke-width="1.4"/>
+    <rect x="278" y="112" width="52" height="20" rx="5" fill="#f4f2ec"/>
+    <text x="304" y="126" font-size="10.5" font-weight="500" fill="#5c5a54" text-anchor="middle">Vercel</text>
+    <text x="278" y="152" font-size="14" font-weight="600" fill="#161614">Next.js 16</text>
+    <text x="278" y="170" font-size="11.5" fill="#5c5a54">/ landing preview</text>
+    <text x="278" y="186" font-size="11.5" fill="#5c5a54">/app workspace + lineage</text>
+  </g>
+
+  <!-- Column 3: Backend -->
+  <g filter="url(#card-shadow)">
+    <rect x="488" y="96" width="204" height="240" rx="12" fill="#ffffff" stroke="#161614" stroke-width="1.4"/>
+    <rect x="506" y="112" width="54" height="20" rx="5" fill="#f4f2ec"/>
+    <text x="533" y="126" font-size="10.5" font-weight="500" fill="#5c5a54" text-anchor="middle">Render</text>
+    <text x="506" y="152" font-size="14.5" font-weight="600" fill="#161614">FastAPI backend</text>
+
+    <rect x="506" y="168" width="168" height="32" rx="7" fill="#f4f2ec"/>
+    <text x="518" y="188" font-size="11.5" font-weight="500" fill="#161614">ingest + idempotent dedup</text>
+
+    <rect x="506" y="208" width="168" height="32" rx="7" fill="#f4f2ec"/>
+    <text x="518" y="228" font-size="11.5" font-weight="500" fill="#161614">extract + verbatim verifier</text>
+
+    <rect x="506" y="248" width="168" height="32" rx="7" fill="#fdf2d6"/>
+    <text x="518" y="268" font-size="11.5" font-weight="500" fill="#8a5a12">judge: kill · confirm · conflict</text>
+
+    <rect x="506" y="288" width="168" height="32" rx="7" fill="#f4f2ec"/>
+    <text x="518" y="308" font-size="11.5" font-weight="500" fill="#161614">cards + conflict resolve API</text>
+  </g>
+
+  <!-- Column 4: AI & Storage -->
+  <g filter="url(#card-shadow)">
+    <rect x="742" y="96" width="182" height="68" rx="12" fill="#ffffff" stroke="#dfdcd2" stroke-width="1.2"/>
+    <text x="760" y="122" font-size="13.5" font-weight="600" fill="#161614">Groq</text>
+    <text x="760" y="142" font-size="11.5" fill="#5c5a54">chat extract + judgment</text>
+  </g>
+
+  <g filter="url(#card-shadow)">
+    <rect x="742" y="182" width="182" height="68" rx="12" fill="#ffffff" stroke="#dfdcd2" stroke-width="1.2"/>
+    <text x="760" y="208" font-size="13.5" font-weight="600" fill="#161614">Google Gemini</text>
+    <text x="760" y="228" font-size="11.5" fill="#5c5a54">embeddings (1536 dims)</text>
+  </g>
+
+  <g filter="url(#card-shadow)">
+    <rect x="742" y="268" width="182" height="68" rx="12" fill="#ffffff" stroke="#161614" stroke-width="1.4"/>
+    <text x="760" y="294" font-size="13.5" font-weight="600" fill="#161614">Neon Postgres</text>
+    <text x="760" y="314" font-size="11.5" fill="#5c5a54">pgvector · immutable sources</text>
+  </g>
+
+  <!-- Arrows -->
+  <line x1="212" y1="130" x2="258" y2="130" stroke="#5c5a54" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="438" y1="148" x2="484" y2="148" stroke="#5c5a54" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <path d="M 212 216 L 484 216" fill="none" stroke="#5c5a54" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+  <path d="M 212 302 L 484 302" fill="none" stroke="#c79a3f" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#arrow-amber)"/>
+
+  <line x1="692" y1="130" x2="738" y2="130" stroke="#5c5a54" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="692" y1="216" x2="738" y2="216" stroke="#5c5a54" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="692" y1="302" x2="738" y2="302" stroke="#5c5a54" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+  <!-- Footer -->
+  <text x="36" y="372" font-size="11.5" fill="#8f8c83">solid arrows = live request paths · dashed = import or planned phase 5 read path</text>
+</svg>
