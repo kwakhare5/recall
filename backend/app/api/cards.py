@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+
+import psycopg
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+
+from app.api.serializers import (
+    fetch_all_cards,
+    fetch_card_detail,
+    fetch_card_summary,
+    parse_uuid,
+)
+from app.db import connect
+
+router = APIRouter()
+
+
+def get_db(request: Request) -> Iterator[psycopg.Connection]:
+    settings = request.app.state.settings
+    with connect(settings.database_url) as conn:
+        yield conn
+
+
+class CreateCardRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    subtitle: str = Field(default="", max_length=400)
+
+
+class ResolveConflictRequest(BaseModel):
+    winnerFactId: str = Field(min_length=1)
+
+
+@router.get("/cards")
+def list_cards(conn: psycopg.Connection = Depends(get_db)) -> list[dict[str, Any]]:
+    return fetch_all_cards(conn)
+
+
+@router.post("/cards", status_code=status.HTTP_201_CREATED)
+def create_card(
+    body: CreateCardRequest,
+    conn: psycopg.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Card name cannot be empty")
+    subtitle = body.subtitle.strip()
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO cards (name, subtitle)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            (name, subtitle),
+        )
+        card_id = cur.fetchone()[0]
+    conn.commit()
+
+    card = fetch_card_summary(conn, card_id)
+    assert card is not None
+    return card
+
+
+@router.get("/cards/{card_id}")
+def get_card(
+    card_id: str,
+    conn: psycopg.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    parsed_id = parse_uuid(card_id)
+    if parsed_id is None:
+        raise HTTPException(status_code=404, detail="Card not found")
+
+    detail = fetch_card_detail(conn, parsed_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Card not found")
+    return detail
+
+
+@router.post("/conflicts/{group_id}/resolve")
+def resolve_conflict(
+    group_id: str,
+    body: ResolveConflictRequest,
+    conn: psycopg.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    parsed_group_id = parse_uuid(group_id)
+    if parsed_group_id is None:
+        raise HTTPException(status_code=404, detail="Conflict group not found")
+
+    parsed_winner_id = parse_uuid(body.winnerFactId)
+    if parsed_winner_id is None:
+        raise HTTPException(status_code=400, detail="Invalid winnerFactId")
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, card_id
+            FROM facts
+            WHERE conflict_group_id = %s
+            """,
+            (parsed_group_id,),
+        )
+        rows = cur.fetchall()
+
+        if not rows:
+            raise HTTPException(status_code=404, detail="Conflict group not found")
+
+        member_ids = {row[0] for row in rows}
+        if parsed_winner_id not in member_ids:
+            raise HTTPException(
+                status_code=400,
+                detail="winnerFactId does not belong to this conflict group",
+            )
+
+        card_id = rows[0][1]
+
+        cur.execute(
+            """
+            UPDATE facts
+            SET status = 'live',
+                conflict_group_id = NULL,
+                resolved_by = 'human'
+            WHERE id = %s
+              AND conflict_group_id = %s
+            """,
+            (parsed_winner_id, parsed_group_id),
+        )
+        cur.execute(
+            """
+            UPDATE facts
+            SET status = 'dead',
+                conflict_group_id = NULL,
+                killed_by_fact_id = %s,
+                killed_at = now(),
+                resolved_by = 'human'
+            WHERE conflict_group_id = %s
+              AND id <> %s
+            """,
+            (parsed_winner_id, parsed_group_id, parsed_winner_id),
+        )
+    conn.commit()
+
+    detail = fetch_card_detail(conn, card_id)
+    assert detail is not None
+    return detail

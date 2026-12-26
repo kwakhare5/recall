@@ -2,41 +2,76 @@
 
 import { useState } from "react";
 import { ArrowLeft, FileText } from "lucide-react";
-import type { Card, Fact, ProposedFact } from "@/lib/types";
-import { extractMockProposals, SAMPLE_PASTE_TEXT } from "@/lib/mock-extract";
+import type { Card, IngestResponse, ProposedFact } from "@/lib/types";
+import { ingestSource } from "@/lib/api";
 import { ProposalRow } from "./proposal-row";
 
 interface AddThreadViewProps {
   cards: Card[];
   activeCardId: string;
-  existingFacts: Fact[];
   onBack: () => void;
-  onSaveProposals: (
-    cardId: string,
-    rawText: string,
-    githubUrl: string,
-    proposals: ProposedFact[]
-  ) => void;
+  onSaveProposals: (cardId: string, proposals: ProposedFact[]) => Promise<void>;
 }
 
 export function AddThreadView({
   cards,
   activeCardId,
-  existingFacts,
   onBack,
   onSaveProposals,
 }: AddThreadViewProps) {
   const [selectedCardId, setSelectedCardId] = useState(activeCardId);
-  const [rawText, setRawText] = useState(SAMPLE_PASTE_TEXT);
+  const [rawText, setRawText] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
-  const [proposals, setProposals] = useState<ProposedFact[] | null>(() =>
-    extractMockProposals(SAMPLE_PASTE_TEXT, activeCardId, existingFacts)
-  );
+  const [extracting, setExtracting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ingestMeta, setIngestMeta] = useState<Pick<
+    IngestResponse,
+    "reusedSource" | "skippedCount"
+  > | null>(null);
+  const [proposals, setProposals] = useState<ProposedFact[] | null>(null);
 
-  const handleExtract = () => {
-    if (!rawText.trim() && !githubUrl.trim()) return;
-    const text = rawText.trim() || `Imported thread from ${githubUrl.trim()}.`;
-    setProposals(extractMockProposals(text, selectedCardId, existingFacts));
+  const handleExtract = async () => {
+    const trimmedUrl = githubUrl.trim();
+    const trimmedText = rawText.trim();
+    if (!trimmedUrl && !trimmedText) {
+      setError("paste a note or enter a GitHub issue/PR URL first");
+      return;
+    }
+
+    setExtracting(true);
+    setError(null);
+    try {
+      const response = await ingestSource(selectedCardId, {
+        githubUrl: trimmedUrl || undefined,
+        rawText: trimmedUrl ? undefined : trimmedText,
+        kind: "call_note",
+        title: trimmedUrl ? undefined : "pasted note",
+        author: "you",
+      });
+      setIngestMeta({
+        reusedSource: response.reusedSource,
+        skippedCount: response.skippedCount,
+      });
+      setProposals(response.proposals);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "could not extract facts");
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!proposals) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSaveProposals(selectedCardId, proposals);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "could not save facts");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const updateProposal = (id: string, patch: Partial<ProposedFact>) => {
@@ -64,11 +99,10 @@ export function AddThreadView({
           <select
             value={selectedCardId}
             onChange={(e) => {
-              const nextId = e.target.value;
-              setSelectedCardId(nextId);
-              if (proposals) {
-                setProposals(extractMockProposals(rawText, nextId, existingFacts));
-              }
+              setSelectedCardId(e.target.value);
+              setProposals(null);
+              setIngestMeta(null);
+              setError(null);
             }}
             className="text-ink font-medium bg-transparent focus:outline-none cursor-pointer"
           >
@@ -99,10 +133,11 @@ export function AddThreadView({
           </div>
           <button
             type="button"
+            disabled={extracting}
             onClick={handleExtract}
-            className="text-[12.5px] font-medium text-ink underline decoration-line hover:decoration-ink cursor-pointer"
+            className="text-[12.5px] font-medium text-ink underline decoration-line hover:decoration-ink disabled:opacity-40 cursor-pointer"
           >
-            re-extract
+            {extracting ? "extracting..." : proposals ? "re-extract" : "extract facts"}
           </button>
         </div>
         <div className="p-5 space-y-3">
@@ -123,11 +158,31 @@ export function AddThreadView({
         </div>
       </div>
 
-      {proposals && (
+      {error && (
+        <p className="mt-4 px-4 py-3 rounded-[10px] bg-red-50 border border-red-200 text-[13.5px] text-red-700">
+          {error}
+        </p>
+      )}
+
+      {proposals && proposals.length === 0 && (
+        <div className="mt-5 px-6 py-6 bg-surface border border-line rounded-[16px] shadow-card text-center">
+          <p className="text-[14.5px] font-medium text-ink">no new facts found</p>
+          {ingestMeta && ingestMeta.skippedCount > 0 && (
+            <p className="mt-1 text-[13px] text-ink-muted">
+              skipped {ingestMeta.skippedCount} already-imported GitHub{" "}
+              {ingestMeta.skippedCount === 1 ? "message" : "messages"}.
+            </p>
+          )}
+        </div>
+      )}
+
+      {proposals && proposals.length > 0 && (
         <div className="mt-5 bg-surface border border-line rounded-[16px] shadow-card overflow-hidden">
           <div className="px-6 py-4 border-b border-line-subtle flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5 text-[14px]">
-              <span className="font-semibold text-ink">{proposals.length} facts found</span>
+              <span className="font-semibold text-ink">
+                {proposals.length} {proposals.length === 1 ? "fact" : "facts"} found
+              </span>
               <span className="text-ink-muted">
                 {acceptedCount} of {proposals.length} selected
               </span>
@@ -146,11 +201,13 @@ export function AddThreadView({
               </button>
               <button
                 type="button"
-                disabled={acceptedCount === 0}
-                onClick={() => onSaveProposals(selectedCardId, rawText, githubUrl, proposals)}
+                disabled={acceptedCount === 0 || saving}
+                onClick={handleSave}
                 className="h-9 px-4 rounded-full bg-ink text-surface text-[13px] font-medium hover:bg-[#2a2a26] disabled:opacity-40 transition-colors cursor-pointer"
               >
-                + save {acceptedCount} {acceptedCount === 1 ? "fact" : "facts"}
+                {saving
+                  ? "saving..."
+                  : `+ save ${acceptedCount} ${acceptedCount === 1 ? "fact" : "facts"}`}
               </button>
             </div>
           </div>

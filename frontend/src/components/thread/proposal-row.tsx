@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeftRight, Check, Pencil } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Check, Pencil } from "lucide-react";
 import type { ProposedFact } from "@/lib/types";
 
 interface ProposalRowProps {
@@ -21,6 +21,7 @@ export function ProposalRow({
   const [draft, setDraft] = useState(p.claim);
 
   const isReplacement = p.judgment === "kill" && p.targetClaim && !p.keepBoth;
+  const isConflict = p.judgment === "conflict";
 
   const commitEdit = () => {
     onUpdateClaim(p.id, draft.trim() || p.claim);
@@ -30,7 +31,9 @@ export function ProposalRow({
   return (
     <div
       className={`px-6 py-4 flex items-start justify-between gap-4 transition-colors ${
-        isReplacement ? "bg-highlight border-l-[3px] border-l-amber-line" : "bg-surface"
+        isReplacement || isConflict
+          ? "bg-highlight border-l-[3px] border-l-amber-line"
+          : "bg-surface"
       } ${!p.accepted ? "opacity-50" : ""}`}
     >
       <div className="min-w-0 flex-1">
@@ -55,9 +58,16 @@ export function ProposalRow({
           <p className="text-[15px] font-medium text-ink leading-[1.45]">{p.claim}</p>
         )}
 
-        <p className="mt-1 text-[13px] text-ink-muted">
-          from {p.sourceLabel} · {p.dateLabel} · {p.lane}
-        </p>
+        <div className="mt-1 flex items-center flex-wrap gap-2 text-[13px] text-ink-muted">
+          <span>
+            from {p.sourceLabel} · {p.dateLabel} · {p.lane}
+          </span>
+          {!p.evidenceVerified && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-subtle text-[11.5px] font-medium text-ink-secondary">
+              unverified
+            </span>
+          )}
+        </div>
 
         {p.judgment === "kill" && p.targetClaim && (
           <div className="mt-2.5 flex items-center flex-wrap gap-2 text-[12.5px]">
@@ -82,6 +92,22 @@ export function ProposalRow({
               {p.keepBoth ? "undo keep both" : "keep both"}
             </button>
           </div>
+        )}
+
+        {isConflict && p.targetClaim && (
+          <div className="mt-2.5 flex items-center flex-wrap gap-2 text-[12.5px]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-amber-bg text-amber-text font-medium">
+              <AlertTriangle className="w-3 h-3" />
+              conflict
+            </span>
+            <span className="text-ink-secondary">
+              clashes with: {p.targetClaim} · said {p.targetDateLabel}
+            </span>
+          </div>
+        )}
+
+        {p.reason && p.judgment !== "unrelated" && (
+          <p className="mt-1.5 text-[12.5px] text-ink-muted">{p.reason}</p>
         )}
       </div>
 

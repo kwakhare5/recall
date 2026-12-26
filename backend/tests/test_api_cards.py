@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from datetime import date, datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+from dotenv import load_dotenv
+from fastapi.testclient import TestClient
+
+from app.api import get_db
+from app.config import Settings
+from app.db import connect
+from app.main import create_app
+
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+
+def _get_database_url() -> str:
+    if ENV_PATH.exists():
+        load_dotenv(ENV_PATH, override=False)
+    url = os.getenv("DATABASE_URL", "").strip()
+    if not url:
+        pytest.skip("DATABASE_URL not configured")
+    return url
+
+
+def _make_client(conn: psycopg.Connection) -> TestClient:
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+    )
+    app = create_app(settings=settings, db_ping=lambda: None)
+
+    def _override_db() -> Iterator[psycopg.Connection]:
+        yield conn
+
+    app.dependency_overrides[get_db] = _override_db
+    return TestClient(app)
+
+
+def test_cards_create_list_detail_and_404() -> None:
+    url = _get_database_url()
+    with connect(url) as conn:
+        # Prevent route commit() from persisting test data.
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        try:
+            client = _make_client(conn)
+            tag = uuid4().hex[:8]
+
+            create_resp = client.post(
+                "/cards",
+                json={"name": f"Auth card {tag}", "subtitle": "session rules"},
+            )
+            assert create_resp.status_code == 201
+            created = create_resp.json()
+            assert created["name"] == f"Auth card {tag}"
+            assert created["subtitle"] == "session rules"
+            assert created["summary"] == ""
+            assert created["lastQuote"]["sourceId"] == ""
+
+            list_resp = client.get("/cards")
+            assert list_resp.status_code == 200
+            cards = list_resp.json()
+            assert any(c["id"] == created["id"] for c in cards)
+
+            detail_resp = client.get(f"/cards/{created['id']}")
+            assert detail_resp.status_code == 200
+            detail = detail_resp.json()
+            assert detail["card"]["id"] == created["id"]
+            assert detail["sources"] == []
+            assert detail["facts"] == []
+
+            assert client.get("/cards/not-a-uuid").status_code == 404
+            assert client.get(f"/cards/{uuid4()}").status_code == 404
+        finally:
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()
+
+
+def test_resolve_conflict_marks_winner_live_and_loser_dead() -> None:
+    url = _get_database_url()
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO cards (name, subtitle) VALUES (%s, 'conflict test') RETURNING id",
+                    (f"conflict-{uuid4().hex[:8]}",),
+                )
+                card_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO sources (card_id, kind, title, author, date, url, body)
+                    VALUES (%s, 'call_note', 'Standup', '@maya', %s, NULL, 'Deploy Friday vs freeze')
+                    RETURNING id
+                    """,
+                    (card_id, date(2026, 1, 13)),
+                )
+                source_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
+                    VALUES (%s, 'raw', '@maya', %s, 'Deploy Friday vs freeze')
+                    RETURNING id
+                    """,
+                    (source_id, datetime(2026, 1, 13, tzinfo=timezone.utc)),
+                )
+                msg_id = cur.fetchone()[0]
+
+                group_id = uuid4()
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        conflict_group_id
+                    )
+                    VALUES (%s, %s, %s, 'Deploy on Friday', 'deploy', '@sam', %s,
+                            'conflict', 'Deploy Friday', 0, 13, true, %s)
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 10), group_id),
+                )
+                loser_id = str(cur.fetchone()[0])
+
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        conflict_group_id
+                    )
+                    VALUES (%s, %s, %s, 'Freeze deploys until Monday', 'deploy', '@maya', %s,
+                            'conflict', 'freeze', 17, 23, true, %s)
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 13), group_id),
+                )
+                winner_id = str(cur.fetchone()[0])
+
+            client = _make_client(conn)
+
+            # Missing group -> 404
+            assert (
+                client.post(f"/conflicts/{uuid4()}/resolve", json={"winnerFactId": winner_id}).status_code
+                == 404
+            )
+            # Winner outside group -> 400
+            assert (
+                client.post(f"/conflicts/{group_id}/resolve", json={"winnerFactId": str(uuid4())}).status_code
+                == 400
+            )
+
+            resp = client.post(
+                f"/conflicts/{group_id}/resolve",
+                json={"winnerFactId": winner_id},
+            )
+            assert resp.status_code == 200
+            payload = resp.json()
+            assert payload["card"]["summary"] == "Freeze deploys until Monday"
+            assert payload["card"]["lastQuote"]["sourceId"] == str(source_id)
+
+            by_id = {f["id"]: f for f in payload["facts"]}
+            assert by_id[winner_id]["status"] == "live"
+            assert by_id[winner_id]["resolvedBy"] == "human"
+            assert "conflictGroupId" not in by_id[winner_id]
+
+            assert by_id[loser_id]["status"] == "dead"
+            assert by_id[loser_id]["killedByFactId"] == winner_id
+            assert by_id[loser_id]["resolvedBy"] == "human"
+            assert "conflictGroupId" not in by_id[loser_id]
+            assert "killedDateLabel" in by_id[loser_id]
+        finally:
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()

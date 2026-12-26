@@ -1,0 +1,200 @@
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from typing import Literal
+from urllib.parse import urlparse
+
+import httpx
+
+SourceKind = Literal["github_issue", "github_pr"]
+
+_GITHUB_PATH_RE = re.compile(r"^/([^/]+)/([^/]+)/(issues|pull)/(\d+)/?$")
+_NEXT_LINK_RE = re.compile(r'<([^>]+)>;\s*rel="next"')
+
+
+@dataclass(frozen=True)
+class GitHubRef:
+    owner: str
+    repo: str
+    number: int
+    kind: SourceKind
+
+    @property
+    def canonical_url(self) -> str:
+        segment = "pull" if self.kind == "github_pr" else "issues"
+        return f"https://github.com/{self.owner}/{self.repo}/{segment}/{self.number}"
+
+
+@dataclass(frozen=True)
+class IngestedMessage:
+    external_message_id: str
+    author: str
+    posted_at: datetime
+    body: str
+
+
+@dataclass(frozen=True)
+class GitHubThread:
+    kind: SourceKind
+    url: str
+    title: str
+    author: str
+    date: date
+    body: str
+    messages: list[IngestedMessage]
+
+
+def parse_github_url(url: str) -> GitHubRef:
+    """Parse a GitHub issue or pull request URL into a structured reference."""
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() != "github.com":
+        raise ValueError(f"Expected a github.com issue or PR URL: {url}")
+
+    match = _GITHUB_PATH_RE.match(parsed.path)
+    if not match:
+        raise ValueError(f"Expected github.com/<owner>/<repo>/issues|pull/<number>: {url}")
+
+    owner, repo, segment, number_str = match.groups()
+    kind: SourceKind = "github_pr" if segment == "pull" else "github_issue"
+    return GitHubRef(owner=owner, repo=repo, number=int(number_str), kind=kind)
+
+
+def _next_link(link_header: str | None) -> str | None:
+    if not link_header:
+        return None
+    match = _NEXT_LINK_RE.search(link_header)
+    return match.group(1) if match else None
+
+
+def _parse_datetime(raw: str | None) -> datetime:
+    if not raw:
+        return datetime.now(timezone.utc)
+    normalized = raw.replace("Z", "+00:00")
+    parsed = datetime.fromisoformat(normalized)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def _format_author(user: dict | None) -> str:
+    login = (user or {}).get("login")
+    if login:
+        return f"@{login}"
+    return "@unknown"
+
+
+def _fetch_paginated(client: httpx.Client, url: str) -> list[dict]:
+    items: list[dict] = []
+    next_url: str | None = url
+    while next_url is not None:
+        response = client.get(next_url, params={"per_page": 100} if next_url == url else None)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, list):
+            raise ValueError(f"Expected list response from GitHub endpoint: {next_url}")
+        items.extend(payload)
+        next_url = _next_link(response.headers.get("Link"))
+    return items
+
+
+def _build_headers(github_token: str | None) -> dict[str, str]:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "recall-backend",
+    }
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
+    return headers
+
+
+def fetch_github_thread(
+    url: str,
+    *,
+    github_token: str | None = None,
+    client: httpx.Client | None = None,
+) -> GitHubThread:
+    """Fetch a GitHub issue (2 endpoints) or PR (all 4 endpoints) with Link pagination."""
+    ref = parse_github_url(url)
+    base = f"https://api.github.com/repos/{ref.owner}/{ref.repo}"
+    headers = _build_headers(github_token)
+
+    def _run(http_client: httpx.Client) -> GitHubThread:
+        # 1. Main post (works for both issues and PRs)
+        issue_resp = http_client.get(f"{base}/issues/{ref.number}")
+        issue_resp.raise_for_status()
+        issue_data = issue_resp.json()
+
+        main_author = _format_author(issue_data.get("user"))
+        main_posted_at = _parse_datetime(issue_data.get("created_at"))
+        main_body = issue_data.get("body") or ""
+        title = issue_data.get("title") or f"{ref.owner}/{ref.repo}#{ref.number}"
+
+        messages: list[IngestedMessage] = [
+            IngestedMessage(
+                external_message_id=f"issue:{issue_data['id']}",
+                author=main_author,
+                posted_at=main_posted_at,
+                body=main_body,
+            )
+        ]
+
+        # 2. Conversation comments
+        for comment in _fetch_paginated(http_client, f"{base}/issues/{ref.number}/comments"):
+            body = comment.get("body") or ""
+            if not body.strip():
+                continue
+            messages.append(
+                IngestedMessage(
+                    external_message_id=f"comment:{comment['id']}",
+                    author=_format_author(comment.get("user")),
+                    posted_at=_parse_datetime(comment.get("created_at")),
+                    body=body,
+                )
+            )
+
+        if ref.kind == "github_pr":
+            # 3. Review summaries (skip empty bodies such as bare approvals)
+            for review in _fetch_paginated(http_client, f"{base}/pulls/{ref.number}/reviews"):
+                body = review.get("body") or ""
+                if not body.strip():
+                    continue
+                messages.append(
+                    IngestedMessage(
+                        external_message_id=f"review:{review['id']}",
+                        author=_format_author(review.get("user")),
+                        posted_at=_parse_datetime(review.get("submitted_at") or review.get("created_at")),
+                        body=body,
+                    )
+                )
+
+            # 4. Inline code review comments
+            for review_comment in _fetch_paginated(http_client, f"{base}/pulls/{ref.number}/comments"):
+                body = review_comment.get("body") or ""
+                if not body.strip():
+                    continue
+                messages.append(
+                    IngestedMessage(
+                        external_message_id=f"review_comment:{review_comment['id']}",
+                        author=_format_author(review_comment.get("user")),
+                        posted_at=_parse_datetime(review_comment.get("created_at")),
+                        body=body,
+                    )
+                )
+
+        messages.sort(key=lambda msg: (msg.posted_at, msg.external_message_id))
+        return GitHubThread(
+            kind=ref.kind,
+            url=ref.canonical_url,
+            title=title,
+            author=main_author,
+            date=main_posted_at.date(),
+            body=main_body,
+            messages=messages,
+        )
+
+    if client is not None:
+        return _run(client)
+    with httpx.Client(headers=headers, timeout=30.0) as managed_client:
+        return _run(managed_client)

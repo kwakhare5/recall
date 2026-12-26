@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { Card, Fact, ProposedFact, Source } from "@/lib/types";
-import { INITIAL_CARDS, INITIAL_FACTS, INITIAL_SOURCES } from "@/lib/mock-data";
+import type { Card, CardDetailResponse, Fact, ProposedFact, Source } from "@/lib/types";
 import {
-  applyAcceptedProposals,
-  getClaimChain,
-  resolveConflictFacts,
-} from "@/lib/fact-actions";
+  commitProposals,
+  createCard,
+  getCardDetail,
+  listCards,
+  resolveConflict,
+} from "@/lib/api";
+import { getClaimChain } from "@/lib/fact-actions";
 import { TopBar } from "@/components/brand/top-bar";
 import { CardView } from "@/components/card/card-view";
 import { AddThreadView } from "@/components/thread/add-thread-view";
@@ -34,17 +36,17 @@ function initialStateFromParams(params: URLSearchParams): {
   if (!cardParam) return { query: "", screen: { view: "home" } };
   if (factParam && viewParam === "timeline") {
     return {
-      query: cardParam,
+      query: "",
       screen: { view: "timeline", cardId: cardParam, factId: factParam },
     };
   }
   if (factParam) {
     return {
-      query: cardParam,
+      query: "",
       screen: { view: "source", cardId: cardParam, factId: factParam },
     };
   }
-  return { query: cardParam, screen: { view: "card", cardId: cardParam } };
+  return { query: "", screen: { view: "card", cardId: cardParam } };
 }
 
 export function RecallWorkspace() {
@@ -52,12 +54,71 @@ export function RecallWorkspace() {
   const searchParams = useSearchParams();
   const initial = useMemo(() => initialStateFromParams(searchParams), [searchParams]);
 
-  const [cards, setCards] = useState<Card[]>(INITIAL_CARDS);
-  const [sources, setSources] = useState<Source[]>(INITIAL_SOURCES);
-  const [facts, setFacts] = useState<Fact[]>(INITIAL_FACTS);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [facts, setFacts] = useState<Fact[]>([]);
+  const [loadingCards, setLoadingCards] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState(initial.query);
   const [screen, setScreen] = useState<Screen>(initial.screen);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const applyDetail = useCallback((detail: CardDetailResponse) => {
+    setCards((prev) => {
+      const exists = prev.some((c) => c.id === detail.card.id);
+      if (!exists) return [detail.card, ...prev];
+      return prev.map((c) => (c.id === detail.card.id ? detail.card : c));
+    });
+    setSources(detail.sources);
+    setFacts(detail.facts);
+  }, []);
+
+  const selectedCardId = screen.view === "home" ? null : screen.cardId;
+
+  useEffect(() => {
+    let cancelled = false;
+    listCards()
+      .then((loaded) => {
+        if (cancelled) return;
+        setCards(loaded);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "could not reach backend API"
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCards(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedCardId) return;
+    let cancelled = false;
+    getCardDetail(selectedCardId)
+      .then((detail) => {
+        if (cancelled) return;
+        applyDetail(detail);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "could not load card");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDetail(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCardId, applyDetail]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -84,31 +145,34 @@ export function RecallWorkspace() {
     );
   }, [cards, query]);
 
-  const activeCardId = screen.view === "home" ? cards[0]?.id ?? "api-gateway" : screen.cardId;
-  const activeCard = cards.find((c) => c.id === activeCardId) ?? cards[0];
-  const cardFacts = facts.filter((f) => f.cardId === activeCard.id);
-  const cardSources = sources.filter((s) => s.cardId === activeCard.id);
+  const activeCardId = screen.view === "home" ? cards[0]?.id : screen.cardId;
+  const activeCard = activeCardId
+    ? cards.find((c) => c.id === activeCardId)
+    : undefined;
 
-  const handleSaveProposals = (
-    cardId: string,
-    rawText: string,
-    githubUrl: string,
-    proposals: ProposedFact[]
-  ) => {
-    const result = applyAcceptedProposals({
-      cards,
-      sources,
-      facts,
-      cardId,
-      rawText,
-      githubUrl,
-      proposals,
-    });
-    if (!result) return;
-    setCards(result.cards);
-    setSources(result.sources);
-    setFacts(result.facts);
+  const handleCreateCard = async (name: string, subtitle: string) => {
+    const created = await createCard(name, subtitle);
+    setCards((prev) => [created, ...prev]);
+    setSources([]);
+    setFacts([]);
+    setQuery(created.name);
+    setScreen({ view: "card", cardId: created.id });
+  };
+
+  const handleSaveProposals = async (cardId: string, proposals: ProposedFact[]) => {
+    const detail = await commitProposals(cardId, proposals);
+    applyDetail(detail);
     setScreen({ view: "card", cardId });
+  };
+
+  const handleResolveConflict = async (winnerId: string, conflictGroupId: string) => {
+    setError(null);
+    try {
+      const detail = await resolveConflict(conflictGroupId, winnerId);
+      applyDetail(detail);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "could not resolve conflict");
+    }
   };
 
   const openSource = (fact: Fact) =>
@@ -128,7 +192,13 @@ export function RecallWorkspace() {
             setScreen({ view: "home" });
           }
         }}
-        onAddThread={() => setScreen({ view: "add", cardId: activeCard.id })}
+        onAddThread={() => {
+          if (activeCard) {
+            setScreen({ view: "add", cardId: activeCard.id });
+          } else {
+            setScreen({ view: "home" });
+          }
+        }}
         rightSlot={
           screen.view === "add" ? (
             <span className="text-[13px] text-ink-muted">review before saving</span>
@@ -137,6 +207,14 @@ export function RecallWorkspace() {
       />
 
       <main className="flex-1 pt-10 pb-20">
+        {error && (
+          <div className="w-full max-w-[640px] mx-auto px-6 mb-4">
+            <p className="px-4 py-3 rounded-[10px] bg-red-50 border border-red-200 text-[13.5px] text-red-700">
+              {error}
+            </p>
+          </div>
+        )}
+
         {(screen.view === "home" || screen.view === "card") && (
           <SearchBar
             inputRef={searchRef}
@@ -159,39 +237,44 @@ export function RecallWorkspace() {
           <RecentCards
             cards={filteredCards}
             query={query}
+            loading={loadingCards}
             onSelectCard={(card) => {
               setQuery(card.name);
               setScreen({ view: "card", cardId: card.id });
             }}
+            onCreateCard={handleCreateCard}
           />
         )}
 
         {screen.view === "card" && (
           <div className="px-6">
-            <CardView
-              card={activeCard}
-              facts={cardFacts}
-              sources={cardSources}
-              onOpenSource={openSource}
-              onOpenTimeline={openTimeline}
-              onResolveConflict={(winnerId, conflictGroupId) =>
-                setFacts((prev) => resolveConflictFacts(prev, winnerId, conflictGroupId))
-              }
-            />
+            {loadingDetail && !activeCard ? (
+              <p className="py-12 text-[14px] text-ink-muted text-center">
+                loading card...
+              </p>
+            ) : activeCard ? (
+              <CardView
+                card={activeCard}
+                facts={facts.filter((f) => f.cardId === activeCard.id)}
+                sources={sources.filter((s) => s.cardId === activeCard.id)}
+                onOpenSource={openSource}
+                onOpenTimeline={openTimeline}
+                onResolveConflict={handleResolveConflict}
+              />
+            ) : null}
           </div>
         )}
 
-        {screen.view === "add" && (
+        {screen.view === "add" && activeCard && (
           <AddThreadView
             cards={cards}
             activeCardId={screen.cardId}
-            existingFacts={facts}
             onBack={() => setScreen({ view: "card", cardId: screen.cardId })}
             onSaveProposals={handleSaveProposals}
           />
         )}
 
-        {screen.view === "source" && (() => {
+        {screen.view === "source" && activeCard && (() => {
           const fact = facts.find((f) => f.id === screen.factId);
           const source = fact ? sources.find((s) => s.id === fact.sourceId) : undefined;
           const replaced = fact?.replacesFactId
@@ -209,7 +292,7 @@ export function RecallWorkspace() {
           );
         })()}
 
-        {screen.view === "timeline" && (() => {
+        {screen.view === "timeline" && activeCard && (() => {
           const fact = facts.find((f) => f.id === screen.factId);
           if (!fact) return null;
           return (
@@ -217,7 +300,7 @@ export function RecallWorkspace() {
               card={activeCard}
               focusFact={fact}
               chain={getClaimChain(facts, fact)}
-              sources={cardSources}
+              sources={sources.filter((s) => s.cardId === activeCard.id)}
               onBack={() => setScreen({ view: "card", cardId: activeCard.id })}
               onOpenSource={openSource}
             />

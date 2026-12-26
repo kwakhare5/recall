@@ -1,59 +1,82 @@
 # ARCHITECTURE.md — Technical Blueprint
 
-Load on demand for structural changes or onboarding — not every session. Keep facts real and stack-specific to this project.
+The single source of truth for **how** Recall is built. Updated whenever modules, schema, or backend decisions change.
 
 ---
 
 ## System overview
-```
+```text
 [Next.js Frontend :3000]  ( / landing, /app workspace )
           │
           │ HTTP JSON
           ▼
 [FastAPI Backend :8000]
-   ├── GitHub REST API (optional GITHUB_TOKEN)
-   ├── OpenRouter API  (DeepSeek Flash / frontier eval / embeddings)
-   └── Neon Postgres + pgvector  (Cards, Sources, Facts, vectors)
+   ├── config.py             (env loader, fails loud on missing keys)
+   ├── db.py + migrations/   (Neon Postgres + pgvector via psycopg v3)
+   ├── ingest/               (raw text + idempotent GitHub REST fetcher)
+   ├── extract/              (Groq extraction + verbatim Evidence Span verifier)
+   ├── judge/     (Phase 3)  (pgvector lookup + Kill/Confirm/Conflict/Unrelated)
+   └── api/                  (REST endpoints matching frontend/src/lib/types.ts)
 
-[eval/ harness] ──► same fetcher + Judgment pipeline on 100 labeled GitHub threads
+[eval/ harness]   (Phase 4)  ──► reuses ingest/ + extract/ + judge/ on 100 GitHub threads
 ```
 
 ## Modules and responsibilities
 | Module / Service | Location | Owns | Boundary / Interface |
 |---|---|---|---|
 | Frontend app | `frontend/` | Landing page (`/`), interactive **Card**, **Lineage**, **Add thread**, **Source proof**, and **Timeline** views (`/app`) | HTTP JSON to backend (currently mock data) |
-| Backend API *(Phase 2)* | `backend/` | Ingest, verbatim **Evidence Span** verification, **Judgment** pipeline, conflict resolution, read-only agent query API | REST HTTP (`:8000`) |
-| Eval harness *(Phase 4)* | `eval/` | Public GitHub thread dataset, ground-truth labels, cheap vs. frontier vs. Recall scorer | Local CLI scripts |
+| Config & startup guard | `backend/app/config.py` | Loads env vars; fails loud if `DATABASE_URL` or `OPENROUTER_API_KEY` is missing | Imported by app & scripts |
+| Database & migrations | `backend/app/db.py`, `backend/migrations/` | `psycopg` v3 connection helper and idempotent numbered SQL migrations (`schema_migrations` table) | SQL queries (parameterized only) |
+| Ingest & GitHub fetcher | `backend/app/ingest/` | Raw text saving; GitHub issue/PR REST fetcher skipping already-seen `external_message_id`s | Called by `/ingest` and `eval/` |
+| Extractor & proof checker | `backend/app/extract/` | Groq extraction (env-configured `EXTRACTION_MODEL`, no hardcoded default) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
+| Judgment engine *(Phase 3)* | `backend/app/judge/` | Embeds new **Facts**, queries `pgvector` inside same **Card**, runs `kill` / `confirm` / `conflict` / `unrelated` | Called by `/ingest` and `eval/` |
+| HTTP API routes | `backend/app/api/` | Cards, ingest (stateless proposals), commit, conflict resolution, and Phase 5 read-only agent endpoint | REST HTTP (`:8000`) |
+| Eval harness *(Phase 4)* | `eval/` | Labeled public GitHub thread dataset + cheap vs. frontier vs. Recall scorer | Local CLI scripts |
 
-## Data and storage
-- **Primary store:** Neon Postgres with `pgvector` (ADR 0002)
-- **Schema / source of truth:** `backend/` SQL schema / migrations *(created in Phase 2)*
+## Data and storage (`Neon Postgres + pgvector`)
+- **Primary store:** Neon Postgres with `pgvector` (ADR 0002), accessed with `psycopg` v3 (`prepare_threshold=None` for Neon's `-pooler` URL) and numbered SQL files (`backend/migrations/*.sql`).
+- **Tables (`uuid` PKs via `gen_random_uuid()`):**
+  - `cards` — `id`, `name`, `subtitle`, `created_at`
+  - `sources` — `id`, `card_id`, `kind`, `title`, `author`, `date`, `url`, `body`, `created_at` (partial unique `(card_id, url)` where `url IS NOT NULL`)
+  - `source_messages` — `id`, `source_id`, `external_message_id`, `author`, `posted_at`, `body`, `created_at` (unique `(source_id, external_message_id)`; pasted raw text uses `'raw'`)
+  - `facts` — `id`, `card_id`, `source_id`, `source_message_id NOT NULL`, `claim`, `lane`, `author`, `date`, `status` (`live`/`dead`/`conflict`), `evidence_quote`, `evidence_start`, `evidence_end`, `evidence_verified`, `replaces_fact_id`, `killed_by_fact_id`, `killed_at`, `resolved_by`, `conflict_group_id`, `embedding vector(1536)`, `created_at` (`CHECK` enforces offsets both `NULL` when `evidence_verified = false`, both non-`NULL` when `true`)
 - **Key invariants:**
   - **Cards** group multiple **Sources** and **Facts** (ADR 0004).
   - **Facts** are atomic and never deleted or merged (ADR 0001).
-  - **Dead** facts keep `killed_by_fact_id`, killed date, and `resolved_by` (`ai` or `human`).
-  - **Evidence Spans** store verified verbatim character offsets against the immutable **Source** body (ADR 0005).
-  - GitHub re-imports are idempotent using `source_url` + message IDs (ADR 0004).
+  - **Dead** facts keep `killed_by_fact_id`, `killed_at`, and `resolved_by` (`ai` or `human`).
+  - **Evidence Spans** are verified verbatim strictly against that exact `source_message.body` (not a concatenated thread); misses are stored with `evidence_verified = false` and `NULL` offsets (ADR 0005).
+  - GitHub re-imports are idempotent using `source_url` + `external_message_id` (ADR 0004).
+  - `Card.summary` and `Card.lastQuote` are computed dynamically in SQL from the newest **Fact** / **Source** (no extra LLM call, never stale).
+
+## API endpoints
+- `GET /health` — server + DB check (`SELECT 1`, returns `200` / `503`)
+- `GET /cards`, `POST /cards`, `GET /cards/{id}` — card list, create, and full card view (`sources` + `facts`)
+- `POST /cards/{id}/ingest` — saves **Source** + new `source_messages`, extracts atomic **Facts**, verifies **Evidence Spans**, and returns **stateless** proposals (plus **Judgments** in Phase 3)
+- `POST /cards/{id}/commit` — saves the user's reviewed proposals (`accept`, `fix`, or `keep both`) into `facts`
+- `POST /conflicts/{group_id}/resolve` — marks winner **Live** and loser **Dead** (`resolved_by = human`, ADR 0005)
+- `GET /cards/{id}/live` *(Phase 5)* — read-only `"what is true now?"` endpoint for AI agents
 
 ## External dependencies and env vars
 - **Services:**
   - Neon Postgres (`pgvector`) — relational state and vector similarity search
-  - OpenRouter — chat models (DeepSeek Flash default + frontier benchmark) and embeddings (ADR 0003)
+  - Groq — chat models (free tier `openai/gpt-oss-120b` / `qwen/qwen3.8-27b`, OpenAI-compatible REST endpoint)
+  - Google Gemini API — embeddings (`gemini-embedding-001`, `1536` dims via `outputDimensionality`, configurable) (supersedes ADR 0003)
   - GitHub REST API — fetches public issue/PR threads and comments (ADR 0004)
-- **Env var names only (never values):** `DATABASE_URL`, `OPENROUTER_API_KEY`, `GITHUB_TOKEN`, `NEXT_PUBLIC_API_URL`
+- **Env var names only (never values):** `DATABASE_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
 
 ## Key flows
-### Ingest → Extract → Judge
-1. User pastes raw text or submits a GitHub issue/PR URL for a **Card**.
-2. Backend stores immutable **Source** content (skipping already-imported GitHub message IDs).
-3. Extraction model pulls atomic candidate **Facts** with **Lane** label, author, timestamp, and verbatim quote.
-4. Backend verifies each quote by exact substring offset (flags `unverified` if missing).
-5. *(Phase 3)* Embed each **Fact**, query `pgvector` for related existing **Facts** in the same **Card**, and run **Judgment** (`kill` / `confirm` / `conflict` / `unrelated`).
-6. User reviews proposals (`accept`, `fix`, or `keep both`) before saving to the **Card**.
+### Ingest → Extract → Judge → Save
+1. User pastes raw text or submits a GitHub issue/PR URL for a **Card** (`POST /cards/{id}/ingest`).
+2. `ingest/` saves immutable **Source** + `source_messages`, skipping already-imported GitHub message IDs.
+3. `extract/` calls Groq on new messages only to pull atomic candidate **Facts** with **Lane**, author, date, and verbatim quote.
+4. `extract/verify.py` checks each quote against its exact `source_message.body` (sets offsets or flags `unverified`).
+5. *(Phase 3)* `judge/` embeds each **Fact**, queries `pgvector` for related **Facts** in the same **Card**, and assigns `kill` / `confirm` / `conflict` / `unrelated`.
+6. User reviews stateless proposals (`accept`, `fix`, or `keep both`); `POST /cards/{id}/commit` writes reviewed **Facts** to Postgres.
 
 ### Human conflict resolution
 1. User picks the winning **Fact** in a **Conflict** group (`Card` or `Lineage` view).
-2. Backend marks the winner **Live** and the loser **Dead** (`killed_by_fact_id = winner`, `resolved_by = human`).
+2. `POST /conflicts/{group_id}/resolve` marks the winner **Live** and the loser **Dead** (`killed_by_fact_id = winner`, `resolved_by = human`).
 
 ## Decisions
-- Architectural decisions live in `docs/adr/0001`–`0005`.
+- Permanent architectural trade-offs live in `docs/adr/0001`–`0005`.
+- Temporary build specs and ordered tickets live in `.scratch/<feature>/` only while building.

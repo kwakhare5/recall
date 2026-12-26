@@ -52,16 +52,36 @@ export interface Card {
 
 export interface ProposedFact {
   id: string;
+  sourceId: string;
+  sourceMessageId: string;
   claim: string;
   lane: string;
   author: string;
+  date: string; // ISO YYYY-MM-DD
   dateLabel: string;
   sourceLabel: string;
   evidenceQuote: string;
+  evidenceStart: number | null;
+  evidenceEnd: number | null;
+  evidenceVerified: boolean;
   judgment: JudgmentKind;
+  reason?: string;
   targetFactId?: string;
   targetClaim?: string;
   targetDateLabel?: string;
   accepted: boolean;
   keepBoth: boolean;
+}
+
+export interface CardDetailResponse {
+  card: Card;
+  sources: Source[];
+  facts: Fact[];
+}
+
+export interface IngestResponse {
+  sourceId: string;
+  reusedSource: boolean;
+  skippedCount: number;
+  proposals: ProposedFact[];
 }

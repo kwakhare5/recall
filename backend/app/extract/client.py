@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+import httpx
+from pydantic import BaseModel, Field
+
+from app.extract.verify import verify_evidence_span
+from app.ingest.service import StoredMessage
+
+GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+SYSTEM_PROMPT = """You extract atomic project decisions (Facts) from thread messages.
+Rules:
+- One atomic claim per Fact. Never merge two claims into one.
+- Skip jokes, opinions, "+1" replies, and vague chatter.
+- Use a short lowercase lane label (e.g. "auth", "rate limit", "deploy").
+- evidence_quote MUST be an exact verbatim substring copied from that exact message body.
+- Respond with strict JSON matching:
+  {"facts": [{"source_message_id": "...", "claim": "...", "lane": "...", "author": "...", "date": "YYYY-MM-DD", "evidence_quote": "..."}]}
+"""
+
+
+class _RawFact(BaseModel):
+    source_message_id: str
+    claim: str = Field(min_length=1)
+    lane: str = Field(min_length=1)
+    author: str = Field(min_length=1)
+    date: str = Field(min_length=1)
+    evidence_quote: str
+
+
+class _RawFactBatch(BaseModel):
+    facts: list[_RawFact]
+
+
+@dataclass(frozen=True)
+class CandidateFact:
+    source_message_id: str
+    claim: str
+    lane: str
+    author: str
+    date: str
+    evidence_quote: str
+    evidence_start: int | None
+    evidence_end: int | None
+    evidence_verified: bool
+
+
+def _build_user_prompt(messages: list[StoredMessage]) -> str:
+    payload = [
+        {
+            "source_message_id": msg.id,
+            "author": msg.author,
+            "date": msg.posted_at.date().isoformat(),
+            "body": msg.body,
+        }
+        for msg in messages
+    ]
+    return json.dumps({"messages": payload}, ensure_ascii=False)
+
+
+def extract_facts(
+    messages: list[StoredMessage],
+    *,
+    api_key: str,
+    model: str | None,
+    client: httpx.Client | None = None,
+) -> list[CandidateFact]:
+    """Extract atomic Facts from new messages via Groq and verify every quote verbatim."""
+    if not model or not model.strip():
+        raise RuntimeError("Missing required environment variable: EXTRACTION_MODEL")
+    if not api_key or not api_key.strip():
+        raise RuntimeError("Missing required environment variable: GROQ_API_KEY")
+    if not messages:
+        return []
+
+    messages_by_id = {msg.id: msg for msg in messages}
+    request_body = {
+        "model": model.strip(),
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": _build_user_prompt(messages)},
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+    def _run(http_client: httpx.Client) -> list[CandidateFact]:
+        response = http_client.post(GROQ_CHAT_URL, headers=headers, json=request_body)
+        response.raise_for_status()
+        data = response.json()
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ValueError("Unexpected Groq response shape") from exc
+
+        try:
+            parsed = _RawFactBatch.model_validate_json(content)
+        except Exception as exc:
+            raise ValueError("Groq returned invalid fact JSON") from exc
+
+        results: list[CandidateFact] = []
+        for raw in parsed.facts:
+            source_msg = messages_by_id.get(raw.source_message_id)
+            if source_msg is None:
+                continue
+            start, end, verified = verify_evidence_span(source_msg.body, raw.evidence_quote)
+            results.append(
+                CandidateFact(
+                    source_message_id=raw.source_message_id,
+                    claim=raw.claim.strip(),
+                    lane=raw.lane.strip().lower(),
+                    author=raw.author.strip(),
+                    date=raw.date.strip(),
+                    evidence_quote=raw.evidence_quote,
+                    evidence_start=start,
+                    evidence_end=end,
+                    evidence_verified=verified,
+                )
+            )
+        return results
+
+    if client is not None:
+        return _run(client)
+    with httpx.Client(timeout=60.0) as managed_client:
+        return _run(managed_client)

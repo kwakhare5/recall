@@ -1,7 +1,9 @@
-# Route LLM and embedding calls through OpenRouter
+# Route LLM and embedding calls through OpenRouter *(superseded)*
 
-All chat and embedding calls (default fast model, frontier benchmark model, and vector embeddings) use OpenRouter behind a single `OPENROUTER_API_KEY`. This keeps the 100-thread cheap-vs-frontier evaluation on one uniform client without juggling separate vendor SDKs and keys.
+> **Superseded (Phase 2):** Replaced by **Groq** (`GROQ_API_KEY`, OpenAI-compatible chat endpoint) for extraction/judgment and **Google Gemini** (`GEMINI_API_KEY`, `gemini-embedding-001` at `1536` dims) for embeddings. OpenRouter's free tier capped at `50 RPD` without `$10` credit history and shared free pools frequently returned `429`.
+
+Original decision: All chat and embedding calls used OpenRouter behind a single `OPENROUTER_API_KEY` to keep the 100-thread benchmark on one client.
 
 ## Considered Options
 
-- **Direct per-provider SDKs:** Deferred because managing separate keys and clients adds friction for the model comparison benchmark.
+- **Direct per-provider SDKs / keys:** Re-adopted for zero-cost reliability — Groq provides fast free chat inference (`100 RPD`) and Gemini provides free `1536`-dim embeddings matching the existing Postgres `vector(1536)` column.

@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+DEFAULT_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    groq_api_key: str
+    gemini_api_key: str
+    github_token: str | None = None
+    extraction_model: str | None = None
+    judgment_model: str | None = None
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dim: int = 1536
+    cors_origins: tuple[str, ...] = ("http://localhost:3000",)
+
+
+def _parse_cors_origins(raw: str | None) -> tuple[str, ...]:
+    if not raw or not raw.strip():
+        return ("http://localhost:3000",)
+    origins = tuple(item.strip() for item in raw.split(",") if item.strip())
+    return origins or ("http://localhost:3000",)
+
+
+def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
+    """Load runtime configuration and fail loudly if required secrets are missing."""
+    if env_file is not None and env_file.exists():
+        load_dotenv(env_file, override=False)
+
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    groq_api_key = os.getenv("GROQ_API_KEY", "").strip()
+    gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    missing: list[str] = []
+    if not database_url:
+        missing.append("DATABASE_URL")
+    if not groq_api_key:
+        missing.append("GROQ_API_KEY")
+    if not gemini_api_key:
+        missing.append("GEMINI_API_KEY")
+    if missing:
+        raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
+
+    raw_dim = os.getenv("EMBEDDING_DIM", "1536").strip()
+    try:
+        embedding_dim = int(raw_dim)
+    except ValueError as exc:
+        raise RuntimeError("EMBEDDING_DIM must be an integer") from exc
+    if embedding_dim <= 0:
+        raise RuntimeError("EMBEDDING_DIM must be positive")
+
+    github_token = os.getenv("GITHUB_TOKEN", "").strip() or None
+    extraction_model = os.getenv("EXTRACTION_MODEL", "").strip() or None
+    judgment_model = os.getenv("JUDGMENT_MODEL", "").strip() or extraction_model
+    embedding_model = os.getenv("EMBEDDING_MODEL", "").strip() or "gemini-embedding-001"
+
+    return Settings(
+        database_url=database_url,
+        groq_api_key=groq_api_key,
+        gemini_api_key=gemini_api_key,
+        github_token=github_token,
+        extraction_model=extraction_model,
+        judgment_model=judgment_model,
+        embedding_model=embedding_model,
+        embedding_dim=embedding_dim,
+        cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
+    )
