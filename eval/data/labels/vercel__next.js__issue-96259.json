@@ -1,0 +1,85 @@
+{
+  "slug": "vercel__next.js__issue-96259",
+  "url": "https://github.com/vercel/next.js/issues/96259",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:4985639089",
+      "claim": "next-dev-server performs an unsynchronized read-modify-write on prerender-manifest.json",
+      "lane": "dev server",
+      "status": "live",
+      "evidence_quote": "packages/next/src/server/dev/next-dev-server.ts (getStaticPaths) performs an unsynchronized read-modify-write on that file",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:4985639089",
+      "claim": "reproducible on next version 16.2.7",
+      "lane": "versions",
+      "status": "live",
+      "evidence_quote": "Also reproduces on 16.2.7.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:5128644737",
+      "claim": "reproduced the race on version 16.2.10 with an app layout and 12 page routes",
+      "lane": "versions",
+      "status": "live",
+      "evidence_quote": "Standard app/[locale] i18n setup, generateStaticParams on the root layout, 12 page routes, Next 16.2.10.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:5129447393",
+      "claim": "reopened the issue as #96384 with a queue plus temp file and rename approach",
+      "lane": "issue",
+      "status": "live",
+      "evidence_quote": "Reopened as #96384.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:5280422077",
+      "claim": "reproduced the issue on the 15.5 stable line using version 15.5.23",
+      "lane": "versions",
+      "status": "live",
+      "evidence_quote": "reproduced on 15.5.23, webpack (no --turbopack), Windows 11, App Router.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:6542370486",
+      "claim": "the bug was fixed on canary by pull request #100521 which makes the dev server read and write prerender-manifest.json synchronously",
+      "lane": "dev server",
+      "status": "live",
+      "evidence_quote": "This is fixed on canary by #100521 (merged 2026-10-21): the dev server now reads and writes prerender-manifest.json synchronously, with no await in between.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:8117585815",
+      "claim": "the race was fixed by pull request #100521 and shipped in Next.js 16.5.0",
+      "lane": "versions",
+      "status": "live",
+      "evidence_quote": "This race was fixed by #100521, which shipped in Next.js 16.5.0.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

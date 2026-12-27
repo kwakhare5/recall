@@ -1,0 +1,52 @@
+{
+  "slug": "vercel__next.js__issue-98684",
+  "url": "https://github.com/vercel/next.js/issues/98684",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:5462689961",
+      "claim": "Making the Pending branches behave as a miss removed both symptoms in our app",
+      "lane": "linking and navigating",
+      "status": "live",
+      "evidence_quote": "Making the `Pending` branches behave as a miss (`cachedRsc = null; isCachedRscPartial = true`, and `cachedHead = null; isCachedHeadPartial = true`) removed both symptoms in our app (12/12 stressed runs vs 5/8 failures).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:5841331904",
+      "claim": "Disabling prefetch on affected links acts as a workaround for the empty segment issue",
+      "lane": "linking and navigating",
+      "status": "live",
+      "evidence_quote": "As a workaround we disabled prefetch on the affected links.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:6044774924",
+      "claim": "A fix was opened in pull request #99829",
+      "lane": "linking and navigating",
+      "status": "live",
+      "evidence_quote": "just opened a fix #99829",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:7582420893",
+      "claim": "The issue was fixed by pull request #99706 and released in Next.js 16.5.0",
+      "lane": "linking and navigating",
+      "status": "live",
+      "evidence_quote": "This was fixed by [#99706](https://github.com/vercel/next.js/pull/99706), first released in 16.5.0-canary.16 and included in Next.js 16.5.0.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

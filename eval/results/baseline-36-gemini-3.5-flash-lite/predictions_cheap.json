@@ -1,0 +1,1248 @@
+[
+  {
+    "slug": "astral-sh__uv__issue-17441",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.5716,
+    "prompt_tokens": 1008,
+    "completion_tokens": 111,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7847923554",
+        "claim": "The issue regarding using local file for highest resolution and package index for lowest-direct was addressed in PR #14910.",
+        "lane": "resolution",
+        "author": "@zaniebot",
+        "date": "2026-12-18",
+        "status": "live",
+        "evidence_quote": "It looks like this was addressed in #14910.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-1784",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.2998,
+    "prompt_tokens": 1299,
+    "completion_tokens": 167,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7181878603",
+        "claim": "Fixed by #22096 in 0.13.0 for new venvs on Python 3.10+, removing the virtualenv meta_path finder.",
+        "lane": "virtualenv implementation",
+        "author": "@sharifhsn",
+        "date": "2026-11-26",
+        "status": "live",
+        "evidence_quote": "Fixed by #22096 in 0.13.0 for new venvs on Python 3.10+.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-4056",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.3973,
+    "prompt_tokens": 3247,
+    "completion_tokens": 184,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7847863585",
+        "claim": "The keyring cli call differences issue was addressed in pull requests #4061 and #12651.",
+        "lane": "authentication",
+        "author": "@zaniebot",
+        "date": "2026-12-18",
+        "status": "live",
+        "evidence_quote": "It looks like this was addressed in [#4061](https://github.com/astral-sh/uv/pull/4061) and [#12651](https://github.com/astral-sh/uv/pull/12651).",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-4466",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.0663,
+    "prompt_tokens": 3338,
+    "completion_tokens": 109,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2539406410",
+        "claim": "Pull requests updating the environment lookup logic to use sys.path and support system site packages are welcome.",
+        "lane": "development",
+        "author": "@charliermarsh",
+        "date": "2024-12-12",
+        "status": "live",
+        "evidence_quote": "Definitely welcome. I\u2019\u0441\u0442\u0432\u0443\u044e happy to answer questions too.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-7186",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.767,
+    "prompt_tokens": 5301,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__pr-15343",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.506,
+    "prompt_tokens": 3844,
+    "completion_tokens": 139,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:3329632775",
+        "claim": "Support comma-separated values for --extra and --group flags in uv commands",
+        "lane": "features",
+        "author": "@yumeminami",
+        "date": "2025-08-18",
+        "status": "live",
+        "evidence_quote": "Adds comma-separated support for `--extra` and `--group` flags in uv commands. Users can now specify multiple extras or groups with syntax like `--extra dev,test,docs` instead of requiring separate `--extra dev --extra test --extra docs` flags.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__pr-21376",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.8981,
+    "prompt_tokens": 4368,
+    "completion_tokens": 228,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:5300724009",
+        "claim": "We now symlink top-level package directories directly to the cache with `--link-mode symlink`, avoiding a walk over their files.",
+        "lane": "symlink package directories",
+        "author": "@charliermarsh",
+        "date": "2026-08-31",
+        "status": "live",
+        "evidence_quote": "We now symlink top-level package directories directly to the cache with `--link-mode symlink`, avoiding a walk over their files.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:5525270075",
+        "claim": "Adapted the approach to support symlinks at arbitrary depth during uninstall",
+        "lane": "symlink package directories",
+        "author": "@charliermarsh",
+        "date": "2026-09-03",
+        "status": "live",
+        "evidence_quote": "adapted the approach to support symlinks at arbitrary depth during uninstall!",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__issue-11215",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.3814,
+    "prompt_tokens": 3406,
+    "completion_tokens": 152,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4477976729",
+        "claim": "The issue is closed by the maintainer to prevent automated AI-generated PRs, and further tracking will be done internally.",
+        "lane": "project management",
+        "author": "@tiangolo",
+        "date": "2026-05-18",
+        "status": "live",
+        "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__issue-13056",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 3.1327,
+    "prompt_tokens": 6779,
+    "completion_tokens": 114,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4478023283",
+        "claim": "Close the issue to prevent more automated AI generated PRs while tracking internally",
+        "lane": "issue management",
+        "author": "@tiangolo",
+        "date": "2026-05-18",
+        "status": "live",
+        "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__issue-13175",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.6469,
+    "prompt_tokens": 2175,
+    "completion_tokens": 115,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4478027343",
+        "claim": "Closing the issue to prevent more automated AI generated PRs while tracking it internally.",
+        "lane": "issue management",
+        "author": "@tiangolo",
+        "date": "2026-05-18",
+        "status": "live",
+        "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-12529",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.7725,
+    "prompt_tokens": 9663,
+    "completion_tokens": 114,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:6316923040",
+        "claim": "Close PR for lifespan dependency scope as the maintainer prefers to tackle the feature directly after handling other priorities.",
+        "lane": "lifespan-dependency-scope",
+        "author": "@tiangolo",
+        "date": "2026-10-21",
+        "status": "dead",
+        "evidence_quote": "",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-14582",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.5662,
+    "prompt_tokens": 3532,
+    "completion_tokens": 143,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:3683765000",
+        "claim": "Close PR #14582 without merging, as the issue should be fixed on the Cadwyn side and Pydantic v1 support is being dropped entirely soon.",
+        "lane": "pull requests",
+        "author": "@johnslavik",
+        "date": "2025-12-22",
+        "status": "dead",
+        "evidence_quote": "I understand that there's no need to go forward with this PR. I'll see if I can help fixing this in Cadwyn.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-2078",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.7116,
+    "prompt_tokens": 5440,
+    "completion_tokens": 108,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4526250063",
+        "claim": "Close the pull request for query parameter serialization styles due to planned large refactors and features that might interact with this logic.",
+        "lane": "backend",
+        "author": "@tiangolo",
+        "date": "2026-05-23",
+        "status": "dead",
+        "evidence_quote": "So, I'll close this one for now to keep things clean.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-9700",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 3.8519,
+    "prompt_tokens": 4824,
+    "completion_tokens": 112,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2765392075",
+        "claim": "Update ReDoc version to use `redoc@2` instead of a specific minor version",
+        "lane": "documentation",
+        "author": "@joakimnordling",
+        "date": "2025-03-31",
+        "status": "live",
+        "evidence_quote": "I've now updated to `@2` instead of `@2.4.0` in all places.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-30667",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 9.0607,
+    "prompt_tokens": 7960,
+    "completion_tokens": 629,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2780863109",
+        "claim": "The root cause of the memory leak is the @lru_cache decorator on `get_function_nonlocals`, which strongly references the Callable argument forever.",
+        "lane": "root cause analysis",
+        "author": "@maxfriedrich",
+        "date": "2025-04-05",
+        "status": "live",
+        "evidence_quote": "the cause for this is the @lru_cache on get_function_nonlocals ... @lru_cache holds on to the Callable argument forever",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:5355790866",
+        "claim": "Direct invoke alone no longer leaks, but wrapping a bound method and touching anything consuming `.deps` (such as .config_specs or .get_graph) still leaks due to lru_cache.",
+        "lane": "root cause analysis",
+        "author": "@gaoanze888",
+        "date": "2026-08-20",
+        "status": "live",
+        "evidence_quote": "RunnableLambda(thing.call) (a bound method) then reading .config_specs: 3/3",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "comment:5604447315",
+        "claim": "Restricting the cache to isfunction rather than excluding isismethod covers bound methods, callable class instances, and functools.partial with a single check.",
+        "lane": "fix approach",
+        "author": "@NAVEENKUMARKR777",
+        "date": "2026-09-09",
+        "status": "live",
+        "evidence_quote": "Restricting the cache to isfunction rather than excluding isismethod covers all of these with one check",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-4",
+        "source_message_id": "comment:6261105210",
+        "claim": "Keying `get_function_nonlocals` cache on `func.__code__` instead of the callable object avoids pinning closures and bound methods, while fixing leaks across all callables.",
+        "lane": "fix approach",
+        "author": "@utkarshsharma19",
+        "date": "2026-10-19",
+        "status": "live",
+        "evidence_quote": "Fix I'd like to send: keep caching the slow part (getsource + ast.parse), but key it on func.__code__ instead of the function",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-36957",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.6399,
+    "prompt_tokens": 8470,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-40492",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 5.2612,
+    "prompt_tokens": 5332,
+    "completion_tokens": 849,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:5693992598",
+        "claim": "I confirmed the offline repro against langchain==1.4.0: the control prints False, while adding the documented jump_to=\"tools\" middleware makes the rejected tool execute (True).",
+        "lane": "validation",
+        "author": "@jackjin1997",
+        "date": "2026-09-16",
+        "status": "live",
+        "evidence_quote": "I confirmed the offline repro against `langchain==1.4.0`: the control prints `False`, while adding the documented `jump_to=\"tools\"` middleware makes the rejected tool execute (`True`).",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:5710448901",
+        "claim": "Root cause traced to factory.py: _resolve_jump resolves jump_to=\"tools\" to a bare \"tools\" edge, bypassing the pending-tool-call filter.",
+        "lane": "root cause",
+        "author": "@codebreaker0001",
+        "date": "2026-09-17",
+        "status": "live",
+        "evidence_quote": "_resolve_jump() resolves a `jump_to=\"tools\"` outcome [...] to a bare `\"tools\"` edge, which goes straight into the `ToolNode` \u2014 completely bypassing the filter above.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "comment:5786530183",
+        "claim": "Gating at the jump_to edge is check-then-act and can be bypassed if a later middleware regenerates the tool_call id; the check must live at execution.",
+        "lane": "architecture/fix approach",
+        "author": "@m13v",
+        "date": "2026-09-23",
+        "status": "conflict",
+        "evidence_quote": "gating at the jump_to edge is check-then-act: a later after_model middleware can rebuild the AIMessage with a fresh tool_call id... The check has to live at execution",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-4",
+        "source_message_id": "comment:5870950470",
+        "claim": "Proposed fix reuses the existing pending-tool-call routing logic for after_model -> tools jumps, so calls that already have a matching ToolMessage do not enter ToolNode again.",
+        "lane": "fix approach",
+        "author": "@quifox",
+        "date": "2026-09-28",
+        "status": "live",
+        "evidence_quote": "reuse the existing pending-tool-call routing logic for `after_model -> tools` jumps, so calls that already have a matching `ToolMessage` do not enter `ToolNode` again.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-5",
+        "source_message_id": "comment:5963971912",
+        "claim": "Assigned to investigate the jump_to=\"tools\" dispatch path and make sure each pending tool call is dispatched as its own task with isolated interrupt IDs.",
+        "lane": "assignment",
+        "author": "@uditstocks",
+        "date": "2026-10-03",
+        "status": "live",
+        "evidence_quote": "I\u2019d be happy to take this on. I\u2019ll investigate the `jump_to=\"tools\"` dispatch path and make sure each pending tool call is dispatched as its own task, with the corresponding interrupt IDs isolated correctly.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-40767",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 17.0045,
+    "prompt_tokens": 3482,
+    "completion_tokens": 138,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7749440282",
+        "claim": "The issue is resolved by PR #41257.",
+        "lane": "bugfix",
+        "author": "@jclauson32",
+        "date": "2026-12-15",
+        "status": "live",
+        "evidence_quote": "@richardscarrott thank you for the fix in #41257. Marking this issue as resolved.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__pr-30802",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.959,
+    "prompt_tokens": 3764,
+    "completion_tokens": 306,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2800032455",
+        "claim": "Remove the tool integration from langchain-community",
+        "lane": "tools",
+        "author": "@jamesliounis",
+        "date": "2025-04-13",
+        "status": "live",
+        "evidence_quote": "Removed the tool integration. Thanks for pointing this out.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "review_comment:2053127707",
+        "claim": "Remove `enable_search_classifier` parameter and document it directly in Perplexity docs",
+        "lane": "parameters",
+        "author": "@jamesliounis",
+        "date": "2025-04-21",
+        "status": "dead",
+        "evidence_quote": "I removed the `enable_search_classifier` param, it's better to add it to the Perplexity documentation directly and let users pass it themselves if needed.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "comment:3037026277",
+        "claim": "Close the pull request due to author unresponsiveness",
+        "lane": "pr status",
+        "author": "@ccurme",
+        "date": "2025-07-04",
+        "status": "live",
+        "evidence_quote": "Closing as author is unresponsive but please ping me if we want to keep iterating!",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__pr-33532",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 3.5318,
+    "prompt_tokens": 5052,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__pr-39252",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 6.6837,
+    "prompt_tokens": 4945,
+    "completion_tokens": 774,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:5067489874",
+        "claim": "Tag internal calls in config metadata and add an InternalCallTransformer to filter them from run.messages and the raw event log.",
+        "lane": "implementation",
+        "author": "@imnishitha",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "This PR tags internal calls in config metadata and adds an `InternalCallTransformer` that filters them from `run.messages` and the raw event log.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "review_comment:3722080936",
+        "claim": "InternalCallTransformer detects tagged whole-BaseMessage events, clears the payload before downstream transformers run, and suppresses the raw event.",
+        "lane": "implementation",
+        "author": "@robin-agent[bot]",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "`InternalCallTransformer` now detects tagged whole-`BaseMessage` events, clears the payload before downstream transformers run, and suppresses the raw event.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "review_comment:3722576844",
+        "claim": "Use a process-local random token checked by equality instead of a fixed True checked by truthiness as the internal call marker.",
+        "lane": "security",
+        "author": "@robin-agent[bot]",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "The marker is now a process-local random token (`secrets.token_hex(16)`) checked by equality instead of a fixed `True` checked by truthiness, so a caller can't forge it via `config[\"metadata\"]` without already running code in this process.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-4",
+        "source_message_id": "review_comment:3723082568",
+        "claim": "Keep the implementation in the internal_call_transformer for now.",
+        "lane": "architecture",
+        "author": "@nick-hollon-lc",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "ahh i think let's leave these in the internal_call_transformer for now",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-5",
+        "source_message_id": "review_comment:3723305494",
+        "claim": "Revert to dropping tagged internal calls from the raw event log entirely and add a namespace-scope guard.",
+        "lane": "implementation",
+        "author": "@robin-agent[bot]",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "Reverted to dropping tagged internal calls from the raw event log entirely instead of publishing the mutated form... Also added a namespace-scope guard so this transformer only touches events in its own scope",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-6",
+        "source_message_id": "review_comment:3724074317",
+        "claim": "Add a detailed comment about why the workaround in internal_call_transformer is required.",
+        "lane": "documentation",
+        "author": "@imnishitha",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "added",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-11119",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.9137,
+    "prompt_tokens": 2796,
+    "completion_tokens": 255,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:2740800088",
+        "claim": "In V3, change the behavior so that final fields with a default value are not considered as class variables.",
+        "lane": "v3",
+        "author": "@Viicos",
+        "date": "2024-12-15",
+        "status": "live",
+        "evidence_quote": "In V3, change the behavior, and update the mypy plugin as necessary.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:6544471789",
+        "claim": "Removed the deprecated behavior for final fields with a default value being considered class variables.",
+        "lane": "v3",
+        "author": "@Viicos",
+        "date": "2026-10-31",
+        "status": "live",
+        "evidence_quote": "https://github.com/pydantic/pydantic/pull/14158 removed the deprecated behavior, and https://github.com/pydantic/pydantic/pull/14159 infers the type from the default is using a bare `Final` qualifier.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-11455",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.4573,
+    "prompt_tokens": 6528,
+    "completion_tokens": 102,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2669252428",
+        "claim": "Closing the issue regarding WithConfig annotation request and opening a separate issue to discuss further.",
+        "lane": "model config",
+        "author": "@Viicos",
+        "date": "2025-02-19",
+        "status": "dead",
+        "evidence_quote": "I opened this issue to discuss it further. Closing this one for now.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-2255",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.9505,
+    "prompt_tokens": 5821,
+    "completion_tokens": 176,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:1971669989",
+        "claim": "Marking this as complete via https://github.com/pydantic/pydantic/pull/8237. This will be one of our highlight features for 2.7.0",
+        "lane": "deprecated field support",
+        "author": "@sydney-runkle",
+        "date": "2024-02-29",
+        "status": "live",
+        "evidence_quote": "Marking this as complete via https://github.com/pydantic/pydantic/pull/8237.\n\nThanks for the awesome work, @Viicos!!! This will be one of our highlight features for 2.7.0 \ud83d\ude80 !!",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-6830",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.1101,
+    "prompt_tokens": 12335,
+    "completion_tokens": 135,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:3786615784",
+        "claim": "The original issue with Union Field serializer selection is resolved and working in recent Pydantic versions.",
+        "lane": "serialization",
+        "author": "@Viicos",
+        "date": "2026-01-22",
+        "status": "live",
+        "evidence_quote": "The original issue is indeed working. https://github.com/pydantic/pydantic/issues/6830#issuecomment-2012482046 cannot be reproduced as well.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-7142",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.4381,
+    "prompt_tokens": 4171,
+    "completion_tokens": 127,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:8074659073",
+        "claim": "Private attributes are meant to be instantiated after validation, so tweaking them before calling super().__init__() means they won't be initialized yet.",
+        "lane": "implementation",
+        "author": "@Viicos",
+        "date": "2026-12-25",
+        "status": "live",
+        "evidence_quote": "Private attributes are meant to be instantiated after validation. So if they are tweaked before calling super().__init__(), they won't be initialized yet.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-9545",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.2731,
+    "prompt_tokens": 35493,
+    "completion_tokens": 312,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:6549041828",
+        "claim": "A proper error will be raised for deep acyclic structures hitting recursion depth limits via PR #14164.",
+        "lane": "validation/serialization",
+        "author": "@Viicos",
+        "date": "2026-10-31",
+        "status": "live",
+        "evidence_quote": "Thanks for the investigation, a proper error will be raised with https://github.com/pydantic/pydantic/pull/14164.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:7096812408",
+        "claim": "A new issue (#14381) was opened to track requests for disabling or customizing the recursion guard.",
+        "lane": "validation/serialization",
+        "author": "@Viicos",
+        "date": "2026-11-23",
+        "status": "live",
+        "evidence_quote": "I'm a bit reluctant to add an option that can lead to a segfault. I opened https://github.com/pydantic/pydantic/issues/14381 to track this.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__pr-11898",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.5769,
+    "prompt_tokens": 6238,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-45184",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.4746,
+    "prompt_tokens": 4191,
+    "completion_tokens": 131,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:1988319088",
+        "claim": "Use `getImageProps` in a custom component to omit the style object from next/image and avoid CSP issues",
+        "lane": "workaround",
+        "author": "@sneko",
+        "date": "2024-03-11",
+        "status": "live",
+        "evidence_quote": "const { props: nextProps } = getImageProps({ ...props }); const { style: _omit, ...delegated } = nextProps; return <img {...delegated} />;",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-51404",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.4871,
+    "prompt_tokens": 6023,
+    "completion_tokens": 427,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:1760360214",
+        "claim": "The App Router documentation for manual graceful shutdowns still suggests using pages/_document.js, which is problematic for projects that have removed the pages directory.",
+        "lane": "documentation",
+        "author": "@osdiab",
+        "date": "2023-06-16",
+        "status": "live",
+        "evidence_quote": "The docs for NextJS using the App Router for `Manual graceful shutdowns` use the `pages/_document.js` file to handle shutdown signals, though my project doesn't even have a `pages/` directory anymore now that everything is moved over to App Router.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:1607333941",
+        "claim": "When self-hosting, the emitted server.js file is the best place to handle graceful shutdowns, or a custom one can be configured using NEXT_MANUAL_SIG_HANDLE.",
+        "lane": "hosting",
+        "author": "@balazsorban44",
+        "date": "2023-06-26",
+        "status": "live",
+        "evidence_quote": "the best place to do this might be the emitted `server.js` file instead, exactly what's the current default already... If you need to override it, you can do so by adding the `NEXT_MANUAL_SIG_HANDLE` environment variable and adding your own handler.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "comment:2007656756",
+        "claim": "Process signal handlers for graceful shutdown can be added inside instrumentation.ts using NEXT_RUNTIME and NEXT_MANUAL_SIG_HANDLE checks.",
+        "lane": "instrumentation",
+        "author": "@yubinTW",
+        "date": "2024-03-19",
+        "status": "live",
+        "evidence_quote": "I added `process.on` function in instrumentation.ts",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-90537",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 5.4376,
+    "prompt_tokens": 2239,
+    "completion_tokens": 175,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7670256455",
+        "claim": "The NoFallbackError issue when dynamicParams = false rejects a param was fixed by PR #98964, which shipped in Next.js 16.4.0.",
+        "lane": "dynamic routes",
+        "author": "@github-actions[bot]",
+        "date": "2026-12-13",
+        "status": "live",
+        "evidence_quote": "This was fixed by [#98964](https://github.com/vercel/next.js/pull/98964), which shipped in Next.js 16.4.0 and moves parameter rejection outside the response cache so it is no longer logged as a failed background task.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-96259",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 3.4896,
+    "prompt_tokens": 5415,
+    "completion_tokens": 432,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:6542370486",
+        "claim": "The issue is fixed on canary by PR #100521 (merged 2026-10-21) which makes the dev server read and write prerender-manifest.json synchronously.",
+        "lane": "dynamic routes, internationalization (i18n)",
+        "author": "@knitkode",
+        "date": "2026-10-31",
+        "status": "live",
+        "evidence_quote": "This is fixed on canary by #100521 (merged 2026-10-21): the dev server now reads and writes prerender-manifest.json synchronously, with no await in between.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:8117585815",
+        "claim": "The race was fixed by PR #100521, which shipped in Next.js 16.5.0, resolving the JSON parsing failures during concurrent cold starts.",
+        "lane": "dynamic routes, internationalization (i18n)",
+        "author": "@github-actions[bot]",
+        "date": "2026-12-27",
+        "status": "live",
+        "evidence_quote": "This race was fixed by [#100521](https://github.com/vercel/next.js/pull/100521), which shipped in Next.js 16.5.0. Using your reproduction, I reproduced the JSON parsing failures on 16.4.3 and verified successful concurrent cold starts on current stable 16.5.3 and canary 16.6.0-canary.37",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-97898",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.2004,
+    "prompt_tokens": 5613,
+    "completion_tokens": 332,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:5960377732",
+        "claim": "The client-side navigation redirect loop and similar issues are fixed on canary as of PR #99600.",
+        "lane": "linking and navigating",
+        "author": "@controversial",
+        "date": "2026-10-02",
+        "status": "live",
+        "evidence_quote": "Confirming this is now fixed on canary as of #99600, which includes https://github.com/react/react/pull/37739",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:7547482026",
+        "claim": "The client-navigation redirect loop was fixed by PR #99600 and shipped in Next.js 16.4.0.",
+        "lane": "linking and navigating",
+        "author": "@github-actions[bot]",
+        "date": "2026-12-09",
+        "status": "live",
+        "evidence_quote": "The client-navigation redirect loop was fixed by [#99600](https://github.com/vercel/next.js/pull/99600), which shipped in Next.js 16.4.0.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-98684",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 10.8269,
+    "prompt_tokens": 3584,
+    "completion_tokens": 155,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7582420893",
+        "claim": "The issue where clicking a <Link> while its prefetch is in flight commits with no <title> and can commit an empty segment was fixed by pull request #99706.",
+        "lane": "linking and navigating",
+        "author": "@github-actions[bot]",
+        "date": "2026-12-10",
+        "status": "live",
+        "evidence_quote": "This was fixed by #99706, first released in 16.5.0-canary.16 and included in Next.js 16.5.0.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__pr-102670",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.392,
+    "prompt_tokens": 10493,
+    "completion_tokens": 942,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:6731207550",
+        "claim": "In production, each route loads its own prerender manifest instead of the global .next/prerender-manifest.json.",
+        "lane": "build-output-and-manifests",
+        "author": "@mischnic",
+        "date": "2026-12-01",
+        "status": "live",
+        "evidence_quote": "In production, each route now loads its own prerender manifest instead of the global .next/prerender-manifest.json.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "issue:6731207550",
+        "claim": "Dev and edge prerender manifest loading behavior remains unchanged.",
+        "lane": "build-output-and-manifests",
+        "author": "@mischnic",
+        "date": "2026-12-01",
+        "status": "live",
+        "evidence_quote": "Dev and edge are unchanged.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "issue:6731207550",
+        "claim": "The global .next/prerender-manifest.json is still written for builders and adapters, but is no longer shipped as a shared server asset.",
+        "lane": "build-output-and-manifests",
+        "author": "@mischnic",
+        "date": "2026-12-01",
+        "status": "live",
+        "evidence_quote": "The global .next/prerender-manifest.json is still written for builders and adapters, but no longer shipped as a shared server asset.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-4",
+        "source_message_id": "review_comment:4772220634",
+        "claim": "The NFT gets the route's AppPath from the endpoint (AppEntry::pathname), removing the hand-rolled segment filter.",
+        "lane": "turbopack-next-integration",
+        "author": "@vercel-fleet-prod[bot]",
+        "date": "2026-12-02",
+        "status": "live",
+        "evidence_quote": "The NFT now gets the route's `AppPath` from the endpoint (`AppEntry::pathname`, which is `AppPath::from(page)`), so the hand-rolled segment filter is gone.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-5",
+        "source_message_id": "review_comment:4784251333",
+        "claim": "Prerender manifest parameters are explicitly passed to NFT assets because the manifest is written after Turbopack finishes and lacks a direct OutputAsset.",
+        "lane": "turbopack-next-integration",
+        "author": "@vercel-fleet-prod[bot]",
+        "date": "2026-12-03",
+        "status": "live",
+        "evidence_quote": "The prerender manifest is written by the JS build after Turbopack has finished and after prerendering, so there's no `OutputAsset` for it and nothing to hash yet... I've kept the parameter.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-6",
+        "source_message_id": "review_comment:4879630749",
+        "claim": "The Pages Router manifest is looked up by normalizePagePath(this.definition.pathname) to remove bundler-specific code.",
+        "lane": "pages-router",
+        "author": "@vercel-fleet-prod[bot]",
+        "date": "2026-12-10",
+        "status": "live",
+        "evidence_quote": "the Pages Router manifest is now looked up by `normalizePagePath(this.definition.pathname)`. `definition.pathname` is the route with both webpack and Turbopack... so the `process.env.TURBOPACK` branch and the `denormalizePagePath` call are gone.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__pr-88640",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.4904,
+    "prompt_tokens": 12866,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  }
+]

@@ -1,0 +1,41 @@
+{
+  "slug": "pydantic__pydantic__issue-7142",
+  "url": "https://github.com/pydantic/pydantic/issues/7142",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "comment:1681396357",
+      "claim": "Adding complexity to init would have performance implications, so model_post_init avoids overhead for models without the function.",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "I think the reason was that adding complexity to `__init__` would have performance implications for everything, whereas adding a `model_post_init` is a way to more easily make it so that there is no performance overhead for models that don't require the function.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:8074659073",
+      "claim": "Private attributes live at the instance level and should only be used if values differ per instance.",
+      "lane": "private attributes",
+      "status": "live",
+      "evidence_quote": "(which lives at the instance level, so should only be used if values differ per-instance)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:8074659073",
+      "claim": "Private attributes are meant to be instantiated after validation.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "Private attributes are meant to be instantiated after validation.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

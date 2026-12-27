@@ -1,0 +1,19 @@
+{
+  "slug": "astral-sh__uv__issue-17441",
+  "url": "https://github.com/astral-sh/uv/issues/17441",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "comment:7847923554",
+      "claim": "The issue was addressed in pull request #14910.",
+      "lane": "resolver",
+      "status": "live",
+      "evidence_quote": "It looks like this was addressed in [#14910](https://github.com/astral-sh/uv/pull/14910).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

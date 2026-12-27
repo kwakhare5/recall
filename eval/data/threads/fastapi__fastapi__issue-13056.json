@@ -1,0 +1,113 @@
+{
+  "slug": "fastapi__fastapi__issue-13056",
+  "url": "https://github.com/fastapi/fastapi/issues/13056",
+  "repo": "fastapi/fastapi",
+  "kind": "github_issue",
+  "title": "Can't use `Annotated` with `ForwardRef`",
+  "author": "@Kludex",
+  "date": "2024-12-10",
+  "messages": [
+    {
+      "external_message_id": "issue:2729953389",
+      "author": "@Kludex",
+      "posted_at": "2024-12-10T12:11:29+00:00",
+      "body": "### Issue Content\r\n\r\nThe following code doesn't generate the correct OpenAPI json:\r\n\r\n```py\r\nfrom __future__ import annotations\r\n\r\nfrom dataclasses import dataclass\r\nfrom typing import Annotated\r\n\r\nfrom fastapi import Depends, FastAPI\r\n\r\napp = FastAPI()\r\n\r\n\r\ndef get_potato() -> Potato:\r\n    return Potato(color='red', size=10)\r\n\r\n\r\n@app.get('/')\r\nasync def read_root(potato: Annotated[Potato, Depends(get_potato)]):\r\n    return {'Hello': 'World'}\r\n\r\n\r\n@dataclass\r\nclass Potato:\r\n    color: str\r\n    size: int\r\n```\r\n\r\nIf we move the `Potato` up, or remove the `Annotated`, then it works as expected."
+    },
+    {
+      "external_message_id": "comment:2532003361",
+      "author": "@samuelcolvin",
+      "posted_at": "2024-12-10T15:19:33+00:00",
+      "body": "classic @Kludex - potato."
+    },
+    {
+      "external_message_id": "comment:2542570229",
+      "author": "@rahmanshamit",
+      "posted_at": "2024-12-14T00:04:51+00:00",
+      "body": "The issue is with 'from __future__ import annotations' and 'Annotated[Potato, Depends(get_potato)]', right?\r\n\r\nSince Potato class is defined later, in the read_root function __future__.annotations would store Potato as a string literal, but then Annotated wraps the Potato type too and FastAPI can't parse it properly anymore, generating the wrong OpenAPI json.\r\n\r\nWhat does the generated json look like? Do we get 'Annotated[Potato, Depends(get_potato)]' rather than the actual type?"
+    },
+    {
+      "external_message_id": "comment:2542989369",
+      "author": "@samuelcolvin",
+      "posted_at": "2024-12-14T07:59:22+00:00",
+      "body": "No I don't think so. I think it's just the use of `from __future__ import annotations`, I think you'll get the same error if `Potato` was defined earlier.\r\n\r\nAlso, please format your message properly to make it easier to read."
+    },
+    {
+      "external_message_id": "comment:2542996291",
+      "author": "@Kludex",
+      "posted_at": "2024-12-14T08:10:43+00:00",
+      "body": "> [...] I think you'll get the same error if Potato was defined earlier.\r\n\r\nNo, the problem here is `Potato` after.\r\n\r\n> What does the generated json look like? Do we get 'Annotated[Potato, Depends(get_potato)]' rather than the actual type?\r\n\r\nThe `potato` is a query parameter on the generated OpenAPI. But you can run it, and check by yourself... 👀 "
+    },
+    {
+      "external_message_id": "comment:2543919334",
+      "author": "@Viicos",
+      "posted_at": "2024-12-15T15:34:58+00:00",
+      "body": "Probably FastAPI needs to implement its own forward annotation evaluation logic, and perhaps a \"rebuild\" pattern for such use cases. Currently, upon creation of the API route, the `Dependant` instance is not defined correctly:\r\n\r\n```python\r\nfrom __future__ import annotations\r\n\r\nfrom dataclasses import dataclass\r\nfrom typing import Annotated\r\n\r\nfrom fastapi import Depends, FastAPI\r\n\r\napp = FastAPI()\r\n\r\ndef get_potato() -> Potato:\r\n    return Potato(color='red', size=10)\r\n\r\n\r\n@app.post('/')\r\nasync def read_root(potato: Annotated[Potato, Depends(get_potato)]):\r\n    return {'Hello': 'World'}\r\n\r\n\r\n@dataclass\r\nclass Potato:\r\n    color: str\r\n    size: int\r\n\r\napp.routes[-1].dependant\r\n#> Dependant(query_params=[ModelField(field_info=Query(PydanticUndefined), name='potato', mode='validation')] ,...)\r\n``` \r\n\r\nAlso note that the logic to evaluate forward annotations is too naive:\r\n\r\nhttps://github.com/fastapi/fastapi/blob/d7f88623e1304667c67da17dfd278b5099522ef9/fastapi/dependencies/utils.py#L247-L251\r\n\r\nand as such the following also fails even if `Potato` is defined *before*:\r\n\r\n```python\r\n@dataclass\r\nclass Potato:\r\n    color: str\r\n    size: int\r\n\r\n@app.post('/')\r\nasync def read_root(potato: Annotated[\"Potato\", Depends(get_potato)]):\r\n    return {'Hello': 'World'}\r\n```\r\n\r\nIf possible, FastAPI should avoid relying on Pydantic's internals ([e.g. `eval_type_lenient`](https://github.com/fastapi/fastapi/blob/d7f88623e1304667c67da17dfd278b5099522ef9/fastapi/_compat.py#L57), which we had to deprecate instead of removing it even if it was an internal function). Our type evaluation logic is subject to changes as we'll have to adapt to PEP 649."
+    },
+    {
+      "external_message_id": "comment:2547566271",
+      "author": "@akoshel",
+      "posted_at": "2024-12-17T05:55:13+00:00",
+      "body": "Hi all\r\nI encountered a similar issue with PydanticUndefinedAnnotation in a FastAPI project. Here's my setup:\r\n\r\nProject Structure\r\n```\r\nproject/\r\n├── __init__.py (empty)\r\n├── app.py\r\n├── models.py\r\n└── deco.py\r\n```\r\ndeco.py\r\n```python\r\nfrom typing import TypeVar, ParamSpec\r\nfrom functools import wraps\r\nfrom collections.abc import Callable\r\n\r\nT = TypeVar(\"T\")\r\nP = ParamSpec(\"P\")\r\n\r\ndef my_deco(func: Callable[P, T]) -> Callable[P, T]:\r\n    @wraps(func)\r\n    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:\r\n        return func(*args, **kwargs)\r\n    return wrapper\r\n```\r\nmodels.py\r\n```python\r\nfrom pydantic import BaseModel\r\n\r\nclass MyQuery(BaseModel):\r\n    query: list[str]\r\n\r\nclass MyResponse(BaseModel):\r\n    ...\r\n```\r\napp.py\r\n\r\n```python\r\nfrom __future__ import annotations\r\n\r\nfrom deco import my_deco\r\nfrom fastapi import FastAPI\r\nfrom models import MyQuery, MyResponse\r\n\r\napp = FastAPI()\r\n\r\n@app.post(\"/query\", response_model=MyResponse)\r\n@my_deco\r\nasync def query(query: MyQuery) -> MyResponse:\r\n    return MyResponse()\r\n ```\r\nSteps to Reproduce\r\nRun the application with uvicorn:\r\n\r\n```bash\r\nuvicorn app:app --host 0.0.0.0 --port 8000\r\npydantic.errors.PydanticUndefinedAnnotation: name 'MyQuery' is not defined\r\n```\r\n\r\nObservations\r\nRemoving from `__future__ import annotations` resolves the issue.\r\nRemoving the @my_deco decorator also resolves the issue.\r\nThis behavior seems to be related to how `__future__.annotations` interacts with decorators and the way FastAPI processes type annotations. \r\n\r\n"
+    },
+    {
+      "external_message_id": "comment:2558551722",
+      "author": "@abhiaagarwal",
+      "posted_at": "2024-12-22T18:36:42+00:00",
+      "body": "I ran into this issue with caused debugging hell, there's a function already part of the standard library that solves most of the complicated logic: https://typing-extensions.readthedocs.io/en/latest/index.html#typing_extensions.get_annotations.  "
+    },
+    {
+      "external_message_id": "comment:2616362994",
+      "author": "@adriangb",
+      "posted_at": "2025-01-27T16:56:38+00:00",
+      "body": "Here's another repro:\n\n```python\nfrom __future__ import annotations\n\nfrom typing import TYPE_CHECKING, Annotated\n\nfrom fastapi import Depends, FastAPI\nfrom fastapi.testclient import TestClient\n\nif TYPE_CHECKING:\n    from httpx import AsyncClient\n\napp = FastAPI()\n\n\n@app.get(\"/test\")\nasync def ping(client: Annotated[AsyncClient, Depends(lambda: AsyncClient())]) -> str:\n    resp = await client.get('http://example.com')\n    resp.raise_for_status()\n    return f\"Got {len(resp.text)} bytes\"\n\n\n\nasync def test() -> None:\n    from httpx import AsyncClient\n\n    async with AsyncClient() as client:\n        client = TestClient(app)\n\n        response = client.get(\"/test\")\n        assert response.status_code == 200, f\"{response.status_code=}: {response.text=}\"\n\n\nif __name__ == \"__main__\":\n    import anyio\n\n    anyio.run(test)\n```"
+    },
+    {
+      "external_message_id": "comment:2632502978",
+      "author": "@pachewise",
+      "posted_at": "2025-02-04T00:43:07+00:00",
+      "body": "Hi everyone, what versions of Python/fastapi are you running? \n\nRunning the [provided snippet](https://github.com/fastapi/fastapi/issues/13056#issue-2729953389) with Py 3.11.4, fastapi `master`, I get the traceback below, can OP confirm that's what they're getting, too?\n\n<details><summary>Traceback</summary>\n\n<p>\n\n```python-traceback\nTraceback (most recent call last):\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/type_adapter.py\", line 270, in _init_core_attrs\n    self._core_schema = _getattr_no_parents(self._type, '__pydantic_core_schema__')\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/type_adapter.py\", line 112, in _getattr_no_parents\n    raise AttributeError(attribute)\nAttributeError: __pydantic_core_schema__\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py\", line 864, in _resolve_forward_ref\n    obj = _typing_extra.eval_type_backport(obj, globalns=self._types_namespace)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_typing_extra.py\", line 279, in eval_type_backport\n    return _eval_type_backport(value, globalns, localns, type_params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_typing_extra.py\", line 303, in _eval_type_backport\n    return _eval_type(value, globalns, localns, type_params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_typing_extra.py\", line 332, in _eval_type\n    return typing._eval_type(  # type: ignore\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/typing.py\", line 371, in _eval_type\n    return t._evaluate(globalns, localns, recursive_guard)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/typing.py\", line 877, in _evaluate\n    eval(self.__forward_code__, globalns, localns),\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<string>\", line 1, in <module>\nNameError: name 'Potato' is not defined\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/Users/pachewise/repos/fastapi/example.py\", line 15, in <module>\n    @app.get('/')\n     ^^^^^^^^^^^^\n  File \"/Users/pachewise/repos/fastapi/fastapi/routing.py\", line 994, in decorator\n    self.add_api_route(\n  File \"/Users/pachewise/repos/fastapi/fastapi/routing.py\", line 933, in add_api_route\n    route = route_class(\n            ^^^^^^^^^^^^\n  File \"/Users/pachewise/repos/fastapi/fastapi/routing.py\", line 554, in __init__\n    self.dependant = get_dependant(path=self.path_format, call=self.endpoint)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/repos/fastapi/fastapi/dependencies/utils.py\", line 285, in get_dependant\n    param_details = analyze_param(\n                    ^^^^^^^^^^^^^^\n  File \"/Users/pachewise/repos/fastapi/fastapi/dependencies/utils.py\", line 488, in analyze_param\n    field = create_model_field(\n            ^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/repos/fastapi/fastapi/utils.py\", line 96, in create_model_field\n    return ModelField(**kwargs)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"<string>\", line 6, in __init__\n  File \"/Users/pachewise/repos/fastapi/fastapi/_compat.py\", line 111, in __post_init__\n    self._type_adapter: TypeAdapter[Any] = TypeAdapter(\n                                           ^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/type_adapter.py\", line 257, in __init__\n    self._init_core_attrs(rebuild_mocks=False)\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/type_adapter.py\", line 135, in wrapped\n    return func(self, *args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/type_adapter.py\", line 277, in _init_core_attrs\n    self._core_schema = _get_schema(self._type, config_wrapper, parent_depth=self._parent_depth)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/type_adapter.py\", line 95, in _get_schema\n    schema = gen.generate_schema(type_)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py\", line 655, in generate_schema\n    schema = self._generate_schema_inner(obj)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py\", line 908, in _generate_schema_inner\n    return self._annotated_schema(obj)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py\", line 2024, in _annotated_schema\n    source_type, *annotations = self._get_args_resolving_forward_refs(\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py\", line 886, in _get_args_resolving_forward_refs\n    args = tuple([self._resolve_forward_ref(a) if isinstance(a, ForwardRef) else a for a in args])\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py\", line 886, in <listcomp>\n    args = tuple([self._resolve_forward_ref(a) if isinstance(a, ForwardRef) else a for a in args])\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/pachewise/.pyenv/versions/3.11.4/lib/python3.11/site-packages/pydantic/_internal/_generate_schema.py\", line 866, in _resolve_forward_ref\n    raise PydanticUndefinedAnnotation.from_name_error(e) from e\npydantic.errors.PydanticUndefinedAnnotation: name 'Potato' is not defined\n\nFor further information visit https://errors.pydantic.dev/2.9/u/undefined-annotation\n```\n</p>\n</details>\n\nAs to what the fix should be -- this looks like it is failing in the TypeAdapter calls (at least in my setup), though it would likely fail in otherplaces Is TypeAdapter expected to handle ForwardRefs? Will be doing some more debugging later, but we may not be able to fix this without Pydantic changes"
+    },
+    {
+      "external_message_id": "comment:2730486969",
+      "author": "@ashb",
+      "posted_at": "2025-03-17T18:32:13+00:00",
+      "body": "Most minimal repro case I can come up with:\n\n```python\nfrom __future__ import annotations\n\nfrom fastapi import FastAPI, Depends, Request\n\n\napp = FastAPI()\n\n\nclass Foo:\n    def __init__(self):\n        breakpoint()\n        ...\n\n    async def __call__(self, request: Request):\n        breakpoint()\n        return 123\n\n\n@app.get(\"/foobar\", dependencies=[Depends(Foo())])\ndef foo():\n    return \"hi\"\n```\n\nFast API version: 0.115.11\nPython version: Python 3.12.7\n"
+    },
+    {
+      "external_message_id": "comment:2741095581",
+      "author": "@yvallois",
+      "posted_at": "2025-03-20T16:51:05+00:00",
+      "body": "> Most minimal repro case I can come up with:\n> \n> from __future__ import annotations\n> \n> from fastapi import FastAPI, Depends, Request\n> \n> \n> app = FastAPI()\n> \n> \n> class Foo:\n>     def __init__(self):\n>         breakpoint()\n>         ...\n> \n>     async def __call__(self, request: Request):\n>         breakpoint()\n>         return 123\n> \n> \n> @app.get(\"/foobar\", dependencies=[Depends(Foo())])\n> def foo():\n>     return \"hi\"\n> Fast API version: 0.115.11 Python version: Python 3.12.7\n\nThis error seems different from the one shown by Kludex. In the case of kludex, the call to __globals__ doesn't return Potato because it's defined after the endpoint. In your case, Foo() has no __globals__ attribute and an empty dictionary is used to resolve the injection.\nsee: https://github.com/fastapi/fastapi/discussions/13485\n"
+    },
+    {
+      "external_message_id": "comment:3320214174",
+      "author": "@srcolinas",
+      "posted_at": "2025-09-22T17:02:26+00:00",
+      "body": "Are there any plans to fix the issue?"
+    },
+    {
+      "external_message_id": "comment:3830447571",
+      "author": "@bayoumi17m",
+      "posted_at": "2026-02-01T06:12:50+00:00",
+      "body": "I've explored the codebase, and although it seems #14557 and #14703 were associated with this issue to attempt to fix. I have some ideas on making the check a bit more robust so we can cover variations such as `typing.Annotated` or even type aliasing.\n\nIf there is interest, I can take a stab and open a PR in the next day or so?"
+    },
+    {
+      "external_message_id": "comment:4039873586",
+      "author": "@AhsanSheraz",
+      "posted_at": "2026-03-11T15:05:32+00:00",
+      "body": "I've opened PR #15096 with a fix for this issue.\n\n**Root cause:** When `from __future__ import annotations` is active, `Annotated[SomeClass, Depends(...)]` becomes a string. If `SomeClass` is defined after the route decorator, it's not available at decoration time, so the full `Annotated` string can't be resolved. FastAPI loses the `Depends` metadata and incorrectly treats the parameter as a query parameter.\n\n**Fix:** A lenient namespace evaluation strategy — when strict resolution fails, undefined names resolve to `Any`, preserving the `Annotated` structure so FastAPI can extract the `Depends` metadata. The lenient fallback only applies for `Depends` metadata; other metadata types (`Query`, `Body`, etc.) still use the existing resolution path since they need the actual type."
+    },
+    {
+      "external_message_id": "comment:4233882644",
+      "author": "@deeptireddy-lab",
+      "posted_at": "2026-04-13T04:36:38+00:00",
+      "body": "Severity: P2\nComponent: OpenAPI generation\nRepro steps: \nThe following code doesn't generate the correct OpenAPI json:\n\n```python\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Annotated\n\nfrom fastapi import Depends, FastAPI\n\napp = FastAPI()\n\n\ndef get_potato() -> Potato:\n    return Potato(color='red', size=10)\n\n\n@app.get('/')\nasync def read_root(potato: Annotated[Potato, Depends(get_potato)]):\n    return {'Hello': 'World'}\n\n\n@dataclass\nclass Potato:\n    color: str\n    size: int\n```\n\nDuplicates: #15234, #14952, #15300, #13056"
+    },
+    {
+      "external_message_id": "comment:4478023283",
+      "author": "@tiangolo",
+      "posted_at": "2026-05-18T13:13:20+00:00",
+      "body": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead. ☕ \n\nhttps://fastapi.tiangolo.com/contributing/#automated-code-and-ai"
+    }
+  ]
+}

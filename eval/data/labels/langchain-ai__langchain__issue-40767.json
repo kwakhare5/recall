@@ -1,0 +1,52 @@
+{
+  "slug": "langchain-ai__langchain__issue-40767",
+  "url": "https://github.com/langchain-ai/langchain/issues/40767",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:5544029403",
+      "claim": "PIIMiddleware with apply_to_output=True causes tool call arguments to be emptied to {} when consumed through stream_events version v3",
+      "lane": "pii middleware",
+      "status": "live",
+      "evidence_quote": "Instead the arguments of every tool call are blanked to `{}`, whether or not\nthey contain PII.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:5782592348",
+      "claim": "Proposed fix is to have _to_content_delta emit a shallow copy of block in the block-delta branch to prevent payload aliasing",
+      "lane": "streaming",
+      "status": "live",
+      "evidence_quote": "My proposed approach is to have `_to_content_delta` emit a shallow copy of `block` in the\n`block-delta` branch, so the payload never aliases the per-index accumulator that\n`_finalize_and_build_finish` reads.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:5875426831",
+      "claim": "Root cause identified in _compat_bridge.py where _to_block_delta_fields yields internal working dict without copying",
+      "lane": "compat bridge",
+      "status": "live",
+      "evidence_quote": "I investigated this issue and found the root cause: in `_compat_bridge.py`, `_to_block_delta_fields` yields the generator's internal working dict (`blocks[key][1]`) directly without copying.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:7749440282",
+      "claim": "Issue marked as resolved by richardscarrott in PR #41257",
+      "lane": "resolution",
+      "status": "live",
+      "evidence_quote": "@richardscarrott thank you for the fix in #41257. Marking this issue as resolved.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

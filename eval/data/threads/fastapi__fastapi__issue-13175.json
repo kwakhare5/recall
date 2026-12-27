@@ -1,0 +1,53 @@
+{
+  "slug": "fastapi__fastapi__issue-13175",
+  "url": "https://github.com/fastapi/fastapi/issues/13175",
+  "repo": "fastapi/fastapi",
+  "kind": "github_issue",
+  "title": "Duplicated OperationID when adding route with multiple methods",
+  "author": "@Kludex",
+  "date": "2025-01-08",
+  "messages": [
+    {
+      "external_message_id": "issue:2774724066",
+      "author": "@Kludex",
+      "posted_at": "2025-01-08T08:52:57+00:00",
+      "body": "### Discussed in https://github.com/fastapi/fastapi/discussions/8449\r\n\r\n<div type='discussions-op-text'>\r\n\r\n<sup>Originally posted by **bruchar1** March 30, 2022</sup>\r\n### First Check\r\n\r\n- [X] I added a very descriptive title to this issue.\r\n- [X] I used the GitHub search to find a similar issue and didn't find it.\r\n- [X] I searched the FastAPI documentation, with the integrated search.\r\n- [X] I already searched in Google \"How to X in FastAPI\" and didn't find any information.\r\n- [X] I already read and followed all the tutorial in the docs and didn't find an answer.\r\n- [X] I already checked if it is not related to FastAPI but to [Pydantic](https://github.com/samuelcolvin/pydantic).\r\n- [X] I already checked if it is not related to FastAPI but to [Swagger UI](https://github.com/swagger-api/swagger-ui).\r\n- [X] I already checked if it is not related to FastAPI but to [ReDoc](https://github.com/Redocly/redoc).\r\n\r\n### Commit to Help\r\n\r\n- [X] I commit to help with one of those options 👆\r\n\r\n### Example Code\r\n\r\n```python\r\nrouter.add_api_route(\r\n    \"/clear\",\r\n    clear,\r\n    methods=[\"POST\", \"DELETE\"]\r\n)\r\n```\r\n\r\n\r\n### Description\r\n\r\nSeems to be caused by #4650.\r\n\r\nThe new `generate_unique_id()` function uses `list(route.methods)[0].lower()` as suffix for the `operation_id`. Therefore, in my example, both post and delete endpoints get `_post` suffix for operation_id, causing it to no longer be unique.\r\n\r\nIt then issues a \"UserWarning: Duplicate Operation ID\"\r\n\r\n### Operating System\r\n\r\nWindows\r\n\r\n### Operating System Details\r\n\r\n_No response_\r\n\r\n### FastAPI Version\r\n\r\n0.75.0\r\n\r\n### Python Version\r\n\r\n3.10.2\r\n\r\n### Additional Context\r\n\r\n_No response_</div>"
+    },
+    {
+      "external_message_id": "comment:2577122921",
+      "author": "@Kludex",
+      "posted_at": "2025-01-08T08:55:07+00:00",
+      "body": "There's a PR already for it: https://github.com/fastapi/fastapi/pull/10694/"
+    },
+    {
+      "external_message_id": "comment:3119636892",
+      "author": "@YuriiMotov",
+      "posted_at": "2025-07-25T17:31:15+00:00",
+      "body": "There is also PR #4851 that aimed to solve this, but it was closed by Sebastian with the [comment](https://github.com/fastapi/fastapi/pull/4851#issuecomment-2294657832):\n\n> Using multiple methods for the same function is not actually supported. `@router.api_route()` is there as a semi-internal utility, and because Starlette supports multiple methods, the interface is there. But the official way to do it in FastAPI and have all the FastAPI features (including the automatic OpenAPI integration, with operation IDs) is by using the dedicated methods, like `app.post()`, `app.get()`, etc.\n\nIf we agree that `.api_route()` and `.add_api_route()` methods are semi-internal and shouldn't be used by user, we should probably turn them into private methods (add deprecation warning)?\n\n```py\ndef add_route(...):\n    warnings.warn(\n        \"This method is deprecated and will be removed in a future version. \"\n        \"Please use `.get()`, `.post()`, etc.. methods instead.\",\n        DeprecationWarning,\n    )\n    self._add_route(...)\n```\n\nAt the same time `.add_api_route()` method might be useful in case user doesn't want to use decorator style to add routes.\nFor `.add_api_route()` I suggest we deprecate `methods` parameter and add `method` instead.\n\nWhat do you think of this?\n\n**UPD:** there are actually 4 methods we need to consider:\n* `route` - decorator inherited from Starlette, deprecated\n* `add_route` - inherited from Starlette, used by FastAPI internally\n* `api_route` - path decorator similar to `.get()` but accepts `methods` parameter\n* `add_api_route` - alternative approach to add path without decorator \n"
+    },
+    {
+      "external_message_id": "comment:3304774763",
+      "author": "@Ark-kun",
+      "posted_at": "2025-09-17T22:48:09+00:00",
+      "body": "I've seen `@api_route` suggested in this repo when you need to work with generic Requests (e.g. you want to create a proxy)."
+    },
+    {
+      "external_message_id": "comment:3957973715",
+      "author": "@xXMrNidaXx",
+      "posted_at": "2026-02-25T09:35:15+00:00",
+      "body": "Duplicate OperationID with multiple methods is an OpenAPI spec quirk.\n\n**Fix - explicit operation_id:**\n```python\n@app.api_route('/items', methods=['GET', 'POST'])\nasync def items_handler():\n    pass\n\n# Instead, use separate routes with explicit IDs:\n@app.get('/items', operation_id='get_items')\nasync def get_items():\n    pass\n\n@app.post('/items', operation_id='create_item')\nasync def create_item():\n    pass\n```\n\n**Or generate unique IDs:**\n```python\ndef generate_unique_id(route):\n    return f'{route.methods}_{route.path}'.replace('/', '_')\n\napp = FastAPI(generate_unique_id_function=generate_unique_id)\n```\n\n**For existing multi-method routes:**\n```python\nfrom fastapi import APIRouter\n\nrouter = APIRouter()\n\n@router.api_route(\n    '/items',\n    methods=['GET', 'POST'],\n    name='items_multi',\n    operation_id='items_get_or_create'  # Single ID for both\n)\nasync def items():\n    pass\n```\n\nOpenAPI requires unique operationIds - FastAPI auto-generates them but collides on multi-method routes.\n\n---\n\n🔧 **Building APIs?** We're hiring at RevolutionAI:\nhttps://www.revolutionai.io/find-work\n\nProduction AI projects • Great rates 💼"
+    },
+    {
+      "external_message_id": "comment:4089803738",
+      "author": "@themavik",
+      "posted_at": "2026-03-19T12:30:04+00:00",
+      "body": "Fix in #15164."
+    },
+    {
+      "external_message_id": "comment:4478027343",
+      "author": "@tiangolo",
+      "posted_at": "2026-05-18T13:13:45+00:00",
+      "body": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead. ☕ \n\nhttps://fastapi.tiangolo.com/contributing/#automated-code-and-ai"
+    }
+  ]
+}

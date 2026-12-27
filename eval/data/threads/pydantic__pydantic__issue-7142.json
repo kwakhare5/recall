@@ -1,0 +1,89 @@
+{
+  "slug": "pydantic__pydantic__issue-7142",
+  "url": "https://github.com/pydantic/pydantic/issues/7142",
+  "repo": "pydantic/pydantic",
+  "kind": "github_issue",
+  "title": "'self' passed to function decorated with @model_validator(mode=\"after\") does not include PrivateAttr",
+  "author": "@RS-Credentive",
+  "date": "2023-08-16",
+  "messages": [
+    {
+      "external_message_id": "issue:1853171756",
+      "author": "@RS-Credentive",
+      "posted_at": "2023-08-16T12:46:29+00:00",
+      "body": "### Initial Checks\n\n- [X] I confirm that I'm using Pydantic V2\n\n### Description\n\nRelated to #7083 \r\n\r\nI believe this is the root of the failure, but I have not been able to figure out why it is occurring. I am providing a simpler code example to illustrate the problem:\r\n\r\nOutput of the code is:\r\n\r\n```\r\nCreating PrivateBase\r\ndumping PrivateBase values - should be empty\r\nPrinting _private:\r\nself._private is empty\r\nCreating PrivateSub\r\nCalling dump_private_attr from a validator\r\nPrinting _private:\r\nself._private is empty\r\ndumping PrivateSub values - should be 'PrivateSub'\r\nPrinting _private:\r\nPrivateSub\r\n```\r\n\n\n### Example Code\n\n```Python\nfrom __future__ import annotations\r\n\r\nfrom pydantic import BaseModel, PrivateAttr, model_validator\r\n\r\nfrom typing import Any\r\n\r\n\r\nclass PrivateBase(BaseModel):\r\n    _private: list[str] = PrivateAttr(default=[])\r\n\r\n    def dump_private_attrs(self) -> PrivateBase:\r\n        print(\"Printing _private:\")\r\n        if len(self._private) < 1:\r\n            print(\"self._private is empty\")\r\n        for attr in self._private:\r\n            print(attr)\r\n        return self\r\n\r\n\r\nclass PrivateSub(PrivateBase):\r\n    def __init__(self, **data: Any):\r\n        super().__init__(**data)\r\n        self._private.append(\"PrivateSub\")\r\n\r\n    @model_validator(mode=\"after\")\r\n    def validator_dump_private(self) -> PrivateSub:\r\n        print(\"Calling dump_private_attr from a validator\")\r\n        self.dump_private_attrs()\r\n        return self\r\n\r\n\r\nprint(\"Creating PrivateBase\")\r\nbase = PrivateBase()\r\nprint(\"dumping PrivateBase values - should be empty\")\r\nbase.dump_private_attrs()\r\n\r\nprint(\"Creating PrivateSub\")\r\nsub = PrivateSub()\r\nprint(\"dumping PrivateSub values - should be 'PrivateSub'\")\r\nsub.dump_private_attrs()\n```\n\n\n### Python, Pydantic & OS Version\n\n```Text\npydantic version: 2.1.1\r\n        pydantic-core version: 2.4.0\r\n          pydantic-core build: profile=release pgo=false mimalloc=true\r\n                 install path: /home/vscode/.local/lib/python3.11/site-packages/pydantic\r\n               python version: 3.11.4 (main, Jun  7 2023, 19:03:45) [GCC 10.2.1 20210110]\r\n                     platform: Linux-5.15.49-linuxkit-pr-aarch64-with-glibc2.31\r\n     optional deps. installed: ['email-validator', 'typing-extensions']\n```\n\n\nSelected Assignee: @hramezani"
+    },
+    {
+      "external_message_id": "comment:1680556303",
+      "author": "@RS-Credentive",
+      "posted_at": "2023-08-16T12:57:17+00:00",
+      "body": "A clue here, but I'm not sure why private attributes are in \"model_post_init\" instead of \"`__init__`\". Is that intentional?\r\n\r\nhttps://github.com/pydantic/pydantic/blob/0454fabbc116ea78df0e29756a122cdbeba631d8/pydantic/_internal/_model_construction.py#L115"
+    },
+    {
+      "external_message_id": "comment:1681396357",
+      "author": "@dmontagu",
+      "posted_at": "2023-08-16T23:32:17+00:00",
+      "body": "I think the reason was that adding complexity to `__init__` would have performance implications for everything, whereas adding a `model_post_init` is a way to more easily make it so that there is no performance overhead for models that don't require the function.\r\n\r\nI wouldn't be surprised if there was a way to make this all work with just a single `__init__` and not have performance overhead for models without private attributes, but I'm not sure. @samuelcolvin might have more insight into why the `model_post_init` function is necessary."
+    },
+    {
+      "external_message_id": "comment:1681397686",
+      "author": "@dmontagu",
+      "posted_at": "2023-08-16T23:34:20+00:00",
+      "body": "CC @adriangb — interested if you have any idea about if there's a way to get private attributes to be accessible from an `@model_validator(mode='after')` given that private attributes get initialized after the call to `__init__`. I'm not sure how much of a problem it would be to use a modified `__init__`.\r\n\r\nIn general, I'd guess that a PR fixing this would be welcome if it didn't add overhead for non-users, and didn't introduce breaking changes. But I would guess that might be hard."
+    },
+    {
+      "external_message_id": "comment:1681949272",
+      "author": "@RS-Credentive",
+      "posted_at": "2023-08-17T09:31:52+00:00",
+      "body": "> I think the reason was that adding complexity to `__init__` would have performance implications for everything, whereas adding a `model_post_init` is a way to more easily make it so that there is no performance overhead for models that don't require the function.\r\n\r\nWould there still be a performance hit if no private attributes were defined on a model? \r\n\r\nI will look into model_post_init for my use case. I assumed the validation would have been completed before model_post_init fired, but I might be wrong."
+    },
+    {
+      "external_message_id": "comment:1681983547",
+      "author": "@RS-Credentive",
+      "posted_at": "2023-08-17T09:50:24+00:00",
+      "body": "My ultimate goal is to do something similar to Validation Context here, but I don't want allowed values to be passed at run time. I want them to be defined on the model. This will allow me to create subclasses that include validation info in private attributes - which will make it very easy for third-party developers to define their own subclasses with validation info. For full context, my ultimate goal is something like this: https://github.com/RS-Credentive/oscal-pydantic/blob/oscal-pydantic-v2/src/oscal_pydantic/core/properties.py\r\n\r\nThe BaseProperty defines the basic model fields and some core constraints on them, and then subclasses allow you to specify different types of properties with different validation rules for different purposes. The validation rules in the standard I am following, [OSCAL](https://pages.nist.gov/OSCAL/), get pretty hairy. \r\n\r\nPossibly the reason it's not working is that you didn't intend private attributes to be used this way, but it makes sense to me that private attributes are a good way to include metadata in the models that is not intended to be user-facing."
+    },
+    {
+      "external_message_id": "comment:1682228870",
+      "author": "@RS-Credentive",
+      "posted_at": "2023-08-17T12:49:07+00:00",
+      "body": "After a bunch of debugging, I have a theory about what is failing.\r\n\r\nWhen I create a subclass with a validator and then call `super().__init__()` from the subclass, the validator function is being passed in to the superclass as `__pydantic_validator__`. Since the superclass is generic and doesn't define the right values for the private attributes, the validator is failing. However, pydantic doesn't try the validator again within the context of the subclass; it just raises the error up the stack. \r\n\r\nEssentially, the subclass validator is failing in the superclass, and the exception is not being handled within the subclass, but is just raised up again.\r\n\r\nIt's not so much that the validator cannot see the private attributes defined in the subclass, but more that the validator of the subclass is not even being called because an exception is raised in the Superclass.\r\n\r\nDoes my explanation make sense?\r\n\r\nOf course, this may be the intended behavior. I might expect that the validator would be associated with the subclass, and that if I call `super().__init()`, the validator would be ignored in the context of the superclass (which might have its own validator). I think this would fix the problem, but I would welcome any corrections or feedback."
+    },
+    {
+      "external_message_id": "comment:1682338362",
+      "author": "@RS-Credentive",
+      "posted_at": "2023-08-17T13:58:24+00:00",
+      "body": "Definitely inelegant, but I was able to pass a type argument into a validation function (not decorated), and then add this to the function:\r\n\r\n```\r\n            if type(self) == calling_type:\r\n                raise ValueError(\r\n                    self.print_validation_errors(\r\n                        validation_errors=self.validation_errors()\r\n                    )\r\n                )\r\n            else:\r\n                # This may be called from a subclass. If so, return control up\r\n                return self\r\n```\r\n\r\nat each layer of validation, the function adds to an error list, and then checks to see if the validation function is being currently executed by the original caller.  If not, it passes control up the chain. If there are still errors when the original caller executes the function, then the error is raised.\r\n\r\nI'm sure there's a better way, but that was something that helped me."
+    },
+    {
+      "external_message_id": "comment:1683866955",
+      "author": "@RS-Credentive",
+      "posted_at": "2023-08-18T12:44:43+00:00",
+      "body": "I have recorded a screenshare that highlights the issue, I think (about 90 seconds):\r\n\r\nhttps://vimeo.com/855705403/0a2511aa10\r\n\r\nBasically, the validator is being called during the `super().__init__()` instead of the subclasses own `__init__`\r\n\r\nNote that I have changed the code slightly from what I posted to the original issue - see code listing below.\r\n\r\nLet me know if I should open a new issue for this.\r\n\r\n```py\r\nclass PrivateBase(BaseModel):\r\n    _private: list[str] = PrivateAttr(default=[])\r\n\r\n    def dump_private_attrs(self) -> typing.Self:\r\n        print(\"Printing _private:\")\r\n        if len(self._private) < 1:\r\n            print(\"self._private believes it is a \" + str(type(self)))\r\n            print(\"self._private is empty\")\r\n        for attr in self._private:\r\n            print(attr)\r\n        return self\r\n\r\n    @model_validator(mode=\"after\")\r\n    def dump_from_validator(self) -> typing.Self:\r\n        print(\"dump called from validator\")\r\n        return self.dump_private_attrs()\r\n\r\n\r\nclass PrivateSub(PrivateBase):\r\n    def __init__(self, **data: typing.Any):\r\n        super().__init__(**data)\r\n        self._private.append(\"PrivateSub\")\r\n\r\n\r\nprint(\"Creating PrivateBase\")\r\nbase = PrivateBase()\r\nprint(\"dumping PrivateBase values - should be empty\")\r\nbase.dump_private_attrs()\r\n\r\nprint(\"Creating PrivateSub\")\r\nsub = PrivateSub()\r\nprint(\"dumping PrivateSub values - should be 'PrivateSub'\")\r\nsub.dump_private_attrs()\r\n```"
+    },
+    {
+      "external_message_id": "comment:2225093619",
+      "author": "@martinezpl",
+      "posted_at": "2024-07-12T08:35:09+00:00",
+      "body": "This is ridiculous"
+    },
+    {
+      "external_message_id": "comment:2225128294",
+      "author": "@RS-Credentive",
+      "posted_at": "2024-07-12T08:54:05+00:00",
+      "body": "Agreed. I have stopped using pydantic for new projects because of issues like this. "
+    },
+    {
+      "external_message_id": "comment:2278754096",
+      "author": "@axelmukwena",
+      "posted_at": "2024-08-09T21:03:52+00:00",
+      "body": "Having this same issue!"
+    },
+    {
+      "external_message_id": "comment:8074659073",
+      "author": "@Viicos",
+      "posted_at": "2026-12-25T19:31:53+00:00",
+      "body": "> My ultimate goal is to do something similar to Validation Context here, but I don't want allowed values to be passed at run time. I want them to be defined on the model. This will allow me to create subclasses that include validation info in private attributes - which will make it very easy for third-party developers to define their own subclasses with validation info. For full context, my ultimate goal is something like this: https://github.com/RS-Credentive/oscal-pydantic/blob/oscal-pydantic-v2/src/oscal_pydantic/core/properties.py\n\nI think we are facing an XY problem here. If you want per-model class context, there's no reason to use private attributes (which lives at the instance level, so should only be used if values differ per-instance). Instead, using class variables seem to be better suited to me:\n\n```python\nclass Base(BaseModel):\n    allowed: ClassVar[list[str]] = []\n    value: str\n\n    @model_validator(mode='after')\n    def check(self) -> Self:\n        if self.value not in self.allowed:\n            raise ValueError(f'{self.value!r} is not allowed')\n        return self\n\n\n  class Sub(Base):\n    allowed: ClassVar[list[str]] = ['x']\n\n\n  Sub(value='x')  # OK\n```\n\nThe order/behavior seen in the `__init__()` override is expected to me: calling `super().__init__()` (i.e. `BaseModel.__init__()`) delegates to validating the model. Private attributes are meant to be instantiated after validation. So if they are tweaked before calling `super().__init__()`, they won't be initialized yet. If they are tweaked after, it is expected for any validator (including _after_ ones) to have been executed already.\n\nI know this is old, but if any other user was looking for this issue to be fixed, please open a new issue to discuss (with an explanation of what you are trying to achieve to avoid XY problems again)."
+    }
+  ]
+}

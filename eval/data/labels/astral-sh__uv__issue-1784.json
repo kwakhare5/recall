@@ -1,0 +1,30 @@
+{
+  "slug": "astral-sh__uv__issue-1784",
+  "url": "https://github.com/astral-sh/uv/issues/1784",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2145316226",
+      "claim": "virtualenv style environments register a new meta_path importer which makes import statements slower",
+      "lane": "venv",
+      "status": "live",
+      "evidence_quote": "The latter registers a new `meta_path` importer which I don't really want in my envs (it makes every import statement a little bit slower).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:7181878603",
+      "claim": "The issue was fixed by #22096 in version 0.13.0 for new venvs on Python 3.10+",
+      "lane": "venv",
+      "status": "live",
+      "evidence_quote": "Fixed by #22096 in 0.13.0 for new venvs on Python 3.10+.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "slug": "astral-sh__uv__issue-17441",
+  "url": "https://github.com/astral-sh/uv/issues/17441",
+  "repo": "astral-sh/uv",
+  "kind": "github_issue",
+  "title": "Using local file for highest resolution, package index for lowest-direct",
+  "author": "@khoover",
+  "date": "2026-01-13",
+  "messages": [
+    {
+      "external_message_id": "issue:3809872596",
+      "author": "@khoover",
+      "posted_at": "2026-01-13T17:37:31+00:00",
+      "body": "### Summary\n\nWhen writing libraries, we often want to test using both `uv lock --resolution lowest-direct` and `uv lock --resolution highest -U`, to ensure declared minimums are accurate and that we don't break on the newest stuff. One problem is that in a monorepo environment, `--resolution highest -U` won't actually pick up the true latest version, which would actually require a file-path source. The other problem is we don't want to `override-dependencies` the package to the file path, because then `--resolution lowest-direct` won't actually use the published version we set as minimum.\n\nWhat I'm looking for is some way of having `lowest-direct` pull the specified minimum version from a packaging index still, but for `highest` to use the local relative path. Either that, or something I can add to the `uv lock --resolution highest` invocation that will have the lockfile point to the local path instead of the latest published version.\n\nNote: I suppose one alternative is making use of prerelease versions, but that still leaves a gap if two libraries get modified in the same PR; can make that prohibited, but it is an annoyance.\n\n### Example\n\n_No response_"
+    },
+    {
+      "external_message_id": "comment:3746605672",
+      "author": "@zanieb",
+      "posted_at": "2026-01-13T21:13:59+00:00",
+      "body": "I think you just want to use `--no-sources` for the lowest-direct case and have a path (or workspace) dependency otherwise, does that make sense?"
+    },
+    {
+      "external_message_id": "comment:3746609673",
+      "author": "@khoover",
+      "posted_at": "2026-01-13T21:15:16+00:00",
+      "body": "Huh. Yeah, that would do it."
+    },
+    {
+      "external_message_id": "comment:3750070618",
+      "author": "@khoover",
+      "posted_at": "2026-01-14T15:22:09+00:00",
+      "body": "Actually, not fully. These libraries depend on PyTorch, where we need the custom source for getting the right wheels (although we may be fine with the default wheel that goes on PyPI, I'll try some stuff). So it's closer to \"`--no-sources` for specific packages\"."
+    },
+    {
+      "external_message_id": "comment:3750427641",
+      "author": "@zanieb",
+      "posted_at": "2026-01-14T16:32:51+00:00",
+      "body": "Somewhat related to https://github.com/astral-sh/uv/issues/7945\n\nYeah I think you need `--no-sources-package <name>` or better, `--no-sources-local`"
+    },
+    {
+      "external_message_id": "comment:7847923554",
+      "author": "@zaniebot",
+      "posted_at": "2026-12-18T17:18:45+00:00",
+      "body": "It looks like this was addressed in [#14910](https://github.com/astral-sh/uv/pull/14910).\n\nIf this issue has been closed in error, please let us know!"
+    }
+  ]
+}

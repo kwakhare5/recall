@@ -1,0 +1,63 @@
+{
+  "slug": "vercel__next.js__issue-97898",
+  "url": "https://github.com/vercel/next.js/issues/97898",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:5250008886",
+      "claim": "clicking a Link to a route that calls redirect() never navigates when that route builds as a dynamic route under cacheComponents",
+      "lane": "redirects",
+      "status": "live",
+      "evidence_quote": "clicking a `<Link>` to a route that calls `redirect()` never navigates when that route builds as `ƒ (Dynamic)`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:5250008886",
+      "claim": "the client-navigation redirect loop was fixed by PR 99600 which shipped in Next.js 16.4.0",
+      "lane": "redirects",
+      "status": "live",
+      "evidence_quote": "The client-navigation redirect loop was fixed by [#99600](https://github.com/vercel/next.js/pull/99600), which shipped in Next.js 16.4.0.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:5492137420",
+      "claim": "client-side navigation into a redirect on a dynamic route depends on prefetch status and can crash with React error 310",
+      "lane": "linking and navigating",
+      "status": "live",
+      "evidence_quote": "Minified React error #310   (rendered more hooks than during the previous render)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:5913075753",
+      "claim": "notFound() inside layout or page under instant equals false causes the same unbounded render loop",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "Same unbounded render loop here with `notFound()` instead of `redirect()`, so it looks like it affects the HTTP access fallbacks in general, not just redirects.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:5960377732",
+      "claim": "the issue is confirmed fixed on canary via PR 99600",
+      "lane": "redirects",
+      "status": "live",
+      "evidence_quote": "Confirming this is now fixed on canary as of #99600, which includes https://github.com/react/react/pull/37739",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

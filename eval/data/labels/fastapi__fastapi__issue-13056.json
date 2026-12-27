@@ -1,0 +1,63 @@
+{
+  "slug": "fastapi__fastapi__issue-13056",
+  "url": "https://github.com/fastapi/fastapi/issues/13056",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2729953389",
+      "claim": "Using from __future__ import annotations with Annotated and a class defined later in the file generates incorrect OpenAPI json in FastAPI.",
+      "lane": "openapi",
+      "status": "live",
+      "evidence_quote": "The following code doesn't generate the correct OpenAPI json:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2543919334",
+      "claim": "Fastapi needs to implement its own forward annotation evaluation logic and a rebuild pattern for such use cases.",
+      "lane": "dependencies",
+      "status": "live",
+      "evidence_quote": "Probably FastAPI needs to implement its own forward annotation evaluation logic, and perhaps a \"rebuild\" pattern for such use cases.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2558551722",
+      "claim": "typing_extensions.get_annotations can solve most of the complicated logic.",
+      "lane": "annotations",
+      "status": "live",
+      "evidence_quote": "there's a function already part of the standard library that solves most of the complicated logic: https://typing-extensions.readthedocs.io/en/latest/index.html#typing_extensions.get_annotations.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:4039873586",
+      "claim": "PR #15096 was opened with a fix for the forward reference annotation issue with Depends.",
+      "lane": "dependencies",
+      "status": "live",
+      "evidence_quote": "I've opened PR #15096 with a fix for this issue.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:4478023283",
+      "claim": "The issue is tracked internally and the GitHub issue is closed to prevent automated AI generated PRs.",
+      "lane": "workflow",
+      "status": "live",
+      "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

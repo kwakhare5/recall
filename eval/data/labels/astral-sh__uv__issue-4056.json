@@ -1,0 +1,41 @@
+{
+  "slug": "astral-sh__uv__issue-4056",
+  "url": "https://github.com/astral-sh/uv/issues/4056",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2336465422",
+      "claim": "uv version 0.2.6 makes calls to keyring that differ from pip on Linux, specifically including the package name and omitting the port in certain invocations.",
+      "lane": "keyring",
+      "status": "live",
+      "evidence_quote": "I have noticed a difference in the calls to `keyring` between `pip` and `uv` version 0.2.6 on Linux.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2150688145",
+      "claim": "uv's authentication is implemented as client middleware that does not know if a request is for a package on an index versus a generic URL.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "Our authentication is implemented as client middleware and it doesn't know that this request is for a package on an index, it just has a URL.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2775920127",
+      "claim": "Pull request #12651 causes uv to check for keyring credentials for the index URL instead of the package URL.",
+      "lane": "keyring",
+      "status": "live",
+      "evidence_quote": "#12651 causes uv to check for keyring credentials for the index URL instead of the package URL, but it doesn't address the issue you've raised about excluding the port, which will need further investigation.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

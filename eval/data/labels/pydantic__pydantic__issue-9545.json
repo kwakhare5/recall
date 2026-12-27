@@ -1,0 +1,85 @@
+{
+  "slug": "pydantic__pydantic__issue-9545",
+  "url": "https://github.com/pydantic/pydantic/issues/9545",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "comment:3453366822",
+      "claim": "A minimal validation example does not work starting with a depth equal to 256.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "Here is a minimal example, it does not work starting with depth equal to 256:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:3453366822",
+      "claim": "A snippet with a discriminated union hangs with depth starting at 128 during serialization.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "While searching for it, I also found the following snippet that hangs for no reason, with the depth starting at 128:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:6241789522",
+      "claim": "Serialization behavior changed so that it no longer hangs and instead fails fast with a circular reference error.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "Behavior has changed since the last report. It no longer hangs, it now fails fast with:\n\nValueError: Circular reference detected (depth exceeded)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:6241789522",
+      "claim": "Two separate false positives exist for validation and serialization triggered by deeply nested acyclic structures.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "So there are two separate false positives here, one on validation (`recursion_loop`) and one on serialization (`Circular reference detected`), both triggered by deeply nested but fully acyclic structures. Neither input has a real cycle.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:6534634409",
+      "claim": "The false cyclic reference reports come from the recursion guard fixed depth limit in pydantic-core.",
+      "lane": "core",
+      "status": "live",
+      "evidence_quote": "The false 'cyclic reference' reports come from the recursion guard's fixed depth limit in pydantic-core (about 256 for validation, about 128 for serialization).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:6549041828",
+      "claim": "A proper error will be raised via pull request 14164.",
+      "lane": "error handling",
+      "status": "live",
+      "evidence_quote": "Thanks for the investigation, a proper error will be raised with https://github.com/pydantic/pydantic/pull/14164.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:7096812408",
+      "claim": "A new issue was opened to track recursion guard options.",
+      "lane": "recursion guard",
+      "status": "live",
+      "evidence_quote": "I opened https://github.com/pydantic/pydantic/issues/14381 to track this.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "slug": "langchain-ai__langchain__issue-40492",
+  "url": "https://github.com/langchain-ai/langchain/issues/40492",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "comment:5693992598",
+      "claim": "Confirmed the offline reproduction against langchain==1.4.0 where the control prints False and the jump_to tools middleware makes the rejected tool execute.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "I confirmed the offline repro against `langchain==1.4.0`: the control prints `False`, while adding the documented `jump_to=\"tools\"` middleware makes the rejected tool execute (`True`).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:5710448901",
+      "claim": "Traced the issue tolibs/langchain_v1/langchain/agents/factory.py where _resolve_jump resolves jump_to tools to a bare tools edge bypassing the execution filter.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "I looked into this and can confirm the bypass — traced it to a specific interaction in `libs/langchain_v1/langchain/agents/factory.py`, not `human_in_the_loop.py` itself.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:5870950470",
+      "claim": "Locally verified the fix for the HITL test file passing 55 tests and the broader agent unit suite passing 1086 tests.",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "Local verification passes formatting, Ruff, mypy, the full HITL test file (55 passed), and the broader agent unit suite (1086 passed, 7 skipped).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

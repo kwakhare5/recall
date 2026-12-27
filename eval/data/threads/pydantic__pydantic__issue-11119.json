@@ -1,0 +1,65 @@
+{
+  "slug": "pydantic__pydantic__issue-11119",
+  "url": "https://github.com/pydantic/pydantic/issues/11119",
+  "repo": "pydantic/pydantic",
+  "kind": "github_issue",
+  "title": "Fields marked as `Final` with a default value shouldn't be considered as class variables",
+  "author": "@Viicos",
+  "date": "2024-12-15",
+  "messages": [
+    {
+      "external_message_id": "issue:2740800088",
+      "author": "@Viicos",
+      "posted_at": "2024-12-15T18:08:47+00:00",
+      "body": "### Initial Checks\n\n- [X] I confirm that I'm using Pydantic V2\n\n### Description\n\nCurrently:\n\n```python\nfrom typing import Final\n\nfrom pydantic import BaseModel\n\nclass Model(BaseModel):\n    a: Final[int]\n    b: Final[int] = 1\n\nModel.model_fields.keys()\n#> dict_keys(['a'])\nModel.__class_vars__\n#> {'b'}\n```\n\nInstead, we should follow [the typing specification update from this year](https://github.com/python/typing/pull/1669), i.e. final fields with a default value are still considered as fields, and not as class variables. I'll also note that the behavior is broken when using `Annotated` (i.e. using `Annotated[Final[int], ...] = 1` is not considered a class variable).\n\nTODO:\n- [x] Add a deprecation/user warning when a final field with a default value is used. The warning should tell the user to explicitly use `ClassVar`.\n  - https://github.com/pydantic/pydantic/pull/11168 \n- [x] In V3, change the behavior, and update the mypy plugin as necessary. There's also a TODO in `FieldInfo.from_annotated_attribute()`: if the `Final` qualifier is used as is (without an explicit type), we should try our best to infer the type from the default (if any). If the assignment is _not_ a `FieldInfo` instance, it is the default value and we can simply do `type(assignment)`. Else, if the final `FieldInfo` instance has a `default`, apply the same. If it has a `default_factory`, we should try our best but let's not complicate things to much: if the default factory is a type (e.g. `dict`, `list`, that when called results in an \"empty\" instance), use it as the type. Else, infer the type as `Any`.\n\ncrossref https://github.com/pydantic/pydantic/issues/10474#issuecomment-2478666651, https://github.com/pydantic/pydantic/pull/2768#issuecomment-2027592572, https://github.com/pydantic/pydantic/issues/9904.\n\n### Example Code\n\n_No response_\n\n### Python, Pydantic & OS Version\n\n```Text\n2.10\n```\n"
+    },
+    {
+      "external_message_id": "comment:3000425988",
+      "author": "@chludwig-haufe",
+      "posted_at": "2025-06-24T13:07:29+00:00",
+      "body": "I am a bit confused regarding the handling of `Final` fields:\n* This ticket here (and, in particular, its label `v3`) indicates to me that a change of behavior is intended only for the next major release. In other words, Final fields should still be inferred to be class variables.\n* This impression is reinforced by #11121 that was merged half a year ago.\n* However, after I upgraded pydantic in a library testbed of mine from 2.9.2 to the current 2.11.7 I got test failures because access to a final class variable (declared as `Final[string.Template]`) suddenly returned a `ModelPrivateAttr` instead of the expected `Template`. Changing the declaration to `ClassVar[string.Template]` fixed the error.\n\nI didn't see any relevant change mentioned in the release notes. \n\nIf you consider this change a bug that should be fixed, then I can, of course, open a separate issue and prepare a small example."
+    },
+    {
+      "external_message_id": "comment:3000611247",
+      "author": "@Viicos",
+      "posted_at": "2025-06-24T13:56:25+00:00",
+      "body": "> In other words, Final fields should still be inferred to be class variables.\n\nfinal fields *with default values*  should still be inferred to be class variables _in v2.x_ yes, to avoid breaking changes.\n\n> * However, after I upgraded pydantic in a library testbed of mine from 2.9.2 to the current 2.11.7 I got test failures because access to a final class variable (declared as `Final[string.Template]`) suddenly returned a `ModelPrivateAttr` instead of the expected `Template`. Changing the declaration to `ClassVar[string.Template]` fixed the error.\n\nAre you maybe experiencing the same issue as described in the Addendum [here](https://github.com/pydantic/pydantic/releases/tag/v2.11.0b1)? If not, do you happen to be using `Annotated` as well (e.g. `Annotated[Final[int], ...] = 1`)?"
+    },
+    {
+      "external_message_id": "comment:3000644579",
+      "author": "@chludwig-haufe",
+      "posted_at": "2025-06-24T14:03:50+00:00",
+      "body": "You are right, I missed the Addendum – my class variable starts with an underscore. Then it's know and intended behavior.\n\nThanks for the clarification and sorry for the noise!"
+    },
+    {
+      "external_message_id": "comment:4593282200",
+      "author": "@sanmai-NL",
+      "posted_at": "2026-06-01T13:59:08+00:00",
+      "body": "@chludwig-haufe Can this be closed then?"
+    },
+    {
+      "external_message_id": "comment:4593577983",
+      "author": "@chludwig-haufe",
+      "posted_at": "2026-06-01T14:33:56+00:00",
+      "body": "I didn’t open this issue, and I cannot speak for @Viicos.  I merely commented because of a misunderstanding on my part.\r\n\r\nThat said, I have no objections if you want to close it.\r\n\r\n\r\nFrom: Sander Maijers ***@***.***>\r\nReply to: pydantic/pydantic ***@***.***>\r\nDate: Monday, 1. June 2026 at 15:59\r\nTo: pydantic/pydantic ***@***.***>\r\nCc: \"Ludwig, Christoph\" ***@***.***>, Mention ***@***.***>\r\nSubject: Re: [pydantic/pydantic] Fields marked as `Final` with a default value shouldn't be considered as class variables (Issue #11119)\r\n\r\n[Image removed by sender.]sanmai-NL left a comment (pydantic/pydantic#11119)<https://github.com/pydantic/pydantic/issues/11119#issuecomment-4593282200>\r\n\r\n@chludwig-haufe<https://github.com/chludwig-haufe> Can this be closed then?\r\n\r\n—\r\nReply to this email directly, view it on GitHub<https://github.com/pydantic/pydantic/issues/11119?email_source=notifications&email_token=ABCP72MESVRS6I6IH56HNOT45WD4JA5CNFSNUABFM5UWIORPF5TWS5BNNB2WEL2JONZXKZKDN5WW2ZLOOQXTINJZGMZDQMRSGAYKM4TFMFZW63VHNVSW45DJN5XKKZLWMVXHJLDGN5XXIZLSL5RWY2LDNM#issuecomment-4593282200>, or unsubscribe<https://github.com/notifications/unsubscribe-auth/ABCP72M337MW2MXHKUIZD2345WD4JAVCNFSM6AAAAACZVT7MJOVHI2DSMVQWIX3LMV43OSLTON2WKQ3PNVWWK3TUHM2DKOJTGI4DEMRQGA>.\r\nTriage notifications, keep track of coding agent tasks and review pull requests on the go with GitHub Mobile for iOS<https://github.com/notifications/mobile/ios/ABCP72MPMOAQDAAY46NMQLL45WD4JA5CNFSNUABFM5UWIORPF5TWS5BNNB2WEL2JONZXKZKDN5WW2ZLOOQXTINJZGMZDQMRSGAYKM4TFMFZW63VHNVSW45DJN5XKKZLWMVXHJKTGN5XXIZLSL5UW64Y> and Android<https://github.com/notifications/mobile/android/ABCP72JW3GRJLMT52MJI2CD45WD4JA5CNFSNUABFM5UWIORPF5TWS5BNNB2WEL2JONZXKZKDN5WW2ZLOOQXTINJZGMZDQMRSGAYKM4TFMFZW63VHNVSW45DJN5XKKZLWMVXHJLTGN5XXIZLSL5QW4ZDSN5UWI>. Download it today!\r\nYou are receiving this because you were mentioned.Message ID: ***@***.***>\r\n"
+    },
+    {
+      "external_message_id": "comment:4593695314",
+      "author": "@Viicos",
+      "posted_at": "2026-06-01T14:46:59+00:00",
+      "body": "@sanmai-NL why would it be closed? The issue is still relevant, it is describing a planned behavior change for v3."
+    },
+    {
+      "external_message_id": "comment:4602029179",
+      "author": "@sanmai-NL",
+      "posted_at": "2026-06-02T11:41:45+00:00",
+      "body": "@Viicos I misread that @chludwig-haufe opened this issue."
+    },
+    {
+      "external_message_id": "comment:6544471789",
+      "author": "@Viicos",
+      "posted_at": "2026-10-31T14:09:51+00:00",
+      "body": "https://github.com/pydantic/pydantic/pull/14158 removed the deprecated behavior, and https://github.com/pydantic/pydantic/pull/14159 infers the type from the default is using a bare `Final` qualifier."
+    }
+  ]
+}

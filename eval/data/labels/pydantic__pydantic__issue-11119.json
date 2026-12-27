@@ -1,0 +1,41 @@
+{
+  "slug": "pydantic__pydantic__issue-11119",
+  "url": "https://github.com/pydantic/pydantic/issues/11119",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2740800088",
+      "claim": "Final fields with default values should follow the typing spec update and not be considered class variables in V3.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "Instead, we should follow [the typing specification update from this year](https://github.com/python/typing/pull/1669), i.e. final fields with a default value are still considered as fields, and not as class variables.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:3000611247",
+      "claim": "Final fields with default values are still inferred as class variables in v2.x to avoid breaking changes.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "final fields *with default values*  should still be inferred to be class variables _in v2.x_ yes, to avoid breaking changes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:6544471789",
+      "claim": "Pull request 14158 removed the deprecated behavior for final fields.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "https://github.com/pydantic/pydantic/pull/14158 removed the deprecated behavior, and https://github.com/pydantic/pydantic/pull/14159 infers the type from the default is using a bare `Final` qualifier.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

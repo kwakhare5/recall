@@ -1,0 +1,59 @@
+{
+  "slug": "fastapi__fastapi__issue-11215",
+  "url": "https://github.com/fastapi/fastapi/issues/11215",
+  "repo": "fastapi/fastapi",
+  "kind": "github_issue",
+  "title": "Potential footgun when using custom `Response(background=<Task()>)` in conjunction with injected `BackgroundTasks` - the custom response overwrites the tasks",
+  "author": "@Kludex",
+  "date": "2024-02-28",
+  "messages": [
+    {
+      "external_message_id": "issue:2159166316",
+      "author": "@Kludex",
+      "posted_at": "2024-02-28T14:57:07+00:00",
+      "body": "### Discussed in https://github.com/tiangolo/fastapi/discussions/11214\r\n\r\n<div type='discussions-op-text'>\r\n\r\n<sup>Originally posted by **netanel-haber** February 28, 2024</sup>\r\n### First Check\r\n\r\n- [X] I added a very descriptive title here.\r\n- [X] I used the GitHub search to find a similar question and didn't find it.\r\n- [X] I searched the FastAPI documentation, with the integrated search.\r\n- [X] I already searched in Google \"How to X in FastAPI\" and didn't find any information.\r\n- [X] I already read and followed all the tutorial in the docs and didn't find an answer.\r\n- [X] I already checked if it is not related to FastAPI but to [Pydantic](https://github.com/pydantic/pydantic).\r\n- [X] I already checked if it is not related to FastAPI but to [Swagger UI](https://github.com/swagger-api/swagger-ui).\r\n- [X] I already checked if it is not related to FastAPI but to [ReDoc](https://github.com/Redocly/redoc).\r\n\r\n### Commit to Help\r\n\r\n- [X] I commit to help with one of those options 👆\r\n\r\n### Example Code\r\n\r\n```python\r\nfrom fastapi import FastAPI, BackgroundTasks\r\nfrom starlette.responses import Response, BackgroundTask\r\nimport uvicorn\r\n\r\napp = FastAPI()\r\n\r\n@app.get(\"/\")\r\nasync def endpoint(tasks: BackgroundTasks):\r\n    tasks.add_task(lambda: print(\"This won't be printed\"))\r\n    return Response(content=\"Custom response\", background=BackgroundTask(lambda: print(\"Only this will be printed\")))\r\n\r\nuvicorn.run(app)\r\n```\r\n\r\n\r\n### Description\r\n\r\nHey! Thanks for the best framework in Python and generally ❤️ \r\n\r\nBasically, passing a background task to a custom response overwrites any other tasks added to the injected `BackgroundTasks`.\r\n\r\nI'm not sure this is considered a bug, but I think it's confusing and can at least be clarified in the [Return a Response Directly](https://fastapi.tiangolo.com/advanced/response-directly/) docs, for example. Other solutions can be actually changing this behavior (I guess that's a breaking change), or printing a warning/throwing [throwing is also a breaking change] if both mechanisms are used at once. But I can't imagine a user desiring this behavior. To be clear, this tripped us up when we couldn't figure out why some of our tasks were being swallowed. \r\n\r\nI'd be happy to work on either solution, obviously adding a docs pr would be the easiest first step.\r\n\r\n### Operating System\r\n\r\nmacOS\r\n\r\n### Operating System Details\r\n\r\n_No response_\r\n\r\n### FastAPI Version\r\n\r\n0.97.0\r\n\r\n### Pydantic Version\r\n\r\n1.10.7\r\n\r\n### Python Version\r\n\r\n3.9\r\n\r\n### Additional Context\r\n\r\n_No response_</div>"
+    },
+    {
+      "external_message_id": "comment:1969165532",
+      "author": "@Kludex",
+      "posted_at": "2024-02-28T14:57:46+00:00",
+      "body": "I've created the issue because I think we can do better than just ignoring those background tasks. Maybe we can add them to the returned `Response` object?"
+    },
+    {
+      "external_message_id": "comment:1969960003",
+      "author": "@netanel-haber",
+      "posted_at": "2024-02-28T21:35:45+00:00",
+      "body": "That's what I alluded to when I mentioned:\n\n> ...actually changing this behavior\n\nMeaning, somehow making it so both the injected tasks, and the passed background are executed as expected. For example, is it possible to append thebackground task to the injected tasks? Does FastAPI/Starlette provide a way to get the injections for a given request? Is that available to the Response class (and inheritors like StreamingResponse)?\n\nThis is a breaking change because existing apps might find that behavior suddenly changes (=tasks that weren't running before due to this overwrite suddenly run) - like I mentioned, this \"breaking change\" is really fixing a behavior that doesn't really make sense. But it kind of depends on the repo's policy, I think.\n\nI'd be happy to contribute a pr for this, either way."
+    },
+    {
+      "external_message_id": "comment:2011263431",
+      "author": "@Tintean-Devops",
+      "posted_at": "2024-03-21T05:44:18+00:00",
+      "body": "Adding this because it seems related. It is certainly a source of an incredibly obscure bug that had me scratching my head for days. There's nothing in FastAPI that stops you caching a frequently used `Response` in a variable:\r\n```python\r\nRESPONSE = HTMLResponse('ok')\r\n```\r\nIf you return such a response from an endpoint that adds a background task you get a very obscure bug. This particular task takes a string argument. The first time you call the endpoint everything seems ok. The second time you call it, the background task is invoked with the same argument value as first time. I presume this is because of the same smoke and mirrors noted by @netanel-haber, whereby the `Response` is actually used to stash the background task context.\r\n\r\nHere's a fully worked example:\r\n\r\n```python\r\n# wtest.py\r\nimport uvicorn\r\nfrom fastapi import FastAPI, BackgroundTasks\r\nfrom fastapi.responses import HTMLResponse\r\nimport random\r\nimport string\r\n\r\nRESPONSE = HTMLResponse('ok')\r\n\r\napp = FastAPI()\r\n\r\ndef random_string():\r\n    letters = string.ascii_lowercase\r\n    return ''.join(random.choice(letters) for i in range(20))\r\n\r\nasync def background_task(arg: str) -> None:\r\n    print(f\"{arg=}\")\r\n\r\n@app.get(\"/api\", response_class=HTMLResponse)\r\nasync def api(bk: BackgroundTasks) -> str:\r\n    param = random_string()\r\n    print(f\"{param=}\")\r\n    bk.add_task(background_task, param)\r\n    return RESPONSE\r\n\r\nif __name__ == \"__main__\":\r\n    uvicorn.run(\r\n        \"wtest:app\",\r\n        host=\"0.0.0.0\",\r\n        port=80,\r\n        log_level=\"info\",\r\n        reload=True,\r\n    )\r\n```\r\n\r\nHere's the output when you invoke `/api` twice. `param` is the parameter passed to the background task and `arg` is the argument as seen by the task. They should match up. Second time round, they don't:\r\n```\r\nINFO:     Application startup complete.\r\nparam='cmvlzpyrzyzddhmwikri'\r\nINFO:     127.0.0.1:53216 - \"GET /api HTTP/1.1\" 200 OK\r\narg='cmvlzpyrzyzddhmwikri'\r\nparam='quomuzuwsbjvfqsjamrx'\r\nINFO:     127.0.0.1:53216 - \"GET /api HTTP/1.1\" 200 OK\r\narg='cmvlzpyrzyzddhmwikri'```\r\n```\r\n\r\n"
+    },
+    {
+      "external_message_id": "comment:3124197050",
+      "author": "@YuriiMotov",
+      "posted_at": "2025-07-27T08:04:28+00:00",
+      "body": "> There's nothing in FastAPI that stops you caching a frequently used Response in a variable:\n> \n> ```py\n> RESPONSE = HTMLResponse('ok')\n> ...\n> \n> @app.get(\"/api\", response_class=HTMLResponse)\n> async def api(bk: BackgroundTasks) -> str:\n>     param = random_string()\n>     print(f\"{param=}\")\n>     bk.add_task(background_task, param)\n>     return RESPONSE\n> ```\n\nI think we should add a warning in docs that Response-class instances should be one-time objects and they shouldn't be re-used.\n"
+    },
+    {
+      "external_message_id": "comment:3124203048",
+      "author": "@YuriiMotov",
+      "posted_at": "2025-07-27T08:07:34+00:00",
+      "body": "\nAs for initial issue, I can't say for sure what the correct approach is.\n\nCombining background tasks of temporary response with background task of actual response looks intuitive for me, but it might be a breaking change.\n\nThe solution might be to add a warning [here](https://github.com/fastapi/fastapi/blob/d5d302c3da11262f4e320a9af5dbb9d13386e1b5/fastapi/routing.py#L307-L310) in such cases:\n\n```\n                    if isinstance(raw_response, Response):\n                        if raw_response.background is None:\n                            raw_response.background = solved_result.background_tasks\n                        elif solved_result.background_tasks is not None:\n                            warnings.warn(\n                                \"background parameter of actual response overrides the \"\n                                \"background tasks of temporary response object\",\n                                UserWarning,\n                            )\n                        response = raw_response\n```\n\nThis way it will not happen silently and user can easily fix this by adding task to temporary response object instead of passing it as a `background` parameter."
+    },
+    {
+      "external_message_id": "comment:3301361746",
+      "author": "@HansBrende",
+      "posted_at": "2025-09-17T05:29:05+00:00",
+      "body": "The correct solution to this issue is clear to me: FastAPI should _never_ mutate the response objects we return (or assume any of their fields are initialized). That is a clear overstepping of its boundaries.\n\n> we should add a warning in docs that Response-class instances should be one-time objects\n\nThat's not a Starlette requirement, so FastAPI should not impose this artificial constraint upon the developer either. Static, reusable responses (e.g. 404s or other static content) are quite handy and pre-creating them decreases overhead.\n\nInstead, there is a very simple solution FastAPI could implement to fix this issue:\n\n```python\nclass ResponseWithExtraBackground(Response):\n    def __init__(self, raw_response, background):\n        self.raw_response = raw_response\n        self.background = background\n\n    async def __call__(scope, receive, send):\n        await self.raw_response.__call__(scope, receive, send)\n\n        # Same implementation as in starlette's Response:\n        await self.background()\n\n# later...\n\nif isinstance(raw_response, Response):\n    if solved_result.background_tasks is None:\n        response = raw_response\n    else:\n        response = ResponseWithExtraBackground(raw_response, solved_result.background_tasks)\n```\n\nThis is a better implementation for a variety of reasons, not the least of which is now FastAPI won't be making the assumption that `background` is even initialized on the Response object in the first place (which it might not be for custom Response subclasses), or that a custom Response subclass will even call `await self.background()` at all (which it might not because the developer doesn't realize FastAPI is hijacking one of its fields)."
+    },
+    {
+      "external_message_id": "comment:4477976729",
+      "author": "@tiangolo",
+      "posted_at": "2026-05-18T13:07:26+00:00",
+      "body": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead. ☕ \n\nhttps://fastapi.tiangolo.com/contributing/#automated-code-and-ai"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "slug": "vercel__next.js__issue-90537",
+  "url": "https://github.com/vercel/next.js/issues/90537",
+  "repo": "vercel/next.js",
+  "kind": "github_issue",
+  "title": "NoFallbackError logged to console.error when dynamicParams = false rejects a param",
+  "author": "@brysongilbert",
+  "date": "2026-02-25",
+  "messages": [
+    {
+      "external_message_id": "issue:3991508769",
+      "author": "@brysongilbert",
+      "posted_at": "2026-02-25T20:05:06+00:00",
+      "body": "### Link to the code that reproduces this issue\n\nhttps://github.com/brysongilbert/nextjs-no-fallback-error-repro\n\n### To Reproduce\n\n1. Clone the reproduction repo\n2. `cd nextjs-no-fallback-error-repro && npm install && npm run build`\n3. Start the custom server: `npm run start:custom`\n4. Visit http://localhost:3000/about — returns 200, no errors in server console\n5. Visit http://localhost:3000/nonexistent — returns 404, but `Error: Internal: NoFallbackError` is logged to `console.error`\n6. Stop the server, run npm start (next start) instead — repeat steps 4–5, same NoFallbackError logged to console\n\nThe custom server intercepts console.error to highlight the leak. The error appears in both server modes.\n\nThe `next-16` branch reproduces the same behavior on Next.js 16.1.6:\n\n```\ngit checkout next-16\nnpm install && npm run build\nnpm run start:custom\n```\n\n### Current vs. Expected behavior\n\n**Current behavior:** When `dynamicParams = false` is set and a request arrives for a param not in `generateStaticParams`, Next.js returns a correct 404 response but also logs `Error: Internal: NoFallbackError` to `console.error`. This is internal control-flow error handling leaking to the console.\n\n**Expected behavior:** The 404 response should be returned with no error logged to `console.error`. `NoFallbackError` is an internal mechanism — it should be caught silently, not surfaced as an error.\n\n**Why this matters:** APM tools (Datadog dd-trace, Sentry, New Relic) hook into `console.error` or intercept thrown errors during propagation. Every 404 from a `dynamicParams = false` route generates a false-positive error alert. At scale, bot traffic and crawlers hitting nonexistent paths produce hundreds of these per day, drowning out real errors.\n\n### Provide environment information\n\n```bash\nOperating System:\n  Platform: darwin\n  Arch: arm64\n  Version: Darwin Kernel Version 24.6.0: Mon Jan 19 21:59:23 PST 2026; root:xnu-11417.140.69.708.3~1/RELEASE_ARM64_T6030\n  Available memory (MB): 36864\n  Available CPU cores: 12\nBinaries:\n  Node: 22.21.1\n  npm: 10.9.4\n  Yarn: 1.22.22\n  pnpm: N/A\nRelevant Packages:\n  next: 16.1.6\n  eslint-config-next: N/A\n  react: 19.2.4\n  react-dom: 19.2.4\n  typescript: 5.9.3\nNext.js Config:\n  output: N/A\n```\n\n### Which area(s) are affected? (Select all that apply)\n\nDynamic Routes, Error Handling, Not Found\n\n### Which stage(s) are affected? (Select all that apply)\n\nnext start (local), Other (Deployed)\n\n### Additional context\n\nThis affects any infrastructure that wraps Next.js or monitors console.error:\n\n- Custom servers using getRequestHandler() — the standard Next.js custom server API\n- Netlify (@netlify/plugin-nextjs) — wraps getRequestHandler() and surfaces these in function logs\n- APM tools (Datadog dd-trace, Sentry) — intercept thrown errors during propagation, reporting NoFallbackError as a real error even when it's caught internally\n\nThe issue reproduces locally and on any platform. It is not browser-specific — it occurs server-side on every request to a dynamicParams = false route with an unknown param.\n\nTested on Next.js 15.5.12 and 16.1.6 — same behavior on both. Adding a custom not-found.tsx (root or segment level) has no effect.\n\nThe only current workaround is monkey-patching console.error to suppress NoFallbackError by string matching, which is fragile."
+    },
+    {
+      "external_message_id": "comment:4027875827",
+      "author": "@mvanhorn",
+      "posted_at": "2026-03-10T00:54:53+00:00",
+      "body": "I've submitted a fix for this in PR #91128. Added NoFallbackError checks before console.error in the response cache, router-server, and base-server to prevent the internal control-flow error from leaking to APM tools."
+    },
+    {
+      "external_message_id": "comment:6177497646",
+      "author": "@bartosz-malec",
+      "posted_at": "2026-10-14T20:17:37+00:00",
+      "body": "Still reproducible on **next@16.3.8** (`next start`, Linux, Node 22, App Router, `dynamicParams = false` on `app/[locale]/blog/[slug]/page.tsx`, `generateStaticParams` returns `[]`).\n\nA bot probe for an unknown slug gets a correct 404, and the server prints this to stderr:\n\n```\nError: Internal: NoFallbackError\n    at m (.next/server/chunks/ssr/<hash>._.js:3:1229)\n    at responseGenerator (.next/server/chunks/ssr/<hash>._.js:3:4599)\n```\n\nIt is not logged for every unknown slug on our deployment, only for some requests, so it shows up as sporadic false alarms in anything that watches stderr. I have not found what decides which requests log.\n\nReading `app-page-runtime.js`, the outer catch already skips `NoFallbackError` (no `onRequestError`, no log), so the line seems to come from a different path, the `waitUntil` / response-cache promise rejecting. If that is right, #90554 (router-server outer catch) may not cover it. I have not verified this by instrumenting Next."
+    },
+    {
+      "external_message_id": "comment:6203942287",
+      "author": "@mvanhorn",
+      "posted_at": "2026-10-15T22:52:41+00:00",
+      "body": "Thanks for the detailed reproduction. This does suggest the remaining stderr output is coming from the response-cache/waitUntil rejection path rather than the app-page-runtime outer catch, so the router-server catch alone may not cover it. I'll re-check the response-cache handling in #91128 against this scenario, especially why the logging is intermittent."
+    },
+    {
+      "external_message_id": "comment:7670256455",
+      "author": "@github-actions[bot]",
+      "posted_at": "2026-12-13T10:06:06+00:00",
+      "body": "This was fixed by [#98964](https://github.com/vercel/next.js/pull/98964), which shipped in Next.js 16.4.0 and moves parameter rejection outside the response cache so it is no longer logged as a failed background task. I reproduced the unwanted logging on 16.3.8 (the version in the October follow-up) and verified silent 404s on 16.4.0, current stable 16.5.1, and canary 16.6.0-canary.17, including the nested route with an empty `generateStaticParams` result. Closing as completed (fixed); if you still see this on the latest stable or canary, please comment here so we can reopen and investigate.\n\n<!-- next-maintainer-auto-close:4cabb8ed-30a7-46cd-ab0c-bfc718037695 -->"
+    },
+    {
+      "external_message_id": "comment:8119912785",
+      "author": "@github-actions[bot]",
+      "posted_at": "2026-12-27T12:06:57+00:00",
+      "body": "This closed issue has been automatically locked because it had no new activity for 2 weeks. If you are running into a similar issue, please create a new issue with the steps to reproduce. Thank you."
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "slug": "vercel__next.js__issue-90537",
+  "url": "https://github.com/vercel/next.js/issues/90537",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3991508769",
+      "claim": "When dynamicParams = false is set and a request arrives for a param not in generateStaticParams, Next.js returns a 404 response but logs Error: Internal: NoFallbackError to console.error.",
+      "lane": "error handling",
+      "status": "live",
+      "evidence_quote": "When dynamicParams = false is set and a request arrives for a param not in generateStaticParams, Next.js returns a correct 404 response but also logs Error: Internal: NoFallbackError to console.error.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:4027875827",
+      "claim": "A fix was submitted in PR #91128 adding NoFallbackError checks before console.error in response cache, router-server, and base-server.",
+      "lane": "error handling",
+      "status": "live",
+      "evidence_quote": "I've submitted a fix for this in PR #91128. Added NoFallbackError checks before console.error in the response cache, router-server, and base-server to prevent the internal control-flow error from leaking to APM tools.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:6177497646",
+      "claim": "NoFallbackError is still reproducible on next@16.3.8 appearing as sporadic false alarms in stderr.",
+      "lane": "error handling",
+      "status": "live",
+      "evidence_quote": "Still reproducible on **next@16.3.8** (`next start`, Linux, Node 22, App Router, `dynamicParams = false` on `app/[locale]/blog/[slug]/page.tsx`, `generateStaticParams` returns `[]`).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:7670256455",
+      "claim": "The issue was fixed by PR #98964, which shipped in Next.js 16.4.0 and moves parameter rejection outside the response cache.",
+      "lane": "error handling",
+      "status": "live",
+      "evidence_quote": "This was fixed by [#98964](https://github.com/vercel/next.js/pull/98964), which shipped in Next.js 16.4.0 and moves parameter rejection outside the response cache so it is no longer logged as a failed background task.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

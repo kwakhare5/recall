@@ -1,0 +1,41 @@
+{
+  "slug": "fastapi__fastapi__issue-11215",
+  "url": "https://github.com/fastapi/fastapi/issues/11215",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2159166316",
+      "claim": "Passing a background task to a custom response overwrites any other tasks added to the injected BackgroundTasks.",
+      "lane": "background tasks",
+      "status": "live",
+      "evidence_quote": "passing a background task to a custom response overwrites any other tasks added to the injected BackgroundTasks.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:3124197050",
+      "claim": "Response-class instances should be one-time objects and should not be re-used.",
+      "lane": "response",
+      "status": "live",
+      "evidence_quote": "I think we should add a warning in docs that Response-class instances should be one-time objects and they shouldn't be re-used.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:4477976729",
+      "claim": "The issue is closed to prevent more automated AI generated PRs.",
+      "lane": "maintenance",
+      "status": "live",
+      "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead. ☕",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

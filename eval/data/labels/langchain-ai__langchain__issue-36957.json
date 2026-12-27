@@ -1,0 +1,107 @@
+{
+  "slug": "langchain-ai__langchain__issue-36957",
+  "url": "https://github.com/langchain-ai/langchain/issues/36957",
+  "review_status": "draft",
+  "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:4311822406",
+      "claim": "With create_agent + response_format + a checkpointer, structured_response is restored from the previous turn's checkpoint into state at the start of the next turn.",
+      "lane": "agent state",
+      "status": "live",
+      "evidence_quote": "With `create_agent` + `response_format` + a checkpointer, `structured_response` is restored from the previous turn's checkpoint into state at the start of the next turn.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:4311822406",
+      "claim": "The routing edges use structured_response in state as an exit condition, allowing the agent to exit before the model runs for the new input.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "The routing edges use `\"structured_response\" in state` as an exit condition, so the agent can exit before the model runs for the new input.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:4311822406",
+      "claim": "When the first model output of turn N+1 fails validation, the retry path is skipped and the caller gets turn N's answer back.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "When the first model output of turn N+1 fails validation, the retry path is skipped and the caller gets turn N's answer back.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:4300307398",
+      "claim": "No test under libs/langchain_v1/tests/unit_tests/agents/ combines create_agent + response_format + a checkpointer across two .invoke() calls.",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "no test under `libs/langchain_v1/tests/unit_tests/agents/` combines `create_agent` + `response_format` + a checkpointer across two `.invoke()` calls.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:4304681366",
+      "claim": "_build_commands only writes structured_response to state when non-None, causing the stale checkpoint value to persist into the next turn.",
+      "lane": "state management",
+      "status": "live",
+      "evidence_quote": "The issue is in `_build_commands` — it only writes `structured_response` to state when non-`None`, so the stale checkpoint value persists into the next turn.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:4304681366",
+      "claim": "Always write structured_response including None so the stale value is overwritten, and update routing edges to test state.get('structured_response') is not None.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "Fix: always write `structured_response` (including `None`) so the stale value is overwritten, and update the routing edges to test `state.get('structured_response') is not None` instead of key presence.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:4318618742",
+      "claim": "The routing edges _make_model_to_tools_edge and _make_model_to_model_edge check for the presence of the key in state to decide whether to exit.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "The routing edges `_make_model_to_tools_edge` and `_make_model_to_model_edge` check for the *presence* of the key in state to decide whether to exit",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:4381370473",
+      "claim": "Writing structured_response=None unconditionally when response_format is configured introduces a backwards-compatibility risk for callers using in result.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "This means agents that previously had no `structured_response` key in their result dict (because the model never produced one) now have `structured_response=None`. Backwards-compat risk for callers using `\"structured_response\" in result`.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:4904952090",
+      "claim": "Clearing structured_response to None when response_format is active and the active step produced no fresh parsed response fixes the issue across model node call sites.",
+      "lane": "agent state",
+      "status": "live",
+      "evidence_quote": "My branch clears structured_response to None when response_format is active and the active step produced no fresh parsed response, wired across all four model node call sites (sync and async, with and without middleware), and changes the routing edges to treat None as non terminal.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}
