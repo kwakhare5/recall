@@ -2,7 +2,7 @@
   "slug": "pydantic__pydantic__pr-11898",
   "url": "https://github.com/pydantic/pydantic/pull/11898",
   "review_status": "draft",
-  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified. AI dead/conflict review pass completed (still draft, pending human spot-check).",
   "facts": [
     {
       "id": "gold-1",

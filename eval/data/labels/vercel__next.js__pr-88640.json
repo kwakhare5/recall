@@ -2,7 +2,7 @@
   "slug": "vercel__next.js__pr-88640",
   "url": "https://github.com/vercel/next.js/pull/88640",
   "review_status": "draft",
-  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified. AI dead/conflict review pass completed (still draft, pending human spot-check).",
   "facts": [
     {
       "id": "gold-1",
@@ -42,10 +42,10 @@
       "source_message_id": "review_comment:2698781288",
       "claim": "Typo in comment: interopRequireDefaul is missing the final t",
       "lane": "code review",
-      "status": "live",
+      "status": "dead",
       "evidence_quote": "Typo in comment: \"interopRequireDefaul\" is missing the final \"t\" - FIXED",
       "evidence_verified": true,
-      "killed_by_id": null,
+      "killed_by_id": "gold-5",
       "conflict_group_id": null
     },
     {
