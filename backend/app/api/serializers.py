@@ -216,3 +216,109 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
         "sources": sources,
         "facts": facts,
     }
+
+
+def _serialize_live_fact_row(row: tuple[Any, ...]) -> dict[str, Any]:
+    item: dict[str, Any] = {
+        "id": str(row[0]),
+        "claim": row[1],
+        "lane": row[2],
+        "author": row[3],
+        "date": row[4].isoformat(),
+        "dateLabel": format_date_label(row[4]),
+        "sourceId": str(row[5]),
+        "sourceUrl": row[6],
+        "evidenceQuote": row[7],
+        "evidenceVerified": bool(row[8]),
+    }
+    if row[9] is not None:
+        item["replacesFactId"] = str(row[9])
+    return item
+
+
+def fetch_card_live(
+    conn: psycopg.Connection,
+    card_id: UUID,
+    *,
+    lane: str | None = None,
+    include_dead: bool = False,
+) -> dict[str, Any] | None:
+    card = fetch_card_summary(conn, card_id)
+    if card is None:
+        return None
+
+    lane_filter = lane.strip().lower() if lane is not None else None
+    if lane_filter == "":
+        lane_filter = None
+
+    statuses = ["live", "conflict"]
+    if include_dead:
+        statuses.append("dead")
+
+    params: list[Any] = [card_id, statuses]
+    lane_clause = ""
+    if lane_filter is not None:
+        lane_clause = " AND LOWER(f.lane) = %s"
+        params.append(lane_filter)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT
+                f.id,
+                f.claim,
+                f.lane,
+                f.author,
+                f.date,
+                f.source_id,
+                s.url,
+                f.evidence_quote,
+                f.evidence_verified,
+                f.replaces_fact_id,
+                f.status,
+                f.conflict_group_id,
+                f.killed_by_fact_id,
+                f.killed_at
+            FROM facts f
+            JOIN sources s ON s.id = f.source_id
+            WHERE f.card_id = %s
+              AND f.status = ANY(%s)
+              {lane_clause}
+            ORDER BY f.date DESC, f.created_at DESC
+            """,
+            params,
+        )
+        rows = cur.fetchall()
+
+    live: list[dict[str, Any]] = []
+    conflict_groups: dict[str, list[dict[str, Any]]] = {}
+    dead: list[dict[str, Any]] = []
+
+    for row in rows:
+        item = _serialize_live_fact_row(row)
+        status_value = row[10]
+        if status_value == "live":
+            live.append(item)
+        elif status_value == "conflict":
+            group_key = str(row[11]) if row[11] is not None else item["id"]
+            conflict_groups.setdefault(group_key, []).append(item)
+        elif status_value == "dead" and include_dead:
+            if row[12] is not None:
+                item["killedByFactId"] = str(row[12])
+            if row[13] is not None:
+                item["killedDateLabel"] = format_date_label(row[13])
+            dead.append(item)
+
+    result: dict[str, Any] = {
+        "cardId": card["id"],
+        "name": card["name"],
+        "lastUpdated": card["lastUpdated"],
+        "live": live,
+        "conflicts": [
+            {"conflictGroupId": group_id, "facts": group_facts}
+            for group_id, group_facts in conflict_groups.items()
+        ],
+    }
+    if include_dead:
+        result["dead"] = dead
+    return result

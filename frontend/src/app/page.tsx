@@ -113,17 +113,17 @@ export default function LandingPage() {
             eval
           </p>
           <h2 className="text-[30px] sm:text-[36px] leading-[1.15] font-semibold tracking-[-0.025em] text-ink">
-            tested on 100 real GitHub threads.
+            tested on 35–40 real GitHub threads.
           </h2>
           <div className="mt-5 space-y-4 text-[16.5px] sm:text-[17.5px] leading-[1.6] text-ink-secondary">
             <p>
-              each thread is hand-labeled with what stayed live, what died, and what conflicted. we run cheap and frontier models blind against the same answer key.
+              each thread is reviewed with what stayed live, what died, and what conflicted. we run cheap and frontier models blind against the same answer key.
             </p>
             <p>
               the main metric is false kills. that measures how often a live fact gets wrongly marked dead.
             </p>
             <p className="text-ink-muted">
-              this is the eval plan. results will be posted after the 100-thread run finishes.
+              this is the eval plan. results will be posted after the 35–40 thread run finishes.
             </p>
           </div>
         </section>

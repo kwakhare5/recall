@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.api.serializers import (
     fetch_all_cards,
     fetch_card_detail,
+    fetch_card_live,
     fetch_card_summary,
     parse_uuid,
 )
@@ -79,6 +80,23 @@ def get_card(
     if detail is None:
         raise HTTPException(status_code=404, detail="Card not found")
     return detail
+
+
+@router.get("/cards/{card_id}/live")
+def get_card_live(
+    card_id: str,
+    lane: str | None = None,
+    include_dead: bool = False,
+    conn: psycopg.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    parsed_id = parse_uuid(card_id)
+    if parsed_id is None:
+        raise HTTPException(status_code=404, detail="Card not found")
+
+    payload = fetch_card_live(conn, parsed_id, lane=lane, include_dead=include_dead)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="Card not found")
+    return payload
 
 
 @router.post("/conflicts/{group_id}/resolve")

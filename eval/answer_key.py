@@ -133,7 +133,7 @@ def draft_answer_key(
         slug=fixture.slug,
         url=fixture.url,
         review_status="draft",
-        notes="Draft generated automatically. Human must verify live/dead/conflict labels before official scoring.",
+        notes="Draft generated automatically. Review live/dead/conflict labels before official scoring.",
         facts=gold_facts,
     )
 

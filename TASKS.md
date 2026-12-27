@@ -26,11 +26,12 @@ The whole project broken into 5 ordered phases. Work through one phase at a time
 - [x] **3.3 Wire API & UI:** `GET /cards`, `POST /cards`, `GET /cards/{id}`, `POST /cards/{id}/ingest`, `POST /cards/{id}/commit`, `POST /conflicts/{group_id}/resolve` connected to `/app` (replacing mock data).
   - _Verification:_ `cd backend; uv run pytest -v` → `31 passed, 1 warning in 20.26s`; `cd frontend; npm run lint; npm run build` passed.
 
-## Phase 4 — Public GitHub eval (proof)
-- [ ] **4.1 Pilot set:** Collect and hand-label 20 real public GitHub issue/PR threads (`live` / `dead` / `conflict`).
-- [ ] **4.2 Full set:** Expand to 100 labeled threads.
-- [ ] **4.3 Benchmark:** Run cheap baseline vs. frontier baseline vs. Recall; measure **Live facts kept** and **Live facts wrongly killed**; log failures.
+## Phase 4 — Public GitHub eval (proof) *(in progress)*
+- [x] **4.1 Pilot set (drafts):** Collected 20 real public GitHub issue/PR threads (`eval/data/threads/`) and generated **20/20** draft answer keys (`355` facts, `336/355` = `94.6%` verbatim-verified, `0` validation errors).
+- [ ] **4.1b Review spot-check:** Review/verify pilot drafts (`review_status: "verified"`), including unverified quotes.
+- [ ] **4.2 Full set & held-out split:** Expand to 35–40 labeled threads, keeping unseen threads as a held-out test set.
+- [ ] **4.3 Benchmark:** Ran initial 14-thread `gemini-3.5-flash-lite` pilot (`b4`: `29%` live kept by token-overlap, `1%` false kills, `92%` verbatim verified, `0/2` conflicts caught). Still to do: semantic matcher, same-batch conflict detection, and cheap vs. frontier vs. Recall comparison on verified/held-out data.
 
-## Phase 5 — Agent API & launch polish
-- [ ] **5.1 Agent endpoint:** Read-only `GET /cards/{id}/live` (optional MCP tool) so AI coding agents can query *"what is true now?"*.
-- [ ] **5.2 Publish proof:** Replace preview numbers on `/` with real 100-thread eval numbers and deploy.
+## Phase 5 — Agent API & launch polish *(in progress)*
+- [x] **5.1 Agent endpoint & MCP:** Read-only `GET /cards/{id}/live` (`?lane=`, `?include_dead=true`, `live` + `conflicts` + source proof) and thin stdio **MCP** server (`list_cards`, `get_live_facts`, `get_card` over `RECALL_API_URL`).
+- [ ] **5.2 Publish proof:** Replace preview numbers on `/` with real 35–40 thread eval numbers (plain `review` wording, no `human`/`ai` split labels) and deploy.

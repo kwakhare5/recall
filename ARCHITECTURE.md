@@ -53,8 +53,9 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 - `GET /cards`, `POST /cards`, `GET /cards/{id}` — card list, create, and full card view (`sources` + `facts`)
 - `POST /cards/{id}/ingest` — saves **Source** + new `source_messages`, extracts atomic **Facts**, verifies **Evidence Spans**, and returns **stateless** proposals (plus **Judgments** in Phase 3)
 - `POST /cards/{id}/commit` — saves the user's reviewed proposals (`accept`, `fix`, or `keep both`) into `facts`
-- `POST /conflicts/{group_id}/resolve` — marks winner **Live** and loser **Dead** (`resolved_by = human`, ADR 0005)
-- `GET /cards/{id}/live` *(Phase 5)* — read-only `"what is true now?"` endpoint for AI agents
+- `POST /conflicts/{group_id}/resolve` — marks winner **Live** and loser **Dead** (`killed_by_fact_id = winner`, `resolved_by = human`, ADR 0005)
+- `GET /cards/{id}/live` — read-only `"what is true now?"` endpoint for AI agents (returns `live` facts, active `conflicts`, proof fields `evidenceQuote`/`sourceId`/`sourceUrl`, optional `?lane=` and `?include_dead=true`)
+- `backend/app/mcp_server.py` — thin read-only stdio **MCP** server wrapping `RECALL_API_URL` (`list_cards`, `get_live_facts`, `get_card`; no DB creds)
 
 ## External dependencies and env vars
 - **Services:**
@@ -78,5 +79,5 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 2. `POST /conflicts/{group_id}/resolve` marks the winner **Live** and the loser **Dead** (`killed_by_fact_id = winner`, `resolved_by = human`).
 
 ## Decisions
-- Permanent architectural trade-offs live in `docs/adr/0001`–`0005`.
+- Permanent architectural trade-offs live in `docs/adr/0001`–`0006`.
 - Temporary build specs and ordered tickets live in `.scratch/<feature>/` only while building.

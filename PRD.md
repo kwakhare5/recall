@@ -112,16 +112,16 @@ No dashboard, no tabs, no task board, no wall of summary text you cannot verify.
 
 ## 10. Proof (the eval)
 
-We use **real public data**: 100 long GitHub Issues, PR discussions, or RFCs (from repos like FastAPI, Next.js, LangChain, or Python PEPs) where decisions actually changed over time.
+We use **real public data**: 35–40 long GitHub Issues, PR discussions, or RFCs (from repos like FastAPI, Next.js, LangChain, or Python PEPs) where decisions actually changed over time.
 
-We hand-label the answer key for each thread: at the end of the thread, which facts are **live**, which are **dead**, and which **conflict**.
+We review the answer key for each thread: at the end of the thread, which facts are **live**, which are **dead**, and which **conflict**.
 
 We measure two main numbers:
 
 - **Live facts kept** (did it keep what is still true?)
 - **Live facts wrongly killed** (headline metric — killing a live fact causes real mistakes)
 
-We also compare **three setups** on the same 100 threads:
+We also compare **three setups** on the same 35–40 threads:
 
 1. Cheap model, simple prompt (baseline)
 2. Frontier model, simple prompt (ceiling reference)
@@ -137,7 +137,7 @@ In:
 - Fact extraction with source links
 - Kill / Confirm / Conflict judgment
 - One clean card (search + topic view)
-- 100-thread public eval + model comparison table
+- 35–40 thread public eval + model comparison table
 - Simple read-only API endpoint so AI agents can ask "what is true about X now?"
 
 Out:

@@ -184,3 +184,129 @@ def test_resolve_conflict_marks_winner_live_and_loser_dead() -> None:
         finally:
             conn.commit = original_commit  # type: ignore[method-assign]
             conn.rollback()
+
+
+def test_get_card_live_filters_lanes_conflicts_and_optional_dead() -> None:
+    url = _get_database_url()
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO cards (name, subtitle) VALUES (%s, 'live test') RETURNING id",
+                    (f"live-{uuid4().hex[:8]}",),
+                )
+                card_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO sources (card_id, kind, title, author, date, url, body)
+                    VALUES (%s, 'github_pr', 'PR #42', '@maya', %s, %s, 'Use cookies. Freeze deploys.')
+                    RETURNING id
+                    """,
+                    (card_id, date(2026, 1, 14), "https://github.com/acme/repo/pull/42"),
+                )
+                source_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
+                    VALUES (%s, 'raw', '@maya', %s, 'Use cookies. Freeze deploys.')
+                    RETURNING id
+                    """,
+                    (source_id, datetime(2026, 1, 14, tzinfo=timezone.utc)),
+                )
+                msg_id = cur.fetchone()[0]
+
+                # Live fact (auth)
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified
+                    )
+                    VALUES (%s, %s, %s, 'Use session cookies', 'auth', '@maya', %s,
+                            'live', 'Use cookies', 0, 11, true)
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 14)),
+                )
+                live_id = str(cur.fetchone()[0])
+
+                # Dead fact (auth)
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        killed_by_fact_id, killed_at, resolved_by
+                    )
+                    VALUES (%s, %s, %s, 'Use JWTs', 'auth', '@sam', %s,
+                            'dead', 'Use cookies', 0, 11, true, %s, now(), 'ai')
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 3), live_id),
+                )
+                dead_id = str(cur.fetchone()[0])
+
+                # Conflict group (deploy)
+                group_id = uuid4()
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        conflict_group_id
+                    )
+                    VALUES (%s, %s, %s, 'Freeze deploys', 'deploy', '@maya', %s,
+                            'conflict', 'Freeze deploys', 13, 27, true, %s)
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 14), group_id),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        conflict_group_id
+                    )
+                    VALUES (%s, %s, %s, 'Deploy Friday', 'deploy', '@sam', %s,
+                            'conflict', 'Freeze deploys', 13, 27, true, %s)
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 10), group_id),
+                )
+
+            client = _make_client(conn)
+
+            assert client.get("/cards/not-a-uuid/live").status_code == 404
+            assert client.get(f"/cards/{uuid4()}/live").status_code == 404
+
+            resp = client.get(f"/cards/{card_id}/live")
+            assert resp.status_code == 200
+            body = resp.json()
+            assert body["cardId"] == str(card_id)
+            assert "dead" not in body
+            assert [f["id"] for f in body["live"]] == [live_id]
+            assert body["live"][0]["sourceId"] == str(source_id)
+            assert body["live"][0]["sourceUrl"] == "https://github.com/acme/repo/pull/42"
+            assert body["live"][0]["evidenceQuote"] == "Use cookies"
+            assert body["live"][0]["evidenceVerified"] is True
+            assert len(body["conflicts"]) == 1
+            assert body["conflicts"][0]["conflictGroupId"] == str(group_id)
+            assert len(body["conflicts"][0]["facts"]) == 2
+
+            # Include dead
+            with_dead = client.get(f"/cards/{card_id}/live?include_dead=true").json()
+            assert [f["id"] for f in with_dead["dead"]] == [dead_id]
+            assert with_dead["dead"][0]["killedByFactId"] == live_id
+            assert "killedDateLabel" in with_dead["dead"][0]
+
+            # Filter by lane (case-insensitive + trimmed)
+            auth_only = client.get(f"/cards/{card_id}/live?lane=%20AUTH%20&include_dead=true").json()
+            assert [f["id"] for f in auth_only["live"]] == [live_id]
+            assert auth_only["conflicts"] == []
+            assert [f["id"] for f in auth_only["dead"]] == [dead_id]
+        finally:
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()

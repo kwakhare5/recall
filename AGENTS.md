@@ -7,7 +7,7 @@ Global rules: follow `C:\Users\kwakh\.agents\AGENTS.md` first. This file adds pr
 - Out of scope (v1): live Slack/email sync, auto-writing back to GitHub/Notion, user accounts/teams/permissions, mobile app, voice, and fact merging (see `docs/adr/0001-atomic-facts-no-merge.md`).
 
 ## Stack and commands
-- Stack: Next.js + Tailwind v4 (`frontend/`), FastAPI + `uv` (`backend/`), Neon Postgres + `pgvector`, Groq (chat extraction/judgment) + Google Gemini (`gemini-embedding-001` embeddings). Hosting: local-only for now (deploy later: Vercel for `frontend/`, TBD for `backend/`).
+- Stack: Next.js + Tailwind v4 (`frontend/`), FastAPI + `uv` (`backend/`), Neon Postgres + `pgvector`, Groq (chat extraction/judgment) + Google Gemini (`gemini-embedding-001` embeddings). Hosting: Vercel (`frontend/` → `https://recal1.vercel.app`) + Render (`backend/` → `https://recall-backend-6qej.onrender.com`).
 - Install:
   - Frontend: `cd frontend; npm install`
   - Backend (Phase 2): `cd backend; uv sync`
@@ -45,10 +45,10 @@ Global rules: follow `C:\Users\kwakh\.agents\AGENTS.md` first. This file adds pr
 
 ## Project stops
 - Never commit `.env` files, API keys, or real tokens.
-- Ask before running paid bulk eval runs (e.g., full 100-thread benchmark).
+- Ask before running paid bulk eval runs (e.g., full 35–40 thread benchmark).
 
 ## Folder map and doc map
 - `frontend/`: Next.js app — `/` landing page, `/app` interactive UI (currently mock data)
 - `backend/` *(Phase 2)*: FastAPI service, DB schema, GitHub REST fetcher, Groq extraction client
-- `eval/` *(Phase 4)*: 100-thread public GitHub benchmark harness and labeled dataset
+- `eval/` *(Phase 4)*: 35–40 thread public GitHub benchmark harness and labeled dataset
 - Docs present: `PRD.md`, `DESIGN.md`, `GLOSSARY.md`, `ARCHITECTURE.md`, `TASKS.md`, `JOURNAL.md`, `docs/adr/`

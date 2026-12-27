@@ -18,6 +18,7 @@ def _test_settings() -> Settings:
 def test_load_settings_fails_loud_when_required_env_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_CHAT_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
     with pytest.raises(RuntimeError, match="DATABASE_URL, GROQ_API_KEY, GEMINI_API_KEY"):
@@ -28,6 +29,7 @@ def test_load_settings_fails_loud_without_leaking_values(monkeypatch: pytest.Mon
     secret_url = "postgresql://supersecret:pw@example/db"
     monkeypatch.setenv("DATABASE_URL", secret_url)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_CHAT_API_KEY", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
 
     with pytest.raises(RuntimeError) as exc_info:
