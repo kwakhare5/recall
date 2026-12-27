@@ -19,7 +19,7 @@ export default function LandingPage() {
             how it works
           </a>
           <a href="#proof" className="hidden sm:inline hover:text-ink transition-colors">
-            eval
+            tests
           </a>
           <Link
             href="/app"
@@ -50,7 +50,7 @@ export default function LandingPage() {
               href="#proof"
               className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-surface border border-line text-ink text-[15px] font-medium hover:border-ink-muted transition-colors"
             >
-              see the eval
+              see the test
             </a>
           </div>
 
@@ -103,27 +103,27 @@ export default function LandingPage() {
           <figure>
             <LandingSourcePreview />
             <figcaption className="mt-3 text-[14.5px] text-ink-muted text-center">
-              click any line to see the verbatim sentence highlighted in the original message.
+              click any line to see the exact sentence highlighted in the original message.
             </figcaption>
           </figure>
         </section>
 
         <section id="proof" className="max-w-[720px] mx-auto px-6 pt-28">
           <p className="text-[13.5px] font-medium text-ink-muted tracking-[0.02em] mb-4">
-            eval
+            tests
           </p>
           <h2 className="text-[30px] sm:text-[36px] leading-[1.15] font-semibold tracking-[-0.025em] text-ink">
             tested on 35–40 real GitHub threads.
           </h2>
           <div className="mt-5 space-y-4 text-[16.5px] sm:text-[17.5px] leading-[1.6] text-ink-secondary">
             <p>
-              each thread is reviewed with what stayed live, what died, and what conflicted. we run cheap and frontier models blind against the same answer key.
+              each thread is reviewed with what stayed live, what died, and what conflicted. we test small and large models on the same answer key.
             </p>
             <p>
-              the main metric is false kills. that measures how often a live fact gets wrongly marked dead.
+              the main metric is wrong deletes. that measures how often a still-true fact gets marked replaced by mistake.
             </p>
             <p className="text-ink-muted">
-              this is the eval plan. results will be posted after the 35–40 thread run finishes.
+              full results will be posted after all 35–40 threads finish.
             </p>
           </div>
         </section>
@@ -143,7 +143,7 @@ export default function LandingPage() {
               href="#proof"
               className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-surface border border-line text-ink text-[15px] font-medium hover:border-ink-muted transition-colors"
             >
-              see the eval
+              see the test
             </a>
           </div>
         </section>

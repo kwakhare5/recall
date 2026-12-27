@@ -4,7 +4,7 @@
 
 <h1 align="center">Recall</h1>
 
-<p align="center"><b>Decision memory layer that tracks what is Live, what is Dead, and what Conflicts — with verbatim source proof.</b></p>
+<p align="center"><b>Tracks which project decisions are still true, which changed, and which clash — with exact quotes.</b></p>
 
 <p align="center">
   <a href="https://recal1.vercel.app"><img src="https://img.shields.io/badge/Demo-recal1.vercel.app-000000?style=flat-square" alt="Demo"></a>
@@ -27,10 +27,10 @@
 ## What it does
 
 - **Cards & search:** Create Cards for projects or topics and jump across them with `Cmd/Ctrl+K`.
-- **Thread ingest:** Paste notes or public GitHub issue/PR URLs; re-importing skips already-seen messages.
-- **Human review:** Edit extracted claims inline, accept/skip proposals, or override replacements with `keep both`.
-- **Conflict resolution:** When two claims clash and judgment is uncertain, both stay flagged as **Conflict** until a human picks the winner.
-- **Source proof & lineage:** Click any **Fact** to see its exact verbatim quote highlighted in the original **Source**, or inspect its **Lineage** swimlane and **Timeline** chain.
+- **Add threads:** Paste notes or public GitHub issue/PR URLs; re-importing skips comments already saved.
+- **Review:** Edit pulled facts inline, accept/skip them, or keep both when you disagree with a replacement.
+- **Conflicts:** When two claims clash and the answer is unclear, both stay visible until someone picks the winner.
+- **Source proof & history:** Click any **Fact** to see its exact quote highlighted in the original **Source**, or open its **Lineage** row and **Timeline** chain.
 
 ## Architecture
 
@@ -40,11 +40,11 @@
 
 ## Rules that never move
 
-- Facts are strictly atomic and never merged or auto-deleted (`dead` facts keep `killed_by_fact_id` and date).
-- Every **Evidence Span** must match its **Source** verbatim; mismatches are flagged `unverified`.
-- Uncertain judgment between clashing **Facts** marks both **Conflict** — never guessed.
-- Re-importing a GitHub URL only extracts new comments (idempotent by `source_url` + message IDs).
-- Missing `DATABASE_URL`, `GROQ_API_KEY`, or `GEMINI_API_KEY` fails loudly at startup.
+- One fact per line. Facts are never combined or deleted (`dead` facts keep `killed_by_fact_id` and date).
+- Every exact quote must match its **Source** word-for-word; mismatches are flagged `unverified`.
+- When two clashing **Facts** have no clear winner, mark both **Conflict** — never guess.
+- Re-importing a GitHub URL only pulls new comments (skips comments already saved).
+- Missing `DATABASE_URL`, `GEMINI_API_KEY`, or chat key (`GEMINI_CHAT_API_KEY` / `GROQ_API_KEY`) fails loudly at startup.
 
 ## Status
 
@@ -53,8 +53,8 @@
 | Phase 1 — Frontend & docs (`/` preview, `/app` UI, `DESIGN.md`, ADRs) | Done |
 | Phase 2 — Backend core & Neon Postgres (`pgvector`, GitHub ingest, extract + verify) | Done |
 | Phase 3 — Judgment engine & API wiring | Done |
-| Phase 4 — Public GitHub eval (20/20 threads frozen, 14/20 draft labels) | In progress |
-| Phase 5 — Agent read-only API (`GET /cards/{id}/live`) & publish proof | Not started |
+| Phase 4 — Public GitHub tests (`36` threads frozen: `20` verified + `16` drafts; `23/36` baseline scored) | In progress |
+| Phase 5 — Read-only agent API (`GET /cards/{id}/live`) & stdio MCP live; publish final numbers pending | In progress |
 
 ## Run it
 
@@ -72,7 +72,7 @@ npm run dev
 ```
 
 Required env vars (names only; see `backend/.env.example`):
-`DATABASE_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `NEXT_PUBLIC_API_URL`.
+`DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `NEXT_PUBLIC_API_URL`.
 
 ## Tests
 
