@@ -33,7 +33,8 @@ export default function LandingPage() {
       <main className="flex-1">
         <section className="max-w-[1000px] mx-auto px-6 pt-20 sm:pt-24 text-center">
           <h1 className="text-[42px] sm:text-[58px] leading-[1.07] font-semibold tracking-[-0.03em] text-ink">
-            recall
+            the memory layer that
+            <br className="hidden sm:inline" /> forgets on purpose.
           </h1>
           <p className="mt-6 text-[17.5px] sm:text-[19px] leading-[1.55] text-ink-secondary max-w-[580px] mx-auto">
             decision memory for startups and AI agents. see what is true now, what was replaced, and where two facts conflict.
