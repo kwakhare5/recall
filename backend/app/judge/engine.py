@@ -78,6 +78,7 @@ def judge_fact(
     candidates: list[NeighborFact],
     api_key: str,
     model: str | None,
+    api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
 ) -> JudgmentResult:
     """Judge one candidate Fact against its retrieved neighbors using conservative rules."""
@@ -104,7 +105,7 @@ def judge_fact(
             date=date,
             candidates=candidates,
         ),
-        api_url=GROQ_CHAT_URL,
+        api_url=api_url,
         client=client,
     )
 

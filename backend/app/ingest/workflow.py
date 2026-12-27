@@ -28,8 +28,9 @@ def build_proposals(
     """Extract candidate Facts from new messages, retrieve neighbors, and judge each one."""
     candidates = extract_facts(
         new_messages,
-        api_key=settings.groq_api_key,
+        api_key=settings.chat_api_key,
         model=settings.extraction_model,
+        api_url=settings.chat_api_url,
         client=http_client,
     )
 
@@ -52,8 +53,9 @@ def build_proposals(
             author=candidate.author,
             date=candidate.date,
             candidates=neighbors,
-            api_key=settings.groq_api_key,
+            api_key=settings.chat_api_key,
             model=settings.judgment_model,
+            api_url=settings.chat_api_url,
             client=http_client,
         )
 

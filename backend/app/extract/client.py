@@ -65,6 +65,7 @@ def extract_facts(
     *,
     api_key: str,
     model: str | None,
+    api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
 ) -> list[CandidateFact]:
     """Extract atomic Facts from new messages via Groq and verify every quote verbatim."""
@@ -81,7 +82,7 @@ def extract_facts(
         model=model,
         system_prompt=SYSTEM_PROMPT,
         user_prompt=_build_user_prompt(messages),
-        api_url=GROQ_CHAT_URL,
+        api_url=api_url,
         client=client,
     )
 

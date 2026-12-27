@@ -6,6 +6,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from app.groq import GROQ_CHAT_URL
+
 DEFAULT_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
 
@@ -14,12 +16,18 @@ class Settings:
     database_url: str
     groq_api_key: str
     gemini_api_key: str
+    gemini_chat_api_key: str | None = None
+    chat_api_url: str = GROQ_CHAT_URL
     github_token: str | None = None
     extraction_model: str | None = None
     judgment_model: str | None = None
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 1536
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
+
+    @property
+    def chat_api_key(self) -> str:
+        return self.gemini_chat_api_key or self.groq_api_key
 
 
 def _parse_cors_origins(raw: str | None) -> tuple[str, ...]:
@@ -56,6 +64,8 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     if embedding_dim <= 0:
         raise RuntimeError("EMBEDDING_DIM must be positive")
 
+    gemini_chat_api_key = os.getenv("GEMINI_CHAT_API_KEY", "").strip() or None
+    chat_api_url = os.getenv("CHAT_API_URL", "").strip() or GROQ_CHAT_URL
     github_token = os.getenv("GITHUB_TOKEN", "").strip() or None
     extraction_model = os.getenv("EXTRACTION_MODEL", "").strip() or None
     judgment_model = os.getenv("JUDGMENT_MODEL", "").strip() or extraction_model
@@ -65,6 +75,8 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         database_url=database_url,
         groq_api_key=groq_api_key,
         gemini_api_key=gemini_api_key,
+        gemini_chat_api_key=gemini_chat_api_key,
+        chat_api_url=chat_api_url,
         github_token=github_token,
         extraction_model=extraction_model,
         judgment_model=judgment_model,

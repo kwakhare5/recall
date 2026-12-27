@@ -143,23 +143,37 @@ def replay_thread_recall(
     embedding_dim: int = 1536,
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
+    extract_batch_size: int = 1,
+    min_chat_interval_s: float = 0.0,
     extract_fn: Callable[..., list[CandidateFact]] = extract_facts,
     embed_fn: Callable[..., list[float]] = embed_text,
     judge_fn: Callable[..., JudgmentResult] = judge_fact,
 ) -> ThreadPrediction:
-    """Replay a frozen thread chronologically one message at a time through Recall."""
+    """Replay a frozen thread chronologically through Recall.
+
+    Set extract_batch_size > 1 to batch extraction calls per thread while still
+    judging extracted facts strictly in chronological message order.
+    """
     start_time = time.perf_counter()
+    last_chat_at = 0.0
+
+    def _pace_chat() -> None:
+        nonlocal last_chat_at
+        if min_chat_interval_s > 0.0 and last_chat_at > 0.0:
+            wait = min_chat_interval_s - (time.perf_counter() - last_chat_at)
+            if wait > 0:
+                time.sleep(wait)
+        last_chat_at = time.perf_counter()
+
     store = InMemoryFactStore()
     ordered_messages: list[FixtureMessage] = sorted(
         fixture.messages,
         key=lambda m: (parse_iso_datetime(m.posted_at), m.external_message_id),
     )
     resolved_judgment_model = judgment_model or extraction_model
-    fact_counter = 0
-    conflict_counter = 0
-
-    for msg in ordered_messages:
-        stored_msg = StoredMessage(
+    batch_size = max(1, extract_batch_size)
+    stored_messages = [
+        StoredMessage(
             id=msg.external_message_id,
             source_id=fixture.slug,
             external_message_id=msg.external_message_id,
@@ -167,7 +181,21 @@ def replay_thread_recall(
             posted_at=parse_iso_datetime(msg.posted_at),
             body=msg.body,
         )
-        candidates = extract_fn([stored_msg], api_key=groq_api_key, model=extraction_model)
+        for msg in ordered_messages
+    ]
+    msg_order = {msg.id: idx for idx, msg in enumerate(stored_messages)}
+
+    fact_counter = 0
+    conflict_counter = 0
+
+    for offset in range(0, len(stored_messages), batch_size):
+        batch = stored_messages[offset : offset + batch_size]
+        _pace_chat()
+        candidates = extract_fn(batch, api_key=groq_api_key, model=extraction_model)
+        candidates = sorted(
+            candidates,
+            key=lambda c: msg_order.get(c.source_message_id, len(stored_messages)),
+        )
         for candidate in candidates:
             fact_counter += 1
             new_id = f"pred-{fact_counter}"
@@ -182,6 +210,8 @@ def replay_thread_recall(
                 top_k=top_k,
                 min_similarity=min_similarity,
             )
+            if neighbors:
+                _pace_chat()
             judgment = judge_fn(
                 claim=candidate.claim,
                 author=candidate.author,
