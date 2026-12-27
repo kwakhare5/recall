@@ -1,0 +1,470 @@
+# Eval Failure Log
+
+## recall (153 issue(s))
+
+- **[missed_live]** `astral-sh__uv__issue-4466` (`comment:2539325396`)
+  - gold: uv does not respect a preinstalled .pth file in the venv that points to the base install
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-4466` (`comment:2539325396`)
+  - gold: uv does not look at the full sys.path
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-4466` (`comment:3903547498`)
+  - gold: OpenBSD's system security policies do not grant user level access to system level libraries
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-4466` (`comment:4222438697`)
+  - gold: switching to pip provides the desired behavior for creating python virtual environments on HPC systems
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-4466` (`comment:5511035234`)
+  - gold: the option should not become the default
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `astral-sh__uv__issue-7186` (`comment:2900417609`)
+  - pred: uvx never interferes with the current project if one exists
+  - detail: Evidence quote could not be verified verbatim: 'uvx never messes with the current project, if one exists'
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:2635275170`)
+  - gold: uv run with --all-extras provides full project context for tools like pytype
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:2635307292`)
+  - gold: --no-project or --isolated can opt-out
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:2635525569`)
+  - gold: uvx pytype **/*.py works as intended
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:2635525569`)
+  - gold: isolation was the culprit for the earlier issue
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:2681201026`)
+  - gold: uvx does not use my environment and reports many dependencies missing; I have to activate my venv first
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:2683446241`)
+  - gold: `uv run --with ipython ipython` works fine, you don't need to add it as a dependency.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:2900417609`)
+  - gold: if you `uv tool install ipython`, you can `uv run ipython` inside a project, even if `ipython` is nowhere in `pyproject.toml`, and it will run in your `.venv` with access to your project's dependencies.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:3282373873`)
+  - gold: you'll want to use [uv run](https://docs.astral.sh/uv/guides/projects/#running-commands) instead of uvx
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:3282373873`)
+  - gold: If your project has a flat structure, e.g., instead of using a src directory for modules, the project itself does not need to be installed and uvx is fine.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:3282373873`)
+  - gold: uv run ty # Always runs the version in `pyproject.toml`
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:3282373873`)
+  - gold: uvx ty # This might run a different version from what's specified in `pyproject.toml`
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:3291892787`)
+  - gold: add a flag to this comment to run the global tool in case it isn't installed as part of the project
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__issue-7186` (`comment:3291892787`)
+  - gold: make `uvx` run the local tool in case it is installed
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `astral-sh__uv__pr-15343` (`review_comment:2283123449`)
+  - pred: PipGroupName supports path-prefixed syntax like pyproject.toml:dev that GroupName doesn't handle
+  - detail: Evidence quote could not be verified verbatim: 'PipGroupName supports path-prefixed syntax like `"pyproject.toml:dev"` that `GroupName` doesn\'t handle.'
+- **[missed_live]** `astral-sh__uv__pr-15343` (`review_comment:2283019991`)
+  - gold: the documentation should state that multiple values may be provided separated by commas or by repeating the flag
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-15343` (`review_comment:2283111094`)
+  - gold: A dedicated error variant should be introduced to map the error
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-15343` (`review_comment:2283129309`)
+  - gold: Trimming could be implemented in PipGroupName::from_str instead of an extra function
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-15343` (`review_comment:2283133288`)
+  - gold: A generic function name_with_clap_error should be added to trim arguments and error on empty strings
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-15343` (`review_comment:2283140901`)
+  - gold: is fine opening an issue to track this work
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-15343` (`comment:3198967383`)
+  - gold: modified all related comments
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-15343` (`comment:3201727501`)
+  - gold: There is no need to ping us again less than 24 hours after making a change.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`issue:5300724009`)
+  - gold: RECORD gets a private copy because installation rewrites it
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`issue:5300724009`)
+  - gold: warm‑cache install of JupyterLab improved from 554 ms to 176 ms, a 68 % decrease
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`issue:5300724009`)
+  - gold: warm‑cache install of requests changed from 26 ms to 26 ms, a 2 % increase
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`issue:5300724009`)
+  - gold: warm‑cache install of boto3 improved from 219 ms to 29 ms, an 87 % decrease
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`issue:5300724009`)
+  - gold: warm‑cache install of NumPy + SciPy + pandas improved from 147 ms to 30 ms, an 80 % decrease
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`issue:5300724009`)
+  - gold: warm‑cache install of Google Cloud storage + BigQuery improved from 46 ms to 44 ms, a 5 % decrease
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`issue:5300724009`)
+  - gold: cold install for packages with many shared namespaces is 32 % slower, from 135 ms to 177 ms
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`comment:5479350269`)
+  - gold: merging this PR will not alter performance
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `astral-sh__uv__pr-21376` (`review_comment:3923104583`)
+  - gold: Only remove the whole link when ownership is exclusive; otherwise expand it and remove B’s recorded files.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`issue:2611568839`)
+  - gold: The use_cache argument works the same way for lifespan scoped dependencies as for request or function scopes
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`issue:2611568839`)
+  - gold: A new internal lifespan is passed to the application's main router to evaluate dependencies
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`issue:2611568839`)
+  - gold: If a user already specified a lifespan argument, it is merged with the internal lifespan using the _merge_lifespan_context utility
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:2495641168`)
+  - gold: Docs preview for commit 4733cc96a4cdbae3632781fc4ec975bc347e1582 is available at https://214a270f.fastapitiangolo.pages.dev
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:2495644620`)
+  - gold: Docs preview for commit 8e66dfcfb20fe38d56834d24bb2089b023b192bb is available at https://f558a31a.fastapitiangolo.pages.dev
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:3089718533`)
+  - gold: Docs preview for commit 731b93202c6c5865875b39e8c2ee61a80d930032 is available at https://35b44bf4.fastapitiangolo.pages.dev
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:3390024067`)
+  - gold: docs preview for commit d9b66d138b1533cbc17f659a862688a6360bd24b is available at https://c8381439.fastapitiangolo.pages.dev
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:3393495841`)
+  - gold: this pull request has a merge conflict that needs to be resolved
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:3439042354`)
+  - gold: this pull request has a merge conflict that needs to be resolved
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:3506967027`)
+  - gold: this pull request has a merge conflict that needs to be resolved
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: This PR adds a new "lifespan" dependency scope to FastAPI, allowing dependencies to be evaluated once at application startup, shared across all requests, and cleaned up at application shutdown.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: Splitting the `Dependant` class into `EndpointDependant` and `LifespanDependant`.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: Adding a new `fastapi/lifespan.py` module to manage lifespan-scoped dependencies.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: Modifying the application initialization to always use an internal lifespan context.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: Maintains backwards compatibility via `Dependant: TypeAlias = EndpointDependant`.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: No critical bugs that would prevent the feature from working.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: Extensive test coverage (922+ lines) for various scenarios.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:4353807037`)
+  - gold: The PR includes updated `test_router_events.py` tests that verify event handlers still work correctly.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:6316923040`)
+  - gold: So, for now, I'll pass on this one, thanks!
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-14582` (`comment:3682098644`)
+  - gold: @potiuk will open an issue with Cadwyn
+  - detail: No matching predicted fact found for gold live fact.
+- **[wrong_kill]** `fastapi__fastapi__pr-14582` (`comment:3683101805`)
+  - gold: we can stay with version 0.125.0 until Cadwyn fixes the issue
+  - pred: Potiuk suggests staying on version 0.125.0 until Cadwyn solves the issue rather than releasing a new FastAPI version.
+  - detail: Gold live fact was wrongly killed. Reason: The new fact proposes staying on version 0.125.0, which is a new action/decision distinct from merely describing version failure or MRE procedures in the existing candidates.
+- **[missed_live]** `fastapi__fastapi__pr-14582` (`comment:3683765000`)
+  - gold: stay with fastapi version 0.125.0 until cadwyn solves the issue
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-14582` (`comment:3683765000`)
+  - gold: do not move forward with the pull request
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-14582` (`comment:3683765000`)
+  - gold: john will attempt to fix the issue in cadwyn
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-2078` (`comment:768992629`)
+  - gold: Replace the simple split with the csv module to parse query parameter values (e.g., use `value = list(csv.reader([value], delimiter=delimiter))[0]`).
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-2078` (`review_comment:795656806`)
+  - gold: the two conditions should be merged into a single if statement
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-2078` (`comment:4293112331`)
+  - gold: adds `QueryStyle` enum with form, space_delimited, and pipe_delimited options
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-2078` (`comment:4293112331`)
+  - gold: extends `Query()` with `style` and `explode` parameters defaulting to backward-compatible values
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-2078` (`comment:4526250063`)
+  - gold: Given I have to do these refactors soon, the risk of issues from edge cases touched by this is currently not worth it.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-2078` (`comment:4526250063`)
+  - gold: I have left many PRs open for too long, which is not useful or clear either.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `fastapi__fastapi__pr-9700` (`comment:2678751015`)
+  - pred: Published version 0.2.0 of fastapi-standalone-docs
+  - detail: Evidence quote could not be verified verbatim: 'I could mention that I just published version 0.2.0 of fastapi-standalone-docs'
+- **[missed_live]** `fastapi__fastapi__pr-9700` (`review:2292922913`)
+  - gold: We should update the `next` tag to at least `2.0.0`
+  - detail: No matching predicted fact found for gold live fact.
+- **[wrong_kill]** `fastapi__fastapi__pr-9700` (`comment:2342867547`)
+  - gold: Update the `next` tag to 2.1.5 and lock it to that version
+  - pred: Joakimnordling suggested updating the version to 2.1.5 and locking it to that version.
+  - detail: Gold live fact was wrongly killed. Reason: The new fact reinforces the previous suggestion of updating the ReDoc version to 2.1.5.
+- **[wrong_kill]** `fastapi__fastapi__pr-9700` (`comment:2763243931`)
+  - gold: The branch will be merged after a team member tests it locally and confirms nothing obvious is breaking
+  - pred: Local branch testing by a team member is required before merging
+  - detail: Gold live fact was wrongly killed. Reason: The new fact is about testing requirements before merging, while the existing candidates discuss dependencies, ReDoc versions, and documentation files.
+- **[missed_live]** `fastapi__fastapi__pr-9700` (`comment:2765392075`)
+  - gold: I would go with `redoc@2` so we get future updates for that major version.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-9700` (`comment:2765513061`)
+  - gold: I'll try and do that this week!
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-9700` (`review:2742343540`)
+  - gold: All looks good to me!
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `fastapi__fastapi__pr-9700` (`review:2800282086`)
+  - gold: merge the changes
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `langchain-ai__langchain__issue-30667` (`comment:4049493501`)
+  - pred: Replaced @lru_cache with WeakKeyDictionary in the fix.
+  - detail: Evidence quote could not be verified verbatim: 'replaced @lru_cache with WeakKeyDictionary'
+- **[unverified_evidence]** `langchain-ai__langchain__issue-30667` (`comment:4663686346`)
+  - pred: @lru_cache(maxsize=256) on get_function_nonlocals holds strong references to Callable keys including bound methods, causing a memory leak.
+  - detail: Evidence quote could not be verified verbatim: 'Root cause: `@lru_cache(maxsize=256)` on `get_function_nonlocals` in `libs/core/langchain_core/runnables/utils.py` holds strong references to `Callable` keys, including bound methods.'
+- **[unverified_evidence]** `langchain-ai__langchain__issue-30667` (`comment:5355790866`)
+  - pred: PR 35296 splits the function into a public dispatcher that skips the cache for inspect.ismethod(func) and a private cached path for plain functions
+  - detail: Evidence quote could not be verified verbatim: 'It splits the function into a public dispatcher that skips the cache for `inspect.ismethod(func)` and a private cached path for plain functions.'
+- **[unverified_evidence]** `langchain-ai__langchain__issue-30667` (`comment:5604447315`)
+  - pred: The root cause of the memory leak is get_function_nonlocals being wrapped in an lru_cache with maxsize=256, holding the callable strongly as a cache key
+  - detail: Evidence quote could not be verified verbatim: "Root cause, matching what's already been said here: `get_function_nonlocals` is wrapped in `@lru_cache(maxsize=256)`, and the cache key is the callable itself, held strongly for as long as it stays in the cache."
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:4671632570`)
+  - gold: @lru_cache(maxsize=256) on get_function_nonlocals holds strong references to bound methods, preventing garbage collection of enclosing objects.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:4671632570`)
+  - gold: Added regression test test_get_function_nonlocals_no_memory_leak confirming bound-method-hosting objects are freed after scope ends.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:4781894004`)
+  - gold: @lru_cache on get_function_nonlocals holds strong refs to bound method keys, keeping the whole object alive too long.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:4781894004`)
+  - gold: Will add regression test using gc and weakref.ref to verify object collection.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:4918599426`)
+  - gold: Existing PRs #35296 and #38528 only bypass cache for inspect.ismethod, missing other callables like functools.partial or callable class instances.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:5492327991`)
+  - gold: I would take the core leak issue and will dig into the root cause and follow up with a PR
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:5492404413`)
+  - gold: I would take the core leak issue and will look into the root cause and follow up with a PR
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:5604447315`)
+  - gold: I put together a fix and verified it end-to-end
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:5604447315`)
+  - gold: Opening a PR (#40331, auto-closed pending assignment per the bot) for review
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:5604447315`)
+  - gold: Full libs/core unit suite passes (2260 tests) and all linters are clean on the diff
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:6261105210`)
+  - gold: The cache also makes config_specs and get_graph raise TypeError when the callable is unhashable
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__issue-30667` (`comment:6261105210`)
+  - gold: The proposed fix works locally with regression tests for all cases and core tests pass
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_conflict]** `langchain-ai__langchain__issue-30667` (`comment:3918479795, comment:4671632570, comment:5604447315, comment:6261105210`)
+  - gold: replace the @lru_cache with a weakref-based cache that doesn't prevent GC | Removed the @lru_cache decorator. | The fix caches only when inspect.isfunction(func) | Proposed fix: keep caching the slow part but key it on func.__code__ instead of the function
+  - pred: Plan to replace @lru_cache with a weakref-based cache that doesn't prevent GC. | <missing> | The proposed fix only caches when inspect.isfunction(func) is true to prevent caching bound methods, callable class instances, and functools.partial | Proposed fix is to keep caching getsource and ast.parse, but key it on func.__code__ instead of the function
+  - detail: Conflict group 'cache-fix-strategy' was not preserved (missing side or wrongly killed).
+- **[unverified_evidence]** `langchain-ai__langchain__pr-30802` (`review_comment:2053091574`)
+  - pred: The previous default model llama-3.1-sonar-small-128k-online is deprecated and no longer supported.
+  - detail: Evidence quote could not be verified verbatim: 'I changed the default model because the one that was there (llama-3.1-sonar-small-128k-online) has been deprecated, we do not support it anymore.'
+- **[unverified_evidence]** `langchain-ai__langchain__pr-30802` (`review_comment:2053091574`)
+  - pred: sonar-pro is Perplexity's best performing model for regular web searches.
+  - detail: Evidence quote could not be verified verbatim: 'sonar-pro is our best performing model for a regular web search so it will most likely result in higher quality outputs'
+- **[unverified_evidence]** `langchain-ai__langchain__pr-30802` (`review_comment:2053091574`)
+  - pred: sonar is Perplexity's cheapest alternative model.
+  - detail: Evidence quote could not be verified verbatim: 'if cost is a concern then we can use our cheapest alternative which is sonar.'
+- **[missed_live]** `langchain-ai__langchain__pr-30802` (`review_comment:2053091574`)
+  - gold: the inference parameters were changed to the library defaults
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-30802` (`review:2784903646`)
+  - gold: code does not run
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-30802` (`comment:2822302313`)
+  - gold: ran all the tests
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-30802` (`review:2799195957`)
+  - gold: tests are failing on CI
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-30802` (`review:2799195957`)
+  - gold: undoing previous PRs
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-30802` (`comment:3037026277`)
+  - gold: the commenter should be pinged if the team wants to keep iterating
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`issue:3523081336`)
+  - gold: this enhancement enables dynamic api key retrieval at runtime, which is needed for azure openai's new v1 api with microsoft entra id token-based authentication
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`issue:3523081336`)
+  - gold: the code now checks if `openai_api_key` is callable and, if so, calls it to obtain the api key value
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`issue:3523081336`)
+  - gold: the environment variable list for default api key now includes `AZURE_OPENAI_API_KEY`
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`issue:3523081336`)
+  - gold: added tests to the unit tests secret testing file
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`issue:3523081336`)
+  - gold: the change is an enhancement to support azure openai v1 api authentication patterns
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`comment:3412459798`)
+  - gold: tests are passing
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`comment:3412459798`)
+  - gold: the pr addresses the slack issue to add support for a callable in openai for the new v1 api
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`comment:3412459798`)
+  - gold: the implementation matches the openai client code at the referenced github line
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`review_comment:2440874544`)
+  - gold: remove that
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`review_comment:2445136010`)
+  - gold: pass the callable
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`review:3357668304`)
+  - gold: The PR modified type signatures to accept `Callable[[], str]` in addition to `SecretStr | None`.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`review:3357668304`)
+  - gold: The PR added runtime type checking to handle both `SecretStr` and callable API key types.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`review:3357668304`)
+  - gold: The PR added unit tests verifying callable API key functionality across all three classes.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`review:3361343510`)
+  - gold: will follow-up with a release
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-33532` (`comment:3427304873`)
+  - gold: I will update the docs
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `langchain-ai__langchain__pr-39252` (`review_comment:3722080936`)
+  - pred: InternalCallTransformer detects tagged whole-BaseMessage events, clears the payload before downstream transformers run, and suppresses the raw event.
+  - detail: Evidence quote could not be verified verbatim: 'InternalCallTransformer now detects tagged whole-BaseMessage events, clears the payload before downstream transformers run, and suppresses the raw event.'
+- **[unverified_evidence]** `langchain-ai__langchain__pr-39252` (`review:4866786889`)
+  - pred: InternalCallTransformer relies on a user-controllable metadata flag to suppress model call events from run.messages and the raw event stream.
+  - detail: Evidence quote could not be verified verbatim: 'The new InternalCallTransformer trusts a user-controllable metadata flag (lc_internal_call) to suppress model call events from run.messages and the raw event stream'
+- **[unverified_evidence]** `langchain-ai__langchain__pr-39252` (`review_comment:3722447837`)
+  - pred: Remediation for the vulnerability is to replace the metadata flag with a contextvars.ContextVar set only within middleware code paths and to strip lc_internal_call from user-supplied metadata.
+  - detail: Evidence quote could not be verified verbatim: 'Remediation: Replace the metadata flag with a contextvars.ContextVar set only within middleware code paths. Since context vars are not part of the serializable RunnableConfig, callers cannot inject this signal. As defence-in-depth, strip lc_internal_call from any user-supplied metadata before merging it into the invocation config.'
+- **[unverified_evidence]** `langchain-ai__langchain__pr-39252` (`review_comment:3722576844`)
+  - pred: The internal call marker has been updated to a process-local random token checked by equality.
+  - detail: Evidence quote could not be verified verbatim: 'The marker is now a process-local random token (secrets.token_hex(16)) checked by equality instead of a fixed True checked by truthiness'
+- **[unverified_evidence]** `langchain-ai__langchain__pr-39252` (`review_comment:3722576844`)
+  - pred: A regression test was added that forges lc_internal_call: True at the top-level invocation.
+  - detail: Evidence quote could not be verified verbatim: 'Added a regression test that forges lc_internal_call: True at the top-level invocation and asserts the real answer still surfaces in run.messages.'
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`issue:5067489874`)
+  - gold: This PR tags internal calls in config metadata and adds an InternalCallTransformer that filters them from run.messages and the raw event log.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review_comment:3721837365`)
+  - gold: The early return keeps every (BaseMessage, metadata) event even when metadata["lc_internal_call"] is true.
+  - detail: No matching predicted fact found for gold live fact.
+- **[wrong_kill]** `langchain-ai__langchain__pr-39252` (`review_comment:3722080936`)
+  - gold: InternalCallTransformer now detects tagged whole-BaseMessage events, clears the payload before downstream transformers run, and suppresses the raw event.
+  - pred: InternalCallTransformer detects tagged whole-BaseMessage events, clears the payload before downstream transformers run, and suppresses the raw event.
+  - detail: Gold live fact was wrongly killed. Reason: The new fact resolves the issue described in pred-4 by stating that InternalCallTransformer now correctly suppresses and clears the tagged whole-BaseMessage events.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review_comment:3722447837`)
+  - gold: User‑controlled metadata can suppress the agent's primary model call from `run.messages` and the raw event stream when `InternalCallTransformer` is registered
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review_comment:3722447837`)
+  - gold: Setting `lc_internal_call: true` in reachable config metadata is sufficient to hide the agent's outputs from all audit and observability consumers
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review_comment:3722447837`)
+  - gold: Strip `lc_internal_call` from any user‑supplied metadata before merging it into the invocation config
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review:4866939378`)
+  - gold: Open SWE Review found 1 potential issue
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review_comment:3722571723`)
+  - gold: AgentMiddleware.transformers accepts any scope‑aware callable factory and does not require factories to be hashable
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review_comment:3722576844`)
+  - gold: A caller cannot forge the marker via `config["metadata"]` without already running code in this process
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review_comment:3723089513`)
+  - gold: Raw message events are emitted corrupted
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `langchain-ai__langchain__pr-39252` (`review:4867569911`)
+  - gold: address the OpenSWE comment
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `pydantic__pydantic__issue-11455` (`comment:2668292143`)
+  - pred: model building is done in two steps: field collection and core schema generation
+  - detail: Evidence quote could not be verified verbatim: 'This is required because model building is roughly done in two steps:\n- Field collection: for each field, we merge all the Field() functions together to get a single FieldInfo instance, holding all the attributes.\n- Core schema generation: this is where we analyze the type hint to understand how validation/serialization/JSON Schema generation should be applied.'
+- **[unverified_evidence]** `pydantic__pydantic__issue-11455` (`comment:2668292143`)
+  - pred: leaving type aliases unpacked does not play well when field specific metadata like default or alias is used
+  - detail: Evidence quote could not be verified verbatim: "this doesn't play well when some field specific metadata (e.g. default, alias) is used:"
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668050582`)
+  - gold: Model.c would be evaluated according to the config of Model, which is not set.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668050582`)
+  - gold: The default extra behavior is forbid.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668050582`)
+  - gold: If a dict was passed to Model.a, that dict would be validated with extra='allow'.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668050582`)
+  - gold: If a dict was passed to model.b, that dict would be validated with extra='forbid'.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668050582`)
+  - gold: Depending on the config, the JSON schema of Model.a and Model.b could be affected, but in this example they are not.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668071458`)
+  - gold: Some configuration values only make sense for models et al.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668071458`)
+  - gold: Pydantic provides an option to set this behavior on the field.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668086718`)
+  - gold: Setting `title`, `description` and `json_schema_extra` does not change the model's JSON schema.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668096246`)
+  - gold: When using TypeAdapter on a dataclass Model with a field of type D, the generated JSON schema for D is an object with only "type": "object".
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668107902`)
+  - gold: When using BaseModel with a field of type D, Model.model_json_schema() produces the same schema as the TypeAdapter case, with no title or description.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668292143`)
+  - gold: Field collection: for each field, we merge all the `Field()` functions together to get a single `FieldInfo` instance, holding all the attributes.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668292143`)
+  - gold: Core schema generation: this is where we analyze the type hint to understand how validation/serialization/JSON Schema generation should be applied.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668292143`)
+  - gold: we would have to disallow using `alias`, `default`, `default_factory` and such inside type aliases, which would be breaking.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668664812`)
+  - gold: Define clearly that
+- fields are a property of the model they are on
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668664812`)
+  - gold: Define that
+- TypeAlias types define a new named model
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2668664812`)
+  - gold: `type CoolField = Annotated[str, Field()]` is actually a bad construction.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2669252428`)
+  - gold: The current issue is being closed.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `pydantic__pydantic__issue-2255` (`comment:795123476`)
+  - pred: Any keyword arguments are added verbatim to the field's schema.
+  - detail: Evidence quote could not be verified verbatim: "The Field docs explain that any keyword arguments are added verbatim to the field's schema."
+- **[unverified_evidence]** `pydantic__pydantic__issue-2255` (`comment:1458632447`)
+  - pred: typing.deprecated is not directly usable with fields out of the box in Pydantic.
+  - detail: Evidence quote could not be verified verbatim: 'typing.deprecated is not directly usable with fields'
+- **[missed_live]** `pydantic__pydantic__issue-2255` (`comment:795851169`)
+  - gold: They propose a deprecation warn version and remove version feature that prints a warning at construction time or raises an exception at declaration time depending on the current schema version.
+  - detail: No matching predicted fact found for gold live fact.

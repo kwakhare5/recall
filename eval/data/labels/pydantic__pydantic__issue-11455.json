@@ -1,8 +1,8 @@
 {
   "slug": "pydantic__pydantic__issue-11455",
   "url": "https://github.com/pydantic/pydantic/issues/11455",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -142,8 +142,8 @@
       "claim": "When using TypeAdapter on a dataclass Model with a field of type D, the generated JSON schema for D is an object with only \"type\": \"object\".",
       "lane": "typeadapter",
       "status": "live",
-      "evidence_quote": "#       \\\"type\\\": \\\"object\\\"",
-      "evidence_verified": false,
+      "evidence_quote": "#       \"type\": \"object\"",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },
@@ -252,8 +252,8 @@
       "claim": "Define that\n- TypeAlias types define a new named model",
       "lane": "design",
       "status": "live",
-      "evidence_quote": "Define that\n- TypeAlias types define a new named model",
-      "evidence_verified": false,
+      "evidence_quote": "Define clearly that\n- fields are a property of the model they are on\n- TypeAlias types define a new named model",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

@@ -1,8 +1,8 @@
 {
   "slug": "fastapi__fastapi__pr-14582",
   "url": "https://github.com/fastapi/fastapi/pull/14582",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",

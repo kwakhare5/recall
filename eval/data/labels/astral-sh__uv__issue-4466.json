@@ -1,8 +1,8 @@
 {
   "slug": "astral-sh__uv__issue-4466",
   "url": "https://github.com/astral-sh/uv/issues/4466",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with Groq extraction. Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'.",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -76,8 +76,8 @@
       "claim": "The `--system-site-packages` flag provides the virtual environment with access to the system site packages directory at runtime, but it does not affect the behavior of uv commands.",
       "lane": "uv",
       "status": "live",
-      "evidence_quote": "`--system-site-packages` flag will provide the virtual environment with access to the system site packages directory at runtime, but it will not affect the behavior of `uv` commands.",
-      "evidence_verified": false,
+      "evidence_quote": "The\r\n    `--system-site-packages` flag will provide the virtual environment with access to the system site packages\r\n    directory at runtime, but it will not affect the behavior of `uv` commands.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

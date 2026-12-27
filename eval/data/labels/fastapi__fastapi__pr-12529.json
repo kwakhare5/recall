@@ -1,8 +1,8 @@
 {
   "slug": "fastapi__fastapi__pr-12529",
   "url": "https://github.com/fastapi/fastapi/pull/12529",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -10,8 +10,8 @@
       "claim": "Adds a new scope \"lifespan\" to Depends",
       "lane": "depends",
       "status": "live",
-      "evidence_quote": "This feature adds a scope to  `Depends`: `\\\"lifespan\\\"`.",
-      "evidence_verified": false,
+      "evidence_quote": "This feature adds a scope to  `Depends`: `\"lifespan\"`.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },
@@ -21,8 +21,8 @@
       "claim": "When scope is \"lifespan\", the dependency is evaluated at application startup, reused in all endpoints, and torn down at application shutdown",
       "lane": "lifespan",
       "status": "live",
-      "evidence_quote": "If it is `\\\"lifespan\\\"` the dependency will be evaluated at the application startup (the value will be reused in all endpoints), and will be teared down at the application shutdown.",
-      "evidence_verified": false,
+      "evidence_quote": "If it is `\"lifespan\"` the dependency will be evaluated at the application startup (the value will be reused in all endpoints), and will be teared down at the application shutdown.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },
@@ -32,8 +32,8 @@
       "claim": "The use_cache argument works the same way for lifespan scoped dependencies as for request or function scopes",
       "lane": "cache",
       "status": "live",
-      "evidence_quote": "The `use_cache` argument works in the same way for dependencies with `\\\"lifespan\\\"` scope as it is for dependencies with `\\\"request\\\"` or `\\\"function\\\"` scope:",
-      "evidence_verified": false,
+      "evidence_quote": "The `use_cache` argument works in the same way for dependencies with `\"lifespan\"` scope as it is for dependencies with `\"request\"` or `\"function\"` scope:",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

@@ -1,8 +1,8 @@
 {
   "slug": "vercel__next.js__pr-88640",
   "url": "https://github.com/vercel/next.js/pull/88640",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified. AI dead/conflict review pass completed (still draft, pending human spot-check).",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",

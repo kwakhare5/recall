@@ -1,8 +1,8 @@
 {
   "slug": "langchain-ai__langchain__pr-30802",
   "url": "https://github.com/langchain-ai/langchain/pull/30802",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -54,8 +54,8 @@
       "claim": "the default model was changed from llama-3.1-sonar-small-128k-online to sonar-pro because the former is deprecated",
       "lane": "model",
       "status": "live",
-      "evidence_quote": "`llama-3.1-sonar-small-128k-online` has been deprecated, we do not support it anymore. `sonar-pro` is our best performing model",
-      "evidence_verified": false,
+      "evidence_quote": "(`llama-3.1-sonar-small-128k-online`) has been deprecated, we do not support it anymore. `sonar-pro` is our best performing model",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

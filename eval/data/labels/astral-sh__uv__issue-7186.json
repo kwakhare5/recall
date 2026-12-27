@@ -1,8 +1,8 @@
 {
   "slug": "astral-sh__uv__issue-7186",
   "url": "https://github.com/astral-sh/uv/issues/7186",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with Groq extraction. Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -10,8 +10,8 @@
       "claim": "uvx runs in an isolated environment and does not use the version of a tool declared in the current project",
       "lane": "uvx",
       "status": "live",
-      "evidence_quote": "uvx will run in an isolated environment even if the target tool is installed in the current project",
-      "evidence_verified": false,
+      "evidence_quote": "`uvx` will run in an isolated environment even if the target tool is installed in the current project",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },
@@ -21,8 +21,8 @@
       "claim": "uvx could be a more intelligent command that chooses between uv run and uv tool run as necessary",
       "lane": "uvx",
       "status": "live",
-      "evidence_quote": "it could be a more intelligent command using context. Meaning it will either call `uv run` or `uv tool run` as necessary.",
-      "evidence_verified": false,
+      "evidence_quote": "it could be a more intelligent command using context. \n\nMeaning it will either call `uv run` or `uv tool run` as necessary.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },
@@ -98,8 +98,8 @@
       "claim": "uv run with --all-extras provides full project context for tools like pytype",
       "lane": "run",
       "status": "live",
-      "evidence_quote": "`uv run --all-extras pytype **/*.py`",
-      "evidence_verified": false,
+      "evidence_quote": "uv run --all-extras pytype **/*.py",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

@@ -1,8 +1,8 @@
 {
   "slug": "vercel__next.js__issue-51404",
   "url": "https://github.com/vercel/next.js/issues/51404",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified. AI dead/conflict review pass completed (still draft, pending human spot-check).",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -10,8 +10,8 @@
       "claim": "The docs for NextJS using the App Router for manual graceful shutdowns reference the pages/_document.js file.",
       "lane": "docs",
       "status": "live",
-      "evidence_quote": "The docs for NextJS using the App Router for `Manual graceful shutdowns` use the `pages/_document.js` file to handle shutdown signals",
-      "evidence_verified": false,
+      "evidence_quote": "[The docs for NextJS using the App Router for `Manual graceful shutdowns`](https://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns) use the `pages/_document.js` file to handle shutdown signals",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

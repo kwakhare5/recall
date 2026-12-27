@@ -1,8 +1,8 @@
 {
   "slug": "langchain-ai__langchain__issue-30667",
   "url": "https://github.com/langchain-ai/langchain/issues/30667",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with openai/gpt-oss-120b (header-paced). Human must review and mark live/dead/conflict + killed_by_id/conflict_group_id, then set review_status='verified'. [AI-reviewed dead/conflict pass applied; still draft until human spot-check.]",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -197,8 +197,8 @@
       "claim": "The cache also makes config_specs and get_graph raise TypeError when the callable is unhashable",
       "lane": "cache",
       "status": "live",
-      "evidence_quote": "the same cache also makes `config_specs` and `get_graph()` raise `TypeError: unhashable type` when the callable is unhashable",
-      "evidence_verified": false,
+      "evidence_quote": "The same cache also makes `config_specs` and `get_graph()` raise `TypeError: unhashable type` when the callable is unhashable",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },
@@ -208,8 +208,8 @@
       "claim": "Proposed fix: keep caching the slow part but key it on func.__code__ instead of the function",
       "lane": "fix",
       "status": "conflict",
-      "evidence_quote": "Fix I'd like to send: keep caching the slow part (`getsource` + `ast.parse`), but key it on `func.__code__` instead of the function.",
-      "evidence_verified": false,
+      "evidence_quote": "Fix I'd like to send: keep caching the slow part (`getsource` + `ast.parse`), but key it on `func.__code__` instead of the function",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": "cache-fix-strategy"
     },

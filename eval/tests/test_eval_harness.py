@@ -261,3 +261,33 @@ def test_scorer_computes_wrong_kills_conflicts_and_writes_reports(tmp_path: Path
     assert "recall" in summary_md.read_text(encoding="utf-8")
     assert "wrong_kill" in failures_md.read_text(encoding="utf-8")
     assert "50%" in format_summary_markdown([score])
+
+
+def test_embedding_matcher_caches_and_matches_paraphrases() -> None:
+    from eval.scorer import make_embedding_matcher, token_overlap_matcher
+
+    vectors = {
+        "Switch auth to session cookies": [1.0, 0.0],
+        "Sessions replace JWT authentication": [0.92, 0.39],
+        "Deployments are frozen until Monday": [0.0, 1.0],
+    }
+    calls: list[str] = []
+
+    def fake_embed(text: str) -> list[float]:
+        calls.append(text)
+        return vectors[text]
+
+    # Token overlap misses the paraphrase
+    assert not token_overlap_matcher(
+        "Switch auth to session cookies",
+        "Sessions replace JWT authentication",
+    )
+
+    matcher = make_embedding_matcher(fake_embed, min_similarity=0.8)
+    assert matcher("Switch auth to session cookies", "Sessions replace JWT authentication")
+    assert matcher("Switch auth to session cookies", "Sessions replace JWT authentication")
+    assert not matcher("Switch auth to session cookies", "Deployments are frozen until Monday")
+    # Each unique claim embedded only once
+    assert calls.count("Switch auth to session cookies") == 1
+    assert calls.count("Sessions replace JWT authentication") == 1
+    assert calls.count("Deployments are frozen until Monday") == 1

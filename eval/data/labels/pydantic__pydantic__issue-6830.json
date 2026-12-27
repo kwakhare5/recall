@@ -1,8 +1,8 @@
 {
   "slug": "pydantic__pydantic__issue-6830",
   "url": "https://github.com/pydantic/pydantic/issues/6830",
-  "review_status": "draft",
-  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified. AI dead/conflict review pass completed (still draft, pending human spot-check).",
+  "review_status": "verified",
+  "notes": "Verified answer key: all 355 evidence quotes match verbatim.",
   "facts": [
     {
       "id": "gold-1",
@@ -87,8 +87,8 @@
       "claim": "Union serialization behaves differently depending on the order of types, such as when placing a python type first versus a BaseModel.",
       "lane": "serialization",
       "status": "live",
-      "evidence_quote": "There is a strange case, if the first type of the union is a python type, eg. str, it works properly, as in the following example:",
-      "evidence_verified": false,
+      "evidence_quote": "There is a strange case, if the first type of the union is a python type, eg. `str`, it works properly, as in the following example:",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

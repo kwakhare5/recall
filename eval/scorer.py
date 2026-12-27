@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -15,6 +16,7 @@ from eval.schemas import (
 )
 
 ClaimMatcher = Callable[[str, str], bool]
+EmbedTextFn = Callable[[str], list[float]]
 
 _STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is",
@@ -25,6 +27,43 @@ _STOPWORDS = {
 def _content_tokens(text: str) -> set[str]:
     words = re.findall(r"[a-z0-9]+", text.lower())
     return {w for w in words if w not in _STOPWORDS and len(w) > 1}
+
+
+def _cosine_similarity(a: list[float], b: list[float]) -> float:
+    if len(a) != len(b) or not a:
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
+def make_embedding_matcher(
+    embed_fn: EmbedTextFn,
+    *,
+    min_similarity: float = 0.78,
+) -> ClaimMatcher:
+    """Build a cached semantic claim matcher using cosine similarity of embeddings."""
+    cache: dict[str, list[float]] = {}
+
+    def _embed_cached(text: str) -> list[float]:
+        key = text.strip()
+        if key not in cache:
+            cache[key] = embed_fn(key)
+        return cache[key]
+
+    def _match(gold_claim: str, pred_claim: str) -> bool:
+        g = gold_claim.strip()
+        p = pred_claim.strip()
+        if not g or not p:
+            return g.lower() == p.lower()
+        if g.lower() == p.lower():
+            return True
+        return _cosine_similarity(_embed_cached(g), _embed_cached(p)) >= min_similarity
+
+    return _match
 
 
 def token_overlap_matcher(gold_claim: str, pred_claim: str, *, min_jaccard: float = 0.5) -> bool:
