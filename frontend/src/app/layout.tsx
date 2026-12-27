@@ -9,7 +9,7 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: "recall, the memory layer that forgets on purpose",
+  title: "recall",
   description:
     "decision memory for startups and AI agents. see what is true now, what was replaced, and where two facts conflict.",
 };

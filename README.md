@@ -2,7 +2,7 @@
   <img src="frontend/public/assets/mark.svg" alt="Recall logo" width="80" height="80">
 </p>
 
-<h1 align="center">Recall — the memory layer that forgets on purpose.</h1>
+<h1 align="center">Recall</h1>
 
 <p align="center"><b>Decision memory for startups and AI agents. See what is true now, what was replaced, and where two facts conflict.</b></p>
 
