@@ -1,0 +1,162 @@
+{
+  "slug": "vercel__next.js__pr-102670",
+  "url": "https://github.com/vercel/next.js/pull/102670",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:6731207550",
+      "claim": "in production, each route loads its own prerender manifest instead of the global prerender manifest",
+      "lane": "manifest",
+      "status": "live",
+      "evidence_quote": "In production, each route now loads its own prerender manifest instead of the global `.next/prerender-manifest.json`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "review_comment:4771711568",
+      "claim": "use existing AppPath and AppPage structs and parsers",
+      "lane": "parser",
+      "status": "live",
+      "evidence_quote": "use the existing `AppPath` and `AppPage` structs and parsers here",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "review_comment:4771714159",
+      "claim": "undo all changes to bench/*",
+      "lane": "bench",
+      "status": "live",
+      "evidence_quote": "undo all changes to bench/*",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "review_comment:4772220634",
+      "claim": "The NFT now gets the route's AppPath from the endpoint, removing the hand-rolled segment filter.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "The NFT now gets the route's `AppPath` from the endpoint (`AppEntry::pathname`, which is `AppPath::from(page)`), so the hand-rolled segment filter is gone.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:4772220634",
+      "claim": "Pages routes pass the endpoint's pathname, which removes the pages_route helper.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "Pages routes pass the endpoint's `pathname` too, which also removes the `pages_route` helper.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:4772223352",
+      "claim": "Removed needsHash in commit a73bdb770e",
+      "lane": "bundler",
+      "status": "live",
+      "evidence_quote": "Removed `needsHash` in a73bdb770e.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:4772223352",
+      "claim": "loadNFT hashes any entry without a hash when the bundler is Turbopack",
+      "lane": "turbopack",
+      "status": "live",
+      "evidence_quote": "`loadNFT` now hashes any entry without a hash when the bundler is Turbopack; webpack outputs stay unhashed as before.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:4772223352",
+      "claim": "adapter-content-hashes.test.ts passes with Turbopack locally",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "adapter-content-hashes.test.ts are back to canary, and the latter passes with Turbopack locally.",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review_comment:4784251333",
+      "claim": "Prerender manifests are written by the JS build after Turbopack has finished and after prerendering.",
+      "lane": "turbopack",
+      "status": "live",
+      "evidence_quote": "The prerender manifest is written by the JS build after Turbopack has finished and after prerendering, so there's no `OutputAsset` for it and nothing to hash yet.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:4856154719",
+      "claim": "Empty per-route manifests are only created for the keys in pagesManifest.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "Empty per\\-route manifests are only created for the keys in pagesManifest\\.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:4856783580",
+      "claim": "Every route manifest still embeds the global notFoundRoutes list.",
+      "lane": "manifest",
+      "status": "live",
+      "evidence_quote": "Every route manifest still embeds the global notFoundRoutes list",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:4879630749",
+      "claim": "The Pages Router manifest is now looked up by normalizePagePath(this.definition.pathname).",
+      "lane": "router",
+      "status": "live",
+      "evidence_quote": "the Pages Router manifest is now looked up by `normalizePagePath(this.definition.pathname)`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:4879630749",
+      "claim": "The process.env.TURBOPACK branch and the denormalizePagePath call are removed.",
+      "lane": "turbopack",
+      "status": "live",
+      "evidence_quote": "the `process.env.TURBOPACK` branch and the `denormalizePagePath` call are gone.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:4886051832",
+      "claim": "Manifest filenames collide with valid Pages route directories, causing next build to fail with EEXIST during mkdir.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "Manifest filenames collide with valid Pages route directories",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "slug": "pydantic__pydantic__pr-11898",
+  "url": "https://github.com/pydantic/pydantic/pull/11898",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3081345847",
+      "claim": "The pull request fixes issues 11870, 11876, 11978, and three bugs described in issue 11122.",
+      "lane": "bugfix",
+      "status": "live",
+      "evidence_quote": "Fixes https://github.com/pydantic/pydantic/issues/11870, fixes https://github.com/pydantic/pydantic/issues/11876, fixes https://github.com/pydantic/pydantic/issues/11978.\r\n\r\nFixes https://github.com/pydantic/pydantic/issues/11122 (the three bugs described in the issue).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:3081345847",
+      "claim": "The added _construct() classmethod centralizes merging logic and avoids repetition.",
+      "lane": "refactor",
+      "status": "live",
+      "evidence_quote": "The main thing being done here is the added `_construct()` classmethod, that centralizes most of the merging logic and avoids repetition",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:3081345847",
+      "claim": "The merge_field_infos() method is now unused.",
+      "lane": "refactor",
+      "status": "live",
+      "evidence_quote": "As a result, the `merge_field_infos()` method is unused",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:3081345847",
+      "claim": "Mark merge_field_infos() as deprecated for type checkers now, and emit a runtime deprecation in V3.",
+      "lane": "deprecation",
+      "status": "live",
+      "evidence_quote": "I propose marking it as deprecated _only_ for type checkers for now, and have a runtime deprecation emitted in V3?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:2101124381",
+      "claim": "The next step is to remove the _attributes_set logic when merging instances.",
+      "lane": "refactor",
+      "status": "live",
+      "evidence_quote": "Next step would be to get rid of the `_attributes_set` logic when merging instances",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:2101126466",
+      "claim": "When merging field infos, kwargs transformed to metadata elements should not be reincluded to avoid unnecessary metadata classes.",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "When we merge field infos, we don't want to reinclude kwargs that are transformed to metadata elements (`gt` -> `annotated_types.Gt`, etc). This will result in unnecessary metadata classes to be created",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2899180096",
+      "claim": "Merging pull request 11898 degrades performance by 13.42% on the test_failed_rebuild benchmark.",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "Merging #11898 will **degrade performances by 13.42%**",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2899182460",
+      "claim": "The whole project coverage rate is 95.39%.",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "Coverage for the whole project is 95.39%.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2902102759",
+      "claim": "Cloudflare Pages deployment for pydantic-docs was successful.",
+      "lane": "deploy",
+      "status": "live",
+      "evidence_quote": "Deploy successful!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:2104889496",
+      "claim": "We can drop slots on FieldInfo and implement custom copy behavior.",
+      "lane": "fields",
+      "status": "live",
+      "evidence_quote": "Alternatively, we can drop slots on `FieldInfo`, and do the following:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:2104893756",
+      "claim": "The constraint in Annotated was dropped due to one of the bugs being fixed in this PR related to the usage of forward references.",
+      "lane": "fields",
+      "status": "live",
+      "evidence_quote": "Due to one of the bugs being fixed in this PR (related to the usage of forward references), the constraint in `Annotated` was dropped.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2905249813",
+      "claim": "@zmievsa will fix the issue",
+      "lane": "bugfix",
+      "status": "live",
+      "evidence_quote": "I'll fix it in a second",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2906709468",
+      "claim": "the fix is scheduled for version 2.12",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "this is only going to be included in 2.12 anyway.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:2144537661",
+      "claim": "FieldInfo attributes not converted into the metadata array are applied correctly as per issue 10507.",
+      "lane": "fields",
+      "status": "live",
+      "evidence_quote": "any `FieldInfo` attribute that isn't converted into the `metadata` array (e.g. `description`) is applied correctly.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:2144563306",
+      "claim": "Passing all metadata directly to _construct() is cleaner.",
+      "lane": "fields",
+      "status": "live",
+      "evidence_quote": "passing all the metadata directly to `_construct()` is cleaner.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:2413630831",
+      "claim": "v2.12 release broke dynamic filter creation using MetaClass and Pydantic Fields that use json_schema_extra.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "v2.12 release, which broke our filter-system. In essence, we're creating lots of filters dynamically using a MetaClass and these filters have pydantic `Field`s.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:2413630831",
+      "claim": "Setting field._attributes_set[\"json_schema_extra\"] is required in v2.12 for BaseModel.__new__() to recognize json_schema_extra.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "we need to add\n\n```python\n    field._attributes_set[\"json_schema_extra\"] = {\"sqla_column\": name}\n```\n\nto make the final `pydantic.BaseModel.__new__()` call recognize the `json_schema_extra` attribute.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review_comment:2418264128",
+      "claim": "Issue 12374 was created to gather feedback on the approach and metaclass usage.",
+      "lane": "issues",
+      "status": "live",
+      "evidence_quote": "I gathered everything into https://github.com/pydantic/pydantic/issues/12374.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "review_comment:2572118575",
+      "claim": "The library was refactored substantially, eliminating usage of _attributes_set.",
+      "lane": "refactoring",
+      "status": "live",
+      "evidence_quote": "our library was refactored quite substantially, which eliminated our usage of `_attributes_set` :)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

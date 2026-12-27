@@ -1,0 +1,195 @@
+{
+  "slug": "vercel__next.js__issue-51404",
+  "url": "https://github.com/vercel/next.js/issues/51404",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1760360214",
+      "claim": "The docs for NextJS using the App Router for manual graceful shutdowns reference the pages/_document.js file.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "The docs for NextJS using the App Router for `Manual graceful shutdowns` use the `pages/_document.js` file to handle shutdown signals",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:1607333941",
+      "claim": "The documentation for manual graceful shutdowns can be updated to reference server.js instead of pages/_document.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "The documentation on this can be updated to reference `server.js` instead of `pages/_document`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1607333941",
+      "claim": "Graceful shutdown signal handling can be overridden by adding the NEXT_MANUAL_SIG_HANDLE environment variable and a custom handler.",
+      "lane": "shutdown",
+      "status": "live",
+      "evidence_quote": "If you need to override it, you can do so by adding the `NEXT_MANUAL_SIG_HANDLE` environment variable and adding your own handler.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1709329122",
+      "claim": "NEXT_MANUAL_SIG_HANDLE does not work in App routes and closes before graceful shutdown code in server.ts/js executes.",
+      "lane": "shutdown",
+      "status": "live",
+      "evidence_quote": "In App routes, the code below doesn't seem to work, even though I specify NEXT_MANUAL_SIG_HANDLE as true.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1746487115",
+      "claim": "_document.js from graceful shutdowns documentation is not working for standalone builds.",
+      "lane": "shutdown",
+      "status": "live",
+      "evidence_quote": "I can confirm that `_document.js` from the [graceful shutdowns documentation](https://nextjs.org/docs/app/building-your-application/deploying#manual-graceful-shutdowns) is not working.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1746487115",
+      "claim": "Kubernetes pods with Next.js experience downtime of a few seconds during shutdown because they still receive new requests.",
+      "lane": "deployment",
+      "status": "live",
+      "evidence_quote": "Without this we currently experience a downtime of a few seconds every time a Kubernetes pod with Next.js is shut down because it still receives new requests during the shutdown.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1747742756",
+      "claim": "Setting NEXT_MANUAL_SIG_HANDLE=true and placing the signal handler in layout.tsx solves the problem.",
+      "lane": "shutdown",
+      "status": "live",
+      "evidence_quote": "Including NEXT_MANUAL_SIG_HANDLE=true in my .env and setting the handler in the layout.tsx file like so solves the problem for me.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1748809840",
+      "claim": "_document.tsx does not properly catch signals when using the Pages Router.",
+      "lane": "shutdown",
+      "status": "live",
+      "evidence_quote": "We're using the Pages Router so layout.tsx is not available. But I tried `_document.tsx` and it doesn't matter if I put the signal handling code (below) inside the exported render function or outside of it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:1762054614",
+      "claim": "The graceful shutdown feature is not working with pages/_document.js and a bug has been reported.",
+      "lane": "shutdown",
+      "status": "live",
+      "evidence_quote": "the feature appears to not work. Since this ticket was logged about changing the reference from `pages/_document.js`, I've reported the bug independently here:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:1762124993",
+      "claim": "Lack of graceful shutdown causes downtime of a few seconds when a Kubernetes pod is shut down.",
+      "lane": "kubernetes",
+      "status": "live",
+      "evidence_quote": "Without this we currently experience a downtime of a few seconds every time a Kubernetes pod with Next.js is shut down because it still receives new requests during the shutdown.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:1762124993",
+      "claim": "Registering process.on event handler within the layout function may introduce a memory leak.",
+      "lane": "signals",
+      "status": "live",
+      "evidence_quote": "By registering the `process.on` event handler within the layout function, I suspect this will introduce a memory leak.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2007656756",
+      "claim": "Added process.on function in instrumentation.ts for graceful shutdown.",
+      "lane": "instrumentation",
+      "status": "live",
+      "evidence_quote": "I added `process.on` function in [instrumentation.ts](https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2176204641",
+      "claim": "Remember to put instrumentation.ts in your src folder and enable the instrumentationHook on the config.",
+      "lane": "instrumentation",
+      "status": "live",
+      "evidence_quote": "Remember to put `instrumentation.ts` in your `src` folder and enable the instrumentationHook on the config",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:2799867469",
+      "claim": "Instrumentation code also executes in the browser and in middleware, which do not use the nodejs runtime.",
+      "lane": "runtime",
+      "status": "live",
+      "evidence_quote": "The code in instrumentation also executes in the browser and in middleware, for example, and neither of those use the nodejs runtime.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:2801371165",
+      "claim": "The instrumentation.ts method does not seem to work for Ashvith10.",
+      "lane": "instrumentation",
+      "status": "live",
+      "evidence_quote": "Unfortunately, the `instrumentation.ts` method doesn't seem to be working for me...",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:3837616517",
+      "claim": "A console log appears on SIGTERM inside instrumentation.ts, but the process still stops immediately.",
+      "lane": "instrumentation",
+      "status": "live",
+      "evidence_quote": "I tried adding a console log and await timeout for a few seconds inside instrumentaiton.ts and on SIGTERM, I see the console log, but the process still stops immediately.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:3839752377",
+      "claim": "Next.js instrumentation.ts register function handles SIGINT and SIGTERM signals for graceful shutdown.",
+      "lane": "instrumentation",
+      "status": "live",
+      "evidence_quote": "    ['SIGINT', 'SIGTERM'].forEach((signal) => {\n        process.on(signal, async () => {\n            console.log(`Received ${signal}. Shutting down gracefully...`);\n            await new Promise((resolve) => setTimeout(resolve, 1000));\n            console.log('here');\n        });\n    });",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

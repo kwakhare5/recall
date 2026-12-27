@@ -1,0 +1,206 @@
+{
+  "slug": "pydantic__pydantic__issue-6830",
+  "url": "https://github.com/pydantic/pydantic/issues/6830",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1818866314",
+      "claim": "User is using Pydantic V2 and reports that the wrong Union member is selected for serialization when a Union is included in the model.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "In the case where a Union is included in the model, despite the correct validation of the input data, the wrong Union member is selected for serialization.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:1673060478",
+      "claim": "The crash is fixed in Pydantic 2.1.1.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "It looks like the crash is fixed on pydantic 2.1.1, please upgrade.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1673060478",
+      "claim": "Union validation calling the validator twice is expected at the moment by the union implementation.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "This is expected at the moment by our union implementation as we try to work out the \"best\" type for the result.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1673060478",
+      "claim": "Union validation is being reworked in pydantic-core pull request 867 which might reduce it to a single call.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "I'm reworking the union validation at the moment in https://github.com/pydantic/pydantic-core/pull/867 so in this case we might be able to reduce to a single call.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1686127666",
+      "claim": "The crash does not occur on Pydantic 2.2.1.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "I _do not_ get the crash on Pydantic 2.2.1.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1689807981",
+      "claim": "Union serialization picks the wrong validator/serializer from union members, using the order of classes in the Union.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "Since input is validated as a PrefixedUUID class, I would expect that the logic defined for this class will be called during serialization. However, serialization is called for Special class, which has nothing to do with the validated model.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1778165418",
+      "claim": "Annotated types in a Union also pick the serializer from the first element in the Union list instead of the correct type.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "Pydantic seems to get the correct types but wrong serializer. Playing around, I found that the serializer always comes from the first type in the list.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2012482046",
+      "claim": "Union serialization behaves differently depending on the order of types, such as when placing a python type first versus a BaseModel.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "There is a strange case, if the first type of the union is a python type, eg. str, it works properly, as in the following example:",
+      "evidence_verified": false,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2012524915",
+      "claim": "When using model_serializer with inheritance, the child class's custom serializer method is not respected during serialization.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "When using @model_serializer with inheritance, the child class's custom serializer method does not seem to be respected during serialization.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2141504909",
+      "claim": "PlainSerializer stops on the first failure instead of trying the next serializer in a union.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "it seems to stop on the first failure.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2142430307",
+      "claim": "validation and serialization in the core codebase are entirely decorrelated",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "validation and serialization are entirely decorrelated.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2145690061",
+      "claim": "storing the serializer associated with the type picked upon validation would resolve many union serialization bugs",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "I think there are definitely some complications with this approach, but I would generally be for this solution in order to resolve many of our union serialization bugs.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2145742690",
+      "claim": "storing validation metadata to use again at serialization could be made completely opaque to the Python code for now",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "We could make this completely opaque to the Python code for now.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:2145742690",
+      "claim": "model_construct allows building a Pydantic model without proper validation where existing behavior is the only option",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "We should be aware of cases like `model_construct` which allow building a Pydantic model without proper validation. In these cases the existing behaviour is the only option",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:2249970851",
+      "claim": "Untagged unions must be supported but encouraged only as a last resort.",
+      "lane": "unions",
+      "status": "live",
+      "evidence_quote": "We absolutely must support untagged unions, but we should encourage use only as a last resort rather than a core building block.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:2583452058",
+      "claim": "Undiscriminated unions are broken when combined with serializers in pydantic 2.10.5.",
+      "lane": "unions",
+      "status": "live",
+      "evidence_quote": "Perhaps a warning should be put in the [documentation](https://docs.pydantic.dev/latest/concepts/unions/), stating that undiscriminated unions are broken when combined with serializers",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:2583508062",
+      "claim": "Using super() in model serializers checks if the instance belongs to the called class.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "`super()` will check we are actually an instance of the called class",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:3786615784",
+      "claim": "Pydantic does not have plans to introduce a concept of memory about which member of the union was used to validate.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "We don't have plans to introduce a concept of \"memory\" about which member of the union was used to validate",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

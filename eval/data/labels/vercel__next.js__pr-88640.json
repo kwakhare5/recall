@@ -1,0 +1,162 @@
+{
+  "slug": "vercel__next.js__pr-88640",
+  "url": "https://github.com/vercel/next.js/pull/88640",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3822230755",
+      "claim": "The PR updates post-process.ts to use Beasties because critters has been archived since October 2024.",
+      "lane": "dependencies",
+      "status": "live",
+      "evidence_quote": "This PR updates `post-process.ts` to use Beasties as critters has been archived since October 2024.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "review_comment:2698720492",
+      "claim": "Static type import from 'beasties' package which is not in dependencies causes a TypeScript compilation error.",
+      "lane": "typescript",
+      "status": "live",
+      "evidence_quote": "Static type import from 'beasties' package which is not in dependencies causes TypeScript compilation error",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "review:3671134206",
+      "claim": "Webpack config still references 'critters' in sharedExternals while the codebase has migrated to 'beasties'.",
+      "lane": "webpack",
+      "status": "live",
+      "evidence_quote": "Webpack config still references 'critters' in sharedExternals while the codebase has migrated to 'beasties'",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "review_comment:2698781288",
+      "claim": "Typo in comment: interopRequireDefaul is missing the final t",
+      "lane": "code review",
+      "status": "live",
+      "evidence_quote": "Typo in comment: \"interopRequireDefaul\" is missing the final \"t\" - FIXED",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:2724268844",
+      "claim": "Fixed typo in comment",
+      "lane": "code review",
+      "status": "live",
+      "evidence_quote": "Fixed it. ",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review:3705824055",
+      "claim": "Changes look good and CI will be triggered",
+      "lane": "ci",
+      "status": "live",
+      "evidence_quote": "The changes look good to me. Will trigger CI!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:3799390919",
+      "claim": "Failing test suites in instant-navigation-testing-api test file",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "pnpm test-dev test/e2e/app-dir/instant-navigation-testing-api/instant-navigation-testing-api.test.ts",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:2728660786",
+      "claim": "Comment references outdated beasties version 0.3.5 while actual version is 0.4.1",
+      "lane": "maintainability",
+      "status": "live",
+      "evidence_quote": "Comment references outdated beasties version 0.3.5 while actual version is 0.4.1",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:3801534807",
+      "claim": "After upgrading to Beasties, the CSS is not being inlined.",
+      "lane": "css",
+      "status": "live",
+      "evidence_quote": "The problem is that the CSS is not being inlined.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:4061394665",
+      "claim": "Created a PR in Beasties to fix a bug blocking the switch",
+      "lane": "dependencies",
+      "status": "live",
+      "evidence_quote": "I have now created a PR to fix it here: https://github.com/danielroe/beasties/pull/252.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:4191187314",
+      "claim": "Fix in critters was merged but not released yet",
+      "lane": "dependencies",
+      "status": "live",
+      "evidence_quote": "Fix in critters was merged but not released.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:4205355165",
+      "claim": "Fix in Critters was released and tests pass after version update",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "Fix in Critters was released. I updated the version and now the test passes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:4205412813",
+      "claim": "Started CI for the pull request",
+      "lane": "ci",
+      "status": "live",
+      "evidence_quote": "I've started CI",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:4213740503",
+      "claim": "Fixed the remaining issue with node-html-parser bundle",
+      "lane": "bundle",
+      "status": "live",
+      "evidence_quote": "I fixed the remaining issue with [node-html-parser bundle.](https://github.com/vercel/next.js/pull/88640/commits/6952c777bb6c58ad345ce2be467dd638d1bb2be6)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

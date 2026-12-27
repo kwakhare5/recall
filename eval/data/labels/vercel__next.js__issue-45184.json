@@ -1,0 +1,173 @@
+{
+  "slug": "vercel__next.js__issue-45184",
+  "url": "https://github.com/vercel/next.js/issues/45184",
+  "review_status": "draft",
+  "notes": "Draft generated automatically with gemini-3.5-flash-lite (batch=4, paced). Human must review live/dead/conflict + killed_by_id/conflict_group_id before setting review_status=verified.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1553277512",
+      "claim": "next/image adds inline styling style=color:transparent on the image",
+      "lane": "image optimization",
+      "status": "live",
+      "evidence_quote": "When using next/image it always adds inline styling on the image. It adds: style=\"color:transparent\".",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:1553277512",
+      "claim": "Inline styling style=color:transparent causes a CSP error requiring style-src unsafe-inline",
+      "lane": "security",
+      "status": "live",
+      "evidence_quote": "Because of this, I get a CSP error. I have to add style-src 'unsafe-inline', which I do not want to add.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1704041132",
+      "claim": "Using the Image component in Next.js 13.4.19 still generates a color:transparent inline style which causes SEO validation errors.",
+      "lane": "components",
+      "status": "live",
+      "evidence_quote": "Still getting `color:transparent` inline style when using the `<Image />`  component in Next.js 13.4.19, and still causing SEO validation errors.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1717148309",
+      "claim": "Adding style={{ color: undefined }} to the Image tag serves as a workaround for strict CSP enforcement.",
+      "lane": "components",
+      "status": "live",
+      "evidence_quote": "A workaround is to add `style={{ color: undefined }}` to the `<Image />` tag ",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1839331031",
+      "claim": "Following the CSP docs causes console errors in production when using the next image component due to an applied inline style.",
+      "lane": "csp",
+      "status": "live",
+      "evidence_quote": "If we follow the CSP docs as laid out, you encounter errors in the console in prod mode when using the next image component since there is an inline style applied.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1916771370",
+      "claim": "Next 14.1.0 provides a workaround using getImageProps at the risk of having bad UI.",
+      "lane": "images",
+      "status": "live",
+      "evidence_quote": "Though there's a workaround in Next 14.1.0, with `getImageProps`, and at the risk of having bad UI because of not applying the color transparent.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1988314309",
+      "claim": "In Next 14.1.x, users can use getImageProps and peel out the style object if it is not wanted.",
+      "lane": "images",
+      "status": "live",
+      "evidence_quote": "Now in 14.1.x, you can use `getImageProps` though, and peel out the style object if you don't want it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1988319088",
+      "claim": "Created a custom Image component wrapper using getImageProps and omitting the style property to allow style overrides.",
+      "lane": "components",
+      "status": "live",
+      "evidence_quote": "Yeah, I started to make a reusable component at start, but at the end I preferred having the little style override.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2017231370",
+      "claim": "The custom reusable Image component workaround successfully avoids Content Security Policy (CSP) inline style errors.",
+      "lane": "security",
+      "status": "live",
+      "evidence_quote": "this worked great for me and got me around the CSP issues I was facing! I like this reusable component approach and how it doesn't trigger the CSP error",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2061872111",
+      "claim": "Tested the getImageProps style omission approach on Next.js 14.2.1 and observed no visual regression.",
+      "lane": "testing",
+      "status": "live",
+      "evidence_quote": "I've (quickly) tested this today (on 14.2.1) and there doesn't seem to be any visual regression as far as I can see.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2147848236",
+      "claim": "The transparent color style is problematic for SVGs utilizing fill equal to currentColor.",
+      "lane": "svg",
+      "status": "live",
+      "evidence_quote": "style=\"color: transparent\" is very bad for Svg with fill=\"currentColor\"!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2217675584",
+      "claim": "Some browsers show the alt text while the image is loading, which can cause CLS, requiring color: transparent.",
+      "lane": "images",
+      "status": "live",
+      "evidence_quote": "Some browsers show the alt text, while the image is loading, and that can cause CLS.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2325748200",
+      "claim": "The style color undefined workaround only works in client components.",
+      "lane": "images",
+      "status": "live",
+      "evidence_quote": "This workground only works in client components",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:2447176942",
+      "claim": "Without inline styles, placeholder, fill, objectFit, objectPosition, and style props will not work.",
+      "lane": "styles",
+      "status": "live",
+      "evidence_quote": "Without inline styles, these props won't work:\r\n\r\n- `placeholder`\r\n- `fill`\r\n- `objectFit`\r\n- `objectPosition`\r\n- `style`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:2447176942",
+      "claim": "Without inline styles, the alt prop will be visible while loading the image.",
+      "lane": "styles",
+      "status": "live",
+      "evidence_quote": "And the `alt` prop will be visible while loading the image",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}
