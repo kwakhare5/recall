@@ -44,12 +44,13 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
 
     database_url = os.getenv("DATABASE_URL", "").strip()
     groq_api_key = os.getenv("GROQ_API_KEY", "").strip()
+    gemini_chat_api_key = os.getenv("GEMINI_CHAT_API_KEY", "").strip() or None
     gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
 
     missing: list[str] = []
     if not database_url:
         missing.append("DATABASE_URL")
-    if not groq_api_key:
+    if not groq_api_key and not gemini_chat_api_key:
         missing.append("GROQ_API_KEY")
     if not gemini_api_key:
         missing.append("GEMINI_API_KEY")
@@ -64,7 +65,6 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     if embedding_dim <= 0:
         raise RuntimeError("EMBEDDING_DIM must be positive")
 
-    gemini_chat_api_key = os.getenv("GEMINI_CHAT_API_KEY", "").strip() or None
     chat_api_url = os.getenv("CHAT_API_URL", "").strip() or GROQ_CHAT_URL
     github_token = os.getenv("GITHUB_TOKEN", "").strip() or None
     extraction_model = os.getenv("EXTRACTION_MODEL", "").strip() or None
