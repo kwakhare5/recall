@@ -11,7 +11,7 @@ const figtree = Figtree({
 export const metadata: Metadata = {
   title: "recall, the memory layer that forgets on purpose",
   description:
-    "decision memory layer that tracks live facts, replaced facts, and conflicts with verbatim source proof.",
+    "decision memory for startups and AI agents. see what is true now, what was replaced, and where two facts conflict.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

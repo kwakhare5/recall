@@ -1,6 +1,6 @@
 # Recall
 
-A decision memory layer that tracks which claims are still true for a project, which ones were replaced, and which ones conflict—with proof linking back to the original message.
+Decision memory for startups and AI agents. See what is true now, what was replaced, and where two facts conflict.
 
 ## Language
 

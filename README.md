@@ -2,9 +2,9 @@
   <img src="frontend/public/assets/mark.svg" alt="Recall logo" width="80" height="80">
 </p>
 
-<h1 align="center">Recall</h1>
+<h1 align="center">Recall — the memory layer that forgets on purpose.</h1>
 
-<p align="center"><b>Tracks which project decisions are still true, which changed, and which clash — with exact quotes.</b></p>
+<p align="center"><b>Decision memory for startups and AI agents. See what is true now, what was replaced, and where two facts conflict.</b></p>
 
 <p align="center">
   <a href="https://recal1.vercel.app"><img src="https://img.shields.io/badge/Demo-recal1.vercel.app-000000?style=flat-square" alt="Demo"></a>
