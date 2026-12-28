@@ -29,6 +29,7 @@ Global rules: follow `C:\Users\kwakh\.agents\AGENTS.md` first. This file adds pr
 - Missing capability: check `C:\Users\kwakh\.agents\skills\`, then `C:\Users\kwakh\.agents\docs\skill-index.md` (`library\`). Only search external skills (`find-skills`) and ask before installing anything.
 
 ## Project rules and invariants
+- Copy style: Simple, YC-style copy everywhere (all pages, whole project): use short, plain sentences and limited words so any visitor understands it in seconds. No unnecessary jargon, model names, internal flags, or dense technical terms unless essential.
 - Domain vocabulary: follow `GLOSSARY.md` (**Card**, **Source**, **Fact**, **Lane**, **Judgment**, **Live**, **Dead**, **Conflict**, **Evidence Span**).
 - Data / domain contracts:
   - Facts are strictly atomic and never merged or auto-deleted. Dead facts stay with `killed_by_fact_id` and date.
