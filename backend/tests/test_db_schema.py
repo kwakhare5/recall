@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from dotenv import load_dotenv
 
-from app.db import connect, run_migrations
+from app.db import DEFAULT_MIGRATIONS_DIR, connect, create_pool, run_migrations
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
@@ -21,6 +21,38 @@ def _get_database_url() -> str:
     if not url:
         pytest.skip("DATABASE_URL not configured")
     return url
+
+
+def test_migration_0002_is_idempotent_and_defines_columns_and_indexes() -> None:
+    migration_path = DEFAULT_MIGRATIONS_DIR / "0002_hardening_indexes_and_kill_provenance.sql"
+    assert migration_path.exists()
+    sql = migration_path.read_text(encoding="utf-8")
+
+    assert "ADD COLUMN IF NOT EXISTS killed_reason text" in sql
+    assert "ADD COLUMN IF NOT EXISTS killed_on_date date" in sql
+    assert "CREATE INDEX IF NOT EXISTS facts_card_id_status_idx" in sql
+    assert "ON facts (card_id, status)" in sql
+    assert "CREATE INDEX IF NOT EXISTS facts_conflict_group_id_idx" in sql
+    assert "ON facts (conflict_group_id)" in sql
+    assert "WHERE conflict_group_id IS NOT NULL" in sql
+    assert "CREATE INDEX IF NOT EXISTS source_messages_source_id_idx" in sql
+    assert "ON source_messages (source_id)" in sql
+    assert "CREATE INDEX IF NOT EXISTS facts_embedding_hnsw_cosine_idx" in sql
+    assert "USING hnsw (embedding vector_cosine_ops)" in sql
+    assert "WHERE embedding IS NOT NULL" in sql
+
+
+def test_create_pool_uses_neon_safe_defaults_and_lifecycle() -> None:
+    pool = create_pool("postgresql://user:pass@127.0.0.1:1/recall")
+    try:
+        assert pool.kwargs.get("prepare_threshold") is None
+        assert pool.closed is True
+        assert pool.min_size == 0
+        pool.open(wait=False)
+        assert pool.closed is False
+    finally:
+        pool.close()
+    assert pool.closed is True
 
 
 def test_migrations_are_idempotent_and_constraints_hold() -> None:
@@ -45,6 +77,37 @@ def test_migrations_are_idempotent_and_constraints_hold() -> None:
             )
             tables = {row[0] for row in cur.fetchall()}
             assert tables == {"cards", "sources", "source_messages", "facts", "schema_migrations"}
+
+            cur.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'facts'
+                  AND column_name IN ('killed_reason', 'killed_on_date')
+                """
+            )
+            assert {row[0] for row in cur.fetchall()} == {"killed_reason", "killed_on_date"}
+
+            cur.execute(
+                """
+                SELECT indexname
+                FROM pg_indexes
+                WHERE schemaname = 'public'
+                  AND indexname IN (
+                      'facts_card_id_status_idx',
+                      'facts_conflict_group_id_idx',
+                      'source_messages_source_id_idx',
+                      'facts_embedding_hnsw_cosine_idx'
+                  )
+                """
+            )
+            assert {row[0] for row in cur.fetchall()} == {
+                "facts_card_id_status_idx",
+                "facts_conflict_group_id_idx",
+                "source_messages_source_id_idx",
+                "facts_embedding_hnsw_cosine_idx",
+            }
 
             # Insert test rows inside a rolled-back transaction to verify constraints cleanly.
             tag = uuid4().hex
