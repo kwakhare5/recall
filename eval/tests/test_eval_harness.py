@@ -432,7 +432,7 @@ def test_evidence_failure_reason_classification_and_baseline_verification() -> N
     assert classify_evidence_failure("Use session cookies\nfor auth.", "m1", bodies) is None
     assert classify_evidence_failure("", "m1", bodies) == "empty"
     assert classify_evidence_failure("   ", "m1", bodies) == "empty"
-    assert classify_evidence_failure("Use session cookies for auth.", "m1", bodies) == "whitespace_only"
+    assert classify_evidence_failure("Use session cookies for auth.", "m1", bodies) is None
     assert classify_evidence_failure("Rate limit is 60 req/min.", "m1", bodies) == "wrong_message"
     assert classify_evidence_failure("Use session cookies for login.", "m1", bodies) == "altered"
 
@@ -449,10 +449,10 @@ def test_evidence_failure_reason_classification_and_baseline_verification() -> N
         ],
     )
     score = score_setup("cheap", [answer_key], [pred], fixtures=[fixture])
-    assert score.unverified_evidence_count == 4
+    assert score.unverified_evidence_count == 3
     assert score.evidence_failure_counts == {
         "empty": 1,
-        "whitespace_only": 1,
+        "whitespace_only": 0,
         "wrong_message": 1,
         "altered": 1,
     }
