@@ -45,6 +45,26 @@ def _make_client(conn: psycopg.Connection) -> TestClient:
     return TestClient(app)
 
 
+def test_app_lifespan_opens_and_closes_db_pool() -> None:
+    settings = Settings(
+        database_url="postgresql://user:pass@127.0.0.1:1/recall",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+    )
+    app = create_app(settings=settings, db_ping=lambda: None)
+    pool = app.state.db_pool
+    assert pool.kwargs.get("prepare_threshold") is None
+    assert pool.closed is True
+
+    with TestClient(app) as client:
+        assert pool.closed is False
+        assert client.get("/health").status_code == 200
+
+    assert pool.closed is True
+
+
 def test_cards_create_list_detail_and_404() -> None:
     url = _get_database_url()
     with connect(url) as conn:
@@ -240,13 +260,14 @@ def test_get_card_live_filters_lanes_conflicts_and_optional_dead() -> None:
                     INSERT INTO facts (
                         card_id, source_id, source_message_id, claim, lane, author, date,
                         status, evidence_quote, evidence_start, evidence_end, evidence_verified,
-                        killed_by_fact_id, killed_at, resolved_by
+                        killed_by_fact_id, killed_at, resolved_by, killed_reason, killed_on_date
                     )
                     VALUES (%s, %s, %s, 'Use JWTs', 'auth', '@sam', %s,
-                            'dead', 'Use cookies', 0, 11, true, %s, now(), 'ai')
+                            'dead', 'Use cookies', 0, 11, true, %s, now(), 'ai',
+                            'replaced by session cookies', %s)
                     RETURNING id
                     """,
-                    (card_id, source_id, msg_id, date(2026, 1, 3), live_id),
+                    (card_id, source_id, msg_id, date(2026, 1, 3), live_id, date(2026, 1, 14)),
                 )
                 dead_id = str(cur.fetchone()[0])
 
@@ -296,11 +317,23 @@ def test_get_card_live_filters_lanes_conflicts_and_optional_dead() -> None:
             assert body["conflicts"][0]["conflictGroupId"] == str(group_id)
             assert len(body["conflicts"][0]["facts"]) == 2
 
+            # Card detail includes kill provenance on dead facts only
+            detail = client.get(f"/cards/{card_id}").json()
+            detail_by_id = {f["id"]: f for f in detail["facts"]}
+            assert detail_by_id[dead_id]["killedReason"] == "replaced by session cookies"
+            assert detail_by_id[dead_id]["killedOnDate"] == "2026-01-14"
+            assert "killedReason" not in detail_by_id[live_id]
+            assert "killedOnDate" not in detail_by_id[live_id]
+
             # Include dead
             with_dead = client.get(f"/cards/{card_id}/live?include_dead=true").json()
             assert [f["id"] for f in with_dead["dead"]] == [dead_id]
             assert with_dead["dead"][0]["killedByFactId"] == live_id
             assert "killedDateLabel" in with_dead["dead"][0]
+            assert with_dead["dead"][0]["killedReason"] == "replaced by session cookies"
+            assert with_dead["dead"][0]["killedOnDate"] == "2026-01-14"
+            assert "killedReason" not in with_dead["live"][0]
+            assert "killedOnDate" not in with_dead["live"][0]
 
             # Filter by lane (case-insensitive + trimmed)
             auth_only = client.get(f"/cards/{card_id}/live?lane=%20AUTH%20&include_dead=true").json()

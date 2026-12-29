@@ -5,6 +5,7 @@ from pathlib import Path
 
 import psycopg
 from dotenv import load_dotenv
+from psycopg_pool import ConnectionPool
 
 DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 DEFAULT_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
@@ -16,6 +17,29 @@ def connect(database_url: str, *, connect_timeout: int = 10) -> psycopg.Connecti
         database_url,
         prepare_threshold=None,
         connect_timeout=connect_timeout,
+    )
+
+
+def create_pool(
+    database_url: str,
+    *,
+    min_size: int = 0,
+    max_size: int = 10,
+    timeout: float = 10.0,
+    connect_timeout: int = 10,
+    open: bool = False,
+) -> ConnectionPool:
+    """Create a psycopg_pool ConnectionPool safe for Neon's pooled transaction mode."""
+    return ConnectionPool(
+        conninfo=database_url,
+        min_size=min_size,
+        max_size=max_size,
+        timeout=timeout,
+        open=open,
+        kwargs={
+            "prepare_threshold": None,
+            "connect_timeout": connect_timeout,
+        },
     )
 
 

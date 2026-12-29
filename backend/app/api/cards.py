@@ -5,6 +5,7 @@ from typing import Any
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 
 from app.api.serializers import (
@@ -20,6 +21,11 @@ router = APIRouter()
 
 
 def get_db(request: Request) -> Iterator[psycopg.Connection]:
+    pool: ConnectionPool | None = getattr(request.app.state, "db_pool", None)
+    if pool is not None:
+        with pool.connection() as conn:
+            yield conn
+        return
     settings = request.app.state.settings
     with connect(settings.database_url) as conn:
         yield conn

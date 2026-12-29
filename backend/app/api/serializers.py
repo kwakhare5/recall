@@ -160,7 +160,9 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
                 killed_by_fact_id,
                 killed_at,
                 resolved_by,
-                conflict_group_id
+                conflict_group_id,
+                killed_reason,
+                killed_on_date
             FROM facts
             WHERE card_id = %s
             ORDER BY date DESC, created_at DESC
@@ -209,6 +211,10 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
             item["resolvedBy"] = row[13]
         if row[14] is not None:
             item["conflictGroupId"] = str(row[14])
+        if row[15] is not None:
+            item["killedReason"] = row[15]
+        if row[16] is not None:
+            item["killedOnDate"] = row[16].isoformat()
         facts.append(item)
 
     return {
@@ -278,7 +284,9 @@ def fetch_card_live(
                 f.status,
                 f.conflict_group_id,
                 f.killed_by_fact_id,
-                f.killed_at
+                f.killed_at,
+                f.killed_reason,
+                f.killed_on_date
             FROM facts f
             JOIN sources s ON s.id = f.source_id
             WHERE f.card_id = %s
@@ -307,6 +315,10 @@ def fetch_card_live(
                 item["killedByFactId"] = str(row[12])
             if row[13] is not None:
                 item["killedDateLabel"] = format_date_label(row[13])
+            if row[14] is not None:
+                item["killedReason"] = row[14]
+            if row[15] is not None:
+                item["killedOnDate"] = row[15].isoformat()
             dead.append(item)
 
     result: dict[str, Any] = {
