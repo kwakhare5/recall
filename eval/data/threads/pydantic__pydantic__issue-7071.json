@@ -1,0 +1,71 @@
+{
+  "slug": "pydantic__pydantic__issue-7071",
+  "url": "https://github.com/pydantic/pydantic/issues/7071",
+  "repo": "pydantic/pydantic",
+  "kind": "github_issue",
+  "title": "HttpUrl should be assignable to str",
+  "author": "@conservative-dude",
+  "date": "2023-08-10",
+  "messages": [
+    {
+      "external_message_id": "issue:1845009707",
+      "author": "@conservative-dude",
+      "posted_at": "2023-08-10T11:42:27+00:00",
+      "body": "### Initial Checks\n\n- [X] I confirm that I'm using Pydantic V2\n\n### Description\n\nI use https://github.com/encode/databases for database access and normally I would write something like:\n```py\nclass MyPydanticModelWithHttpUrlField(BaseModel):\n    file_url: HttpUrl | None\n\nasync def add_all(self, models: list[MyPydanticModelWithHttpUrlField]):\n    values = []\n    for x in models:\n        dump = x.model_dump()\n        values.append({**dump})\n\n    await self.db.execute_many(\n        query=\"INSERT INTO mytable (file_url) VALUES (:file_url)\",\n        values=values\n    )\n```\n\nThis code works fine with pydantic v1 but since I've migrated to pydantic v2, I get the following error:\n```\n...\n  File \"asyncpg/protocol/protocol.pyx\", line 183, in bind_execute\n  File \"asyncpg/protocol/prepared_stmt.pyx\", line 197, in asyncpg.protocol.protocol.PreparedStatementState._encode_bind_msg\nasyncpg.exceptions.DataError: invalid input for query argument $3: Url('https://myurl... (expected str, got Url)\n```\n\nI've just discovered that [Url and Dsn types in pydantic.networks no longer inherit from str](https://docs.pydantic.dev/2.0/migration/#url-and-dsn-types-in-pydanticnetworks-no-longer-inherit-from-str). \n\nI use HttpUrl in many places around database access layer, is there anything I can do to *not* invoke str() function every time I need its string representation?\n\n\n\n### Example Code\n\n_No response_\n\n### Python, Pydantic & OS Version\n\n```Text\npydantic version: 2.1.1\n        pydantic-core version: 2.4.0\n          pydantic-core build: profile=release pgo=false mimalloc=true\n                 install path: <redacted>/.venv/lib/python3.11/site-packages/pydantic\n               python version: 3.11.3 (main, Apr  7 2023, 20:13:31) [Clang 14.0.0 (clang-1400.0.29.202)]\n                     platform: macOS-14.0-arm64-arm-64bit\n     optional deps. installed: ['email-validator', 'typing-extensions']\n```\n```\n\n\nSelected Assignee: @samuelcolvin"
+    },
+    {
+      "external_message_id": "comment:1674881207",
+      "author": "@Kludex",
+      "posted_at": "2023-08-11T14:25:02+00:00",
+      "body": "You can use a `@computed_field`, if you think is more ergonomic.\r\n\r\nSee the [Computed Fields](https://docs.pydantic.dev/latest/usage/computed_fields/) section on our documentation.\r\n\r\nOtherwise, you'd need to cast it."
+    },
+    {
+      "external_message_id": "comment:1732511320",
+      "author": "@ScrimForever",
+      "posted_at": "2023-09-24T07:40:19+00:00",
+      "body": "@Kludex \r\n\r\nI have same problem. There is no road map to implement str to it ?"
+    },
+    {
+      "external_message_id": "comment:1732512723",
+      "author": "@samuelcolvin",
+      "posted_at": "2023-09-24T07:50:23+00:00",
+      "body": "I really don't think conceptually it makes sense for the URL types to inherit from `str`.\r\n\r\nProbably the best option would be to create your own type which uses an after validator to convert the value to a str.\r\n\r\nI'm afk, but can give an example later if required."
+    },
+    {
+      "external_message_id": "comment:1732698071",
+      "author": "@ScrimForever",
+      "posted_at": "2023-09-24T23:34:32+00:00",
+      "body": "@samuelcolvin \r\nI apreciate your help. If is possible exemple i want to see.\r\n"
+    },
+    {
+      "external_message_id": "comment:1732700504",
+      "author": "@ScrimForever",
+      "posted_at": "2023-09-24T23:45:33+00:00",
+      "body": "Update.\r\n\r\nI used  ._ _str_ _()  on url field in schema on persist in database. \r\n@conservative-dude . \r\nTry this \r\n"
+    },
+    {
+      "external_message_id": "comment:1734420013",
+      "author": "@conservative-dude",
+      "posted_at": "2023-09-25T20:30:59+00:00",
+      "body": "@ScrimForever thanks, but if you look in my code I posted initially, you'd see that I used automatic conversion and there's nowhere where I copy fields values manually. If now I have to always use `str`, it kinda ruins the idea of having very succinct code, not mentioning that I have to somehow check all usages of that type...\r\n\r\n@samuelcolvin I ended up with using this type alias in my models:\r\n```python\r\nHttpUrlSerialisableToString = Annotated[\r\n    HttpUrl, PlainSerializer(lambda x: str(x), return_type=str)\r\n]\r\n```\r\n\r\nThough I don't fully get the benefits of HttpUrl (or any plain-looking type really) which is not serialisable to a string without tweaks ¯\\\\_(ツ)_/¯ "
+    },
+    {
+      "external_message_id": "comment:1806291708",
+      "author": "@paulcwatts",
+      "posted_at": "2023-11-10T19:08:10+00:00",
+      "body": "I just ran into this while migrating my V1 app to V2. \r\n\r\nWith all respect to @samuelcolvin (I love Pydantic), I would agree to disagree that URL types should inherit from `str`. In my mind, the URI [RFC](https://www.rfc-editor.org/rfc/rfc3986) defines URIs as \"a sequence of characters.\" If a URI *is a* sequence of characters, OOP design would suggest inheritance to be a correct abstraction for an \"is a\" relationship. \r\n\r\nThat said, even if the URL types were not to inherit from `str`, I don't know who would expect that the default serialization of these types would be `Url('https://....')`. Certainly I didn't.  To me, it violates the [Principal of Least Astonishment](https://en.wikipedia.org/wiki/Principle_of_least_astonishment). "
+    },
+    {
+      "external_message_id": "comment:1808850538",
+      "author": "@paulcwatts",
+      "posted_at": "2023-11-13T19:12:03+00:00",
+      "body": "For what it's worth, if you want a model that just contains a `str` that is validated as a URL, you can use the following:\r\n\r\n```python\r\nfrom typing import Annotated\r\nfrom pydantic import BeforeValidator, AnyUrl as _AnyUrlBase, TypeAdapter\r\n\r\n_AnyUrlAdapter = TypeAdapter(_AnyUrlBase)\r\nAnyUrl = Annotated[str, BeforeValidator(lambda v: str(_AnyUrlAdapter.validate_python(v)))]\r\n```\r\n\r\nYou can do similar with any of the other `*Url` types."
+    },
+    {
+      "external_message_id": "comment:3756316140",
+      "author": "@senese",
+      "posted_at": "2026-01-15T18:35:28+00:00",
+      "body": "Seeing that this issue is not so popular I don't think this should change (at least in the near future), but for me is pretty obvious that a URL should inherit from string. A URL can't be casted to int, dict, datetime or any other type, unless to a simply **string**.\n\nWith the current behavior, if you use Pydantic especially in your domain entities, you have to cast to string to every function or constructor that (imho) correctly assumes that a URL is a string: DB connections, HTTP requests, DTO's, File Descriptors, etc.\n\nI know there is some workarounds, but as @paulcwatts says: it definitely violates the Principal of Least Astonishment."
+    }
+  ]
+}

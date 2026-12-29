@@ -1,0 +1,228 @@
+{
+  "slug": "astral-sh__ruff__issue-1774",
+  "url": "https://github.com/astral-sh/ruff/issues/1774",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1528013907",
+      "claim": "Ruff's README groups lint rules by their origin plugin rather than by topic.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "The README currently groups rules by their origin.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:1528013907",
+      "claim": "Ruff should adopt Clippy-style topic lint categories such as `correctness`, `suspicious`, `style`, `complexity`, `perf`, `pedantic`, `nursery`, and `pyproject`, plus Python-specific `syntax` and `deprecated` categories.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "So I think we should steal a nice feature from Clippy which are [lint categories](https://github.com/rust-lang/rust-clippy#readme).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1377957709",
+      "claim": "@charliermarsh agreed that Ruff should kick off a rule re-categorization effort.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "I agree that we should kick off a re-categorization effort.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1378205961",
+      "claim": "Ruff may need additional categories beyond Clippy's, such as `docstrings` and `typing`.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "Two that come to mind for me are `docstrings` and `typing` (or `type-annotations`, or whatever).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1378205961",
+      "claim": "In the majority of cases, Ruff supports the entire upstream plugin with a few exceptions.",
+      "lane": "rules",
+      "status": "live",
+      "evidence_quote": "in the majority of cases, we support the entire plugin. There are a few exceptions.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1592056027",
+      "claim": "Keeping `flake8` numbers/groups documented and usable for configuration is important for compatibility and adoption.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "I _do_ think it is still important to keep the `flake8` numbers/groups around in the docs and usable for configuration",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1592057558",
+      "claim": "Ruff's plan is to recategorize rules while preserving runtime support for the Flake8 compatibility layer and shipping auto-migration tooling for existing config files.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "recategorize the rules, but try to preserve support for the Flake8 compatibility layer at runtime + ship tooling to automatically migration an existing configuration file.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1976396151",
+      "claim": "Related feature requests ask to disable all formatter-conflicting rules or all deprecated rules.",
+      "lane": "rules",
+      "status": "live",
+      "evidence_quote": "Related requests are to disable all formatter rules, or deprecated rules",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2562654214",
+      "claim": "Topic-based lint rule categorization is now also used by BiomeJS and OXC.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "this is now a convention adopted by BiomeJS and OXC.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:3328601662",
+      "claim": "Users want a check-only way to select all autofixable rules (e.g. `ALL-autofixable`) to verify whether autofix has already been run.",
+      "lane": "selectors",
+      "status": "live",
+      "evidence_quote": "I would like to have the \"all-autofixable\" subset of rules for use with the command `ruff check --select ALL-autofixable`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:3329729067",
+      "claim": "`--fix-only` applies fixes and implies `--fix` without reporting or exiting non-zero for leftover violations.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "_Apply fixes to resolve lint violations, but don't report on, or exit non-zero for, leftover violations. Implies `--fix`._",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:4365890223",
+      "claim": "Users want a maintained ruleset such as `CONFLICT` to disable all lint rules that conflict with the Ruff formatter.",
+      "lane": "rules",
+      "status": "live",
+      "evidence_quote": "it would be nice to have a new ruleset such as CONFLICT that disables all of them.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:5483359409",
+      "claim": "Users want the ability to filter rules by category on the Ruff website.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "We should add the ability to filter rules on the website.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:5483472307",
+      "claim": "For the `pedantic` category, Ruff recommends disabling the category by default and selecting individual rules.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "For `pedantic` specifically, our recommendation (also part of #28087), is to disable the category by default and pick out individual rules you're interested in.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:5483472307",
+      "claim": "Rule category information is available in the JSON output of `ruff rule --all --output-format=json`.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "The category information is also available in the JSON output if you want to hack around the missing docs in the meantime",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:5857023540",
+      "claim": "Ruff will support the old linter-based groups alongside the new categories for now.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "For now, we'll support old linter-based group alongside the new categories.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:5857023540",
+      "claim": "Every rule in a Ruff category shares the same on-by-default status, whereas rules in a linter-group can differ in on-by-default status.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "Categories are a set of rules, but they also define whether a rule is on by-default (all rules in the same category are either on or off)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:5857023540",
+      "claim": "Whether Ruff will deprecate linter-groups remains an open question, and if deprecated they would likely be replaced by semantic groups.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "Whether we'll deprecate linter-groups is an open question. If we do, it's very likely that we'll replace them with semantic groups, e.g. pathlib, documentation, typing, etc.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:7780877968",
+      "claim": "Issue #1774 was closed as completed after Ruff's final pass over the new categories (#31730).",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "I'm closing this as completed following our \"final\" pass over the categories this week (https://github.com/astral-sh/ruff/issues/31730).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:7780877968",
+      "claim": "Ruff plans to stabilize the new categories in the next minor release without deprecating linter-group selectors.",
+      "lane": "categories",
+      "status": "live",
+      "evidence_quote": "The plan is to stabilize the new categories in the next minor release, still without deprecating the linter group selectors, as Micha said.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

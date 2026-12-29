@@ -1,0 +1,89 @@
+{
+  "slug": "pydantic__pydantic__issue-8888",
+  "url": "https://github.com/pydantic/pydantic/issues/8888",
+  "repo": "pydantic/pydantic",
+  "kind": "github_issue",
+  "title": "Render Enum Member Docstrings in JSON Schema",
+  "author": "@rmehyde",
+  "date": "2024-02-25",
+  "messages": [
+    {
+      "external_message_id": "issue:2152560467",
+      "author": "@rmehyde",
+      "posted_at": "2024-02-25T02:02:09+00:00",
+      "body": "### Initial Checks\n\n- [X] I have searched Google & GitHub for similar requests and couldn't find anything\n- [X] I have read and followed [the docs](https://docs.pydantic.dev) and still think this feature is missing\n\n### Description\n\n### BLUF\r\n\r\nProposal to:\r\n1. Migrate JSON Schema output of multiple literal values from `enum` to `oneOf` + `const`\r\n2. Source `description`s for literal values from enum attributes' `__doc__` when available\r\n\r\n### What & Why\r\n\r\nIf we have a field which can take a fixed number of values, we might want to add some detail around the meaning of the\r\nvalues.\r\n\r\nFor example, suppose we have a parameter called `execution_mode` which can take on values of `Synchronous` or `Asynchronous`. Perhaps we want to offer these notes to the user:\r\n\r\n> **Synchronous:** execute synchronously and block until the task is completed  \r\n> **Asynchronous:** kick off execution in the background and return immediately\r\n\r\nIn JSON Schema, this is best achieved through the use of `oneOf` and `const`:\r\n\r\n```yaml\r\nexecution_mode:\r\n  type: string\r\n  oneOf:\r\n    - const: Synchronous\r\n      description: execute synchronously and block until the task is completed\r\n    - const: Asynchronous\r\n      description: kick off execution in the background and return immediately\r\n```\r\n\r\nIt would be valuable if Pydantic could support this JSON Schema output, and capture the member details in any other places they belong.\r\n\r\n### How: Reading From Enum Members' `__doc__`\r\n\r\nOf course, we can't provide these details to `typing.Literal`. But when defining our literal values in an enum, `__doc__` seems like a natural place to source them. While there is no standard syntax to set attributes' `__doc__`, there is active interest in documenting attributes. PEP 727 [is under discussion](https://discuss.python.org/t/pep-727-documentation-metadata-in-typing/32566/146) \r\nand it [revived interest](https://discuss.python.org/t/revisiting-attribute-docstrings/36413) in the [PEP 224](https://peps.python.org/pep-0224/) style supported by [supported by Sphinx](https://www.sphinx-doc.org/en/master/usage/extensions/autodoc.html#directive-autoproperty) and [now Pydantic](https://github.com/pydantic/pydantic/pull/6563):\r\n\r\n```python\r\nclass SomeClass:\r\n    class_attribute = 42\r\n    \"\"\"An integer.\"\"\"\r\n```\r\n\r\nDespite the lack of syntax to do so, we can still set the `__doc__` dunder on enum members if we'd like. For example:\r\n\r\n```python\r\nfrom enum import StrEnum\r\n\r\n\r\nclass DocumentedStrEnum(StrEnum):\r\n    \"\"\"\r\n    Courtesy of Ethan Furman: https://stackoverflow.com/a/50473952\r\n    \"\"\"\r\n    def __new__(cls, value, doc=None):\r\n        self = str.__new__(cls)\r\n        self._value_ = value\r\n        if doc is not None:\r\n            self.__doc__ = doc\r\n        return self\r\n\r\n\r\nclass EvalMode(DocumentedStrEnum):\r\n    SYNCHRONOUS = \"Synchronous\", \"execute synchronously and block until the task is completed\"\r\n    ASYNCHRONOUS = \"Asynchronous\", \"kick off execution in the background and return immediately\"\r\n\r\n\r\nassert EvalMode.SYNCHRONOUS.__doc__ == \"execute synchronously and block until the task is completed\"\r\n```\r\n\r\n### Pydantic Functionality\r\n\r\nI would hope to see the following changes to make this happen:\r\n- Pydantic `model_json_schema()` produces `oneOf` + `const` fields instead of `enum` fields when multiple there are multiple literal value, since JSON Schema's `enum` doesn't support member descriptions\r\n- `Enum.attribute.__doc__` values are passed through to the `description` field in the output schema\r\n\r\n#### Implementation\r\n\r\nI'm new to the Pydantic codebase so would need some guidance if there are places outside of Model JSON Schema this data \r\nwould need to be used. But the first thing that comes to my mind is:\r\n\r\n- Add something like `{c.value: c.__doc__ for c in cases if c.__doc__ is not None}` to a `enum_member_descriptions` metadata field in [get_enum_core_schema()](https://github.com/pydantic/pydantic/blob/3c96cf91e69df37babd4e841db5f890056ba8f0e/pydantic/_internal/_std_types_schema.py#L70)\r\n- Update [GenerateJsonSchema.literal_schema()](https://github.com/pydantic/pydantic/blob/main/pydantic/json_schema.py#L722) to:\r\n    - use `oneOf` + `const` instead of `enum`\r\n    - source descriptions from the metadata if available\r\n\r\n### Risks & Alternatives\r\n\r\nI'm sure I'm missing things so looking forward to the discussion! Here's what comes to mind for me:\r\n\r\n#### Sourcing from PEP 224 Style Docstrings\r\n\r\nPydantic [recently added support](https://github.com/pydantic/pydantic/pull/6563) for parsing PEP 224-style attribute docstrings in Model Fields. It would be worth considering supporting that syntax alternatively or additionally.\r\n\r\n#### Previous Migration from `anyOf` + `const` to `enum` JSON Schema\r\n\r\nPydantic [moved from `anyOf` + `const` to `enum`](https://github.com/pydantic/pydantic/pull/2348) to better support OpenAPI. Some proper validation should be done but since OpenAPI's 3.1.0 version [primarily focused on better alignment with JSON Schema](https://www.openapis.org/blog/2021/02/18/openapi-specification-3-1-released) I expect this wouldn't be an issue.\r\n\r\n#### Standardization Around Non-`attr.__doc__`\r\n\r\nThere is [fresh](https://discuss.python.org/t/pep-727-documentation-metadata-in-typing/32566/146) [appetite](https://discuss.python.org/t/revisiting-attribute-docstrings/36413) to document symbols, but not all the proposals involve setting the `__doc__` attribute on the class attribute itself. If a different standard were adopted in the future, Pydantic might have to support both the new standard and the nonstandard `__doc__` dunder.\r\n\n\n### Affected Components\n\n- [ ] [Compatibility between releases](https://docs.pydantic.dev/changelog/)\n- [ ] [Data validation/parsing](https://docs.pydantic.dev/concepts/models/#basic-model-usage)\n- [ ] [Data serialization](https://docs.pydantic.dev/concepts/serialization/) - `.model_dump()` and `.model_dump_json()`\n- [X] [JSON Schema](https://docs.pydantic.dev/concepts/json_schema/)\n- [ ] [Dataclasses](https://docs.pydantic.dev/concepts/dataclasses/)\n- [ ] [Model Config](https://docs.pydantic.dev/concepts/config/)\n- [ ] [Field Types](https://docs.pydantic.dev/api/types/) - adding or changing a particular data type\n- [ ] [Function validation decorator](https://docs.pydantic.dev/concepts/validation_decorator/)\n- [ ] [Generic Models](https://docs.pydantic.dev/concepts/models/#generic-models)\n- [ ] [Other Model behaviour](https://docs.pydantic.dev/concepts/models/) - `model_construct()`, pickling, private attributes, ORM mode\n- [ ] [Plugins](https://docs.pydantic.dev/) and integration with other tools - mypy, FastAPI, python-devtools, Hypothesis, VS Code, PyCharm, etc."
+    },
+    {
+      "external_message_id": "comment:1966674737",
+      "author": "@sydney-runkle",
+      "posted_at": "2024-02-27T14:28:01+00:00",
+      "body": "@rmehyde,\r\n\r\nThanks for the well thought out feature request!\r\n\r\nWe recently added support for opt-in attribute docstring support. See the docs on that here: https://docs.pydantic.dev/dev/api/config/#pydantic.config.ConfigDict.use_attribute_docstrings. I think that support for this could be added in a similar way.\r\n\r\nFeel free to submit a PR adding support for this feature, I'd be happy to review! We'd want to make sure that this is opt in, as to avoid breaking changes for other users."
+    },
+    {
+      "external_message_id": "comment:1987049004",
+      "author": "@rmehyde",
+      "posted_at": "2024-03-10T02:49:03+00:00",
+      "body": "Sounds great, thanks @sydney-runkle! I'll submit a PR using the same opt-in mechanism as as the new docstring support."
+    },
+    {
+      "external_message_id": "comment:1991946875",
+      "author": "@sydney-runkle",
+      "posted_at": "2024-03-12T15:37:44+00:00",
+      "body": "Awesome! We're going to release 2.7 next week, so if you get it in before then, we can get it into this next release :)"
+    },
+    {
+      "external_message_id": "comment:2002051337",
+      "author": "@rmehyde",
+      "posted_at": "2024-03-16T17:12:48+00:00",
+      "body": "Excellent, thanks again! I've opened #9029 to implement this"
+    },
+    {
+      "external_message_id": "comment:2005499567",
+      "author": "@dmontagu",
+      "posted_at": "2024-03-19T00:43:27+00:00",
+      "body": "> Pydantic model_json_schema() produces oneOf + const fields instead of enum fields when multiple there are multiple literal value, since JSON Schema's enum doesn't support member descriptions\r\n\r\nThe main reason I don't want to necessarily do that _by default_ is that it may not play nice with third party JSON schema tooling.\r\n\r\nIn particular, we recently re-added `enum` even when it is a single item (where we used `const` alone previously) because the `orval` API client generator mishandled the case where `const` was specified and `enum` was not. (And I was not aware of any backwards incompatibility that that might have been introducing.) Before changing the default generated schema I would want to make sure that this doesn't lead to issues.\r\n\r\nI am not necessarily opposed to adding this option, but I would feel better about it if it didn't require adding an argument to the `model_json_schema` function. In particular:\r\n* Would it be possible to use both the `oneOf + const` _and_ `enum` in the same JSON schema? I wouldn't be surprised if this caused issues, but also wouldn't be surprised if it didn't, and if it worked, we could potentially just add both\r\n* Is there a reason you are unwilling to use a subclass of `GenerateJsonSchema` to implement this? The reason we added that class was to make it easier to do things like this in your own code without needing to modify the pydantic implementation."
+    },
+    {
+      "external_message_id": "comment:2005544277",
+      "author": "@rmehyde",
+      "posted_at": "2024-03-19T01:06:02+00:00",
+      "body": "> The main reason I don't want to necessarily do that by default is that it may not play nice with third party JSON schema tooling.\r\n\r\nAgreed,  I think no matter the behavior of third-party tooling this would be best treated as a breaking change.\r\n\r\n> Is there a reason you are unwilling to use a subclass of GenerateJsonSchema to implement this? The reason we added that class was to make it easier to do things like this in your own code without needing to modify the pydantic implementation.\r\n\r\nJust lack of awareness of that option! I didn't see from the outset that I could achieve this result that way, so started exploring the code and implementing from the perspective of a Pydantic change. Happy to just go that route if this isn't valuable to have in the library. Feel free to close if so."
+    },
+    {
+      "external_message_id": "comment:2005546772",
+      "author": "@rmehyde",
+      "posted_at": "2024-03-19T01:08:37+00:00",
+      "body": "> Would it be possible to use both the oneOf + const and enum in the same JSON schema? I wouldn't be surprised if this caused issues, but also wouldn't be surprised if it didn't, and if it worked, we could potentially just add both\r\n\r\nI think it would be reasonable for third-party tools to produce unpredictable behavior in this case, whether or not they cause issues today."
+    },
+    {
+      "external_message_id": "comment:2005598663",
+      "author": "@rmehyde",
+      "posted_at": "2024-03-19T01:53:53+00:00",
+      "body": "Closing this per the discussion here and [in the PR](https://github.com/pydantic/pydantic/pull/9029#issuecomment-2005597234).\r\n\r\nI might bring this back up as a change in default behavior when V3 is on the horizon if it plays nicely enough with third-party tools."
+    },
+    {
+      "external_message_id": "comment:2016658048",
+      "author": "@rmehyde",
+      "posted_at": "2024-03-24T01:37:56+00:00",
+      "body": "Apologies for the back and forth here, but on a closer look I [don't think `GenerateJsonSchema` subclassing is an option here](https://github.com/pydantic/pydantic/pull/9029#issuecomment-2016657650)."
+    },
+    {
+      "external_message_id": "comment:2155013394",
+      "author": "@sydney-runkle",
+      "posted_at": "2024-06-07T14:55:58+00:00",
+      "body": "Closing based on https://github.com/pydantic/pydantic/pull/9029#issuecomment-2155012411 🚀 !"
+    },
+    {
+      "external_message_id": "comment:5737267787",
+      "author": "@DouweM",
+      "posted_at": "2026-09-18T23:08:08+00:00",
+      "body": "Reviving this from the Pydantic AI side, where we have just implemented the `GenerateJsonSchema` subclass from [Sydney's comment above](https://github.com/pydantic/pydantic/pull/9029#issuecomment-2155012411) and shipped it. @dmontagu is happy to revisit the default; I do not have triage here, so this needs reopening by someone who does.\n\n**What changed since 2024.** The 2024 objection was third-party JSON Schema tooling mishandling `const` — `orval` was the specific case. That is still a real concern for API client generation, but it is no longer the main thing enum schemas are consumed by. The dominant consumer now is a model being asked to pick one of a fixed set of options, and for that, a bare `enum` list loses the only information that distinguishes similar options:\n\n```python\nclass Verdict(str, Enum):\n    \"\"\"How to handle this command.\"\"\"\n\n    run = 'run'\n    \"\"\"Reads, builds, tests or edits inside the project. Reversible.\"\"\"\n    reject = 'reject'\n    \"\"\"Destroys data, rewrites shared history, or sends secrets over the network.\"\"\"\n    ask = 'ask'\n    \"\"\"Legitimate but consequential enough that a human should confirm.\"\"\"\n```\n\nToday that reaches a model as `{\"enum\": [\"run\", \"reject\", \"ask\"]}`. The meanings are written, in the natural place, and thrown away. In our case they were being sent to a classification model as `{\"run\": null, \"reject\": null, \"ask\": null}` — the option names with no meanings — while the docstrings sat in the source.\n\n**A shape that is not a breaking change.** Emit `anyOf` of `const`s **only when at least one member has a docstring**. An enum whose members carry no docstrings renders exactly as it does today, byte for byte. So the behaviour is opted into by authorship rather than by config: you get the new shape only if you wrote the thing that needs it, and every existing schema in the wild that would break `orval` is unchanged, because those enums do not have member docstrings.\n\nThat also sidesteps the `use_attribute_docstrings` question. It would be natural to gate this on that config, since an enum member *is* an attribute — but it is a model config, and an enum has no model to carry it. We tried the plumbing and it does not reach: the config is pushed while the core schema is built and nothing pushes it during JSON schema generation, so an enum reached from a tool's parameters never sees it even when it is set.\n\n**Things we found while implementing, which the PR should handle:**\n\n- **Aliases.** `urgent = 'high'` beside `high = 'high'` is the same member, so a docstring written under `urgent` is never found by a lookup keyed on `member.name`. The declared names have to be resolved through `__members__`.\n- **`None` members.** A member whose value is `None` has no `const` a schema can carry — `{'const': None}` reads as \"no const\" to anything that looks the key up with a default, silently dropping the constraint. Such an enum should keep the plain `enum` list.\n- **No source.** `inspect.getsource` fails for a functional enum, or one defined in a REPL. That has to degrade to today's behaviour rather than raise.\n- **Type inference.** Consumers that infer a type from the alternatives need the `const`'s own type; we had a bug where a `float` const was typed as a string because the check was `bool`/`int`/else.\n\nOur implementation, with tests for each of those, is in [pydantic/pydantic-ai#8479](https://github.com/pydantic/pydantic-ai/pull/8479) — happy to port it here as a PR once this is reopened."
+    },
+    {
+      "external_message_id": "comment:5744902874",
+      "author": "@Viicos",
+      "posted_at": "2026-09-19T20:01:54+00:00",
+      "body": "I think it would be great to support this in particular because having the ability to set descriptions to members is one of the only benefits of enums vs `Literal` forms.\n\n> **A shape that is not a breaking change.** Emit `anyOf` of `const`s **only when at least one member has a docstring**. An enum whose members carry no docstrings renders exactly as it does today, byte for byte. So the behaviour is opted into by authorship rather than by config\n\nThis doesn't make sense to me. It would still be a change between versions. We learn the hard way that JSON Schema changes are hard to handle for users with recent changes we did so we'd have to be careful in how we proceed:\n\n- Any model/dataclass/TypeAdapter/whatever that has the `use_attribute_docstrings` config which references an enum -> we apply the behavior to enums too. Change in behavior, but can ship in v3 which we plan to work on right after the next 2.14 release that will come out soon.\n- We figure out a way to have configuration settable on enums"
+    }
+  ]
+}

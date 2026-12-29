@@ -1,0 +1,151 @@
+{
+  "slug": "astral-sh__uv__issue-14796",
+  "url": "https://github.com/astral-sh/uv/issues/14796",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3249516292",
+      "claim": "Configuring `UV_DEFAULT_INDEX` causes `uv` commands to overwrite `pyproject.toml`'s `tool.uv.index.url` value where `default = true`.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "configuring the `UV_DEFAULT_INDEX` envvar causes any `uv` commands to overwrite the `pyproject.toml`'s `tool.uv.index.url` value where `default = true`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:3249516292",
+      "claim": "File configuration usually takes precedence over environment variables (`FILE_CONFIG > ENV_VAR`).",
+      "lane": "precedence",
+      "status": "dead",
+      "evidence_quote": "Usually the behavior is FILE_CONFIG > ENV_VAR in precedence",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:3097785197",
+      "claim": "The configuration precedence in `uv` is `FILE -> ENV -> CLI` (lowest to highest).",
+      "lane": "precedence",
+      "status": "live",
+      "evidence_quote": "The precedence in uv is FILE -> ENV -> CLI",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:3097845010",
+      "claim": "@zanieb states that `FILE -> ENV -> CLI` precedence is far more common than `FILE > ENV`.",
+      "lane": "precedence",
+      "status": "live",
+      "evidence_quote": "A brief search shows our pattern is far more common",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:3098069379",
+      "claim": "@morsley retracted the earlier `FILE_CONFIG > ENV_VAR` claim after realizing they misremembered precedence in tools like `pip`.",
+      "lane": "precedence",
+      "status": "live",
+      "evidence_quote": "I was confused on this matter and misremembered how precedence in, e.g., pip, worked.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:3098069379",
+      "claim": "Overwriting `pyproject.toml` from `UV_DEFAULT_INDEX` creates git diff noise when contributors have different Artifactory proxies or registries configured.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "This creates diff noise when, for example, we have several Artifactory proxies/registries and those end up bleeding through based on a given contributor's configuration.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:3098292823",
+      "claim": "Running `uv add` with `UV_DEFAULT_INDEX` set overwrites the `default = true` URL in `[[tool.uv.index]]` inside `pyproject.toml`, even if that URL already exists as another index entry, losing the previous default URL.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "if it's different from the environment variable, it's being overwritten, even if it exists as another registry source, and the previous default information is being lost.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:3098334502",
+      "claim": "The index used to resolve dependencies is written to `uv.lock` and needs to be in `pyproject.toml` to avoid invalidating the lockfile.",
+      "lane": "lockfile",
+      "status": "live",
+      "evidence_quote": "that's the index that will be written to the `uv.lock` and it needs to be in the `pyproject.toml` to avoid invalidating the lockfile.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:3098334502",
+      "claim": "The corporate registry override use case calls for a first-class index proxy feature (issue #6349).",
+      "lane": "proxy",
+      "status": "live",
+      "evidence_quote": "I think what you're asking for, more generally, is a first-class index proxy feature, similar to https://github.com/astral-sh/uv/issues/6349",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:3109590588",
+      "claim": "If `uv` cannot preserve the original default index as an additional index, it should warn when `UV_DEFAULT_INDEX` overwrites it.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "it should at least be a warning that your default is being overwritten because of a difference caused by UV_DEFAULT_INDEX.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:3645859664",
+      "claim": "`uv` should keep `FILE -> ENV -> CLI` precedence so users can temporarily override the index via env var without editing and accidentally committing `pyproject.toml`.",
+      "lane": "precedence",
+      "status": "conflict",
+      "evidence_quote": "Can we please keep it like that?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:3818766356",
+      "claim": "`pyproject.toml` is project configuration rather than tool configuration, so `pyproject.toml` must take precedence over `uv` environment variables.",
+      "lane": "precedence",
+      "status": "conflict",
+      "evidence_quote": "The pyproject.toml is a configuration file *of a project*, not *of the tool* uv. The environment variables must set the behavior of the *tool* uv, not of the project. Therefore the pyproject.toml must take precedence.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:3818766356",
+      "claim": "If existing env var precedence is kept, `uv` could add a `UV_FALLBACK_INDEX` env var that only applies when no index is configured in `pyproject.toml`.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "some environment variable (let's call it UV_FALLBACK_INDEX) that would (if set) behave like the standard pypi.org would be very useful",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

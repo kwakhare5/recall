@@ -1,0 +1,83 @@
+{
+  "slug": "astral-sh__uv__issue-14796",
+  "url": "https://github.com/astral-sh/uv/issues/14796",
+  "repo": "astral-sh/uv",
+  "kind": "github_issue",
+  "title": "UV_DEFAULT_INDEX overwrites pyproject tool.uv.index.url",
+  "author": "@morsley",
+  "date": "2025-07-21",
+  "messages": [
+    {
+      "external_message_id": "issue:3249516292",
+      "author": "@morsley",
+      "posted_at": "2025-07-21T17:45:26+00:00",
+      "body": "### Summary\n\nA bit surprising, configuring the `UV_DEFAULT_INDEX` envvar causes any `uv` commands to overwrite the `pyproject.toml`'s `tool.uv.index.url` value where `default = true`.  Usually the behavior is FILE_CONFIG > ENV_VAR in precedence, so I'm not sure if this is a bug or not.  We want to be able to configure a \"default\" index to avoid Internet access, but not if it means that we're seeing these overwrites.\n\n\n### Platform\n\nWindows 11 x86_64\n\n### Version\n\nuv 0.7.19\n\n### Python version\n\nPython 3.13"
+    },
+    {
+      "external_message_id": "comment:3097785197",
+      "author": "@zanieb",
+      "posted_at": "2025-07-21T17:46:37+00:00",
+      "body": "The precedence in uv is FILE -> ENV -> CLI"
+    },
+    {
+      "external_message_id": "comment:3097798655",
+      "author": "@morsley",
+      "posted_at": "2025-07-21T17:48:11+00:00",
+      "body": "@zanieb I still find this behavior of the envvar _overwriting_ the file config to be unusual/confusing.  It's common in other CLI tools that FILE overwrites ENV.  Is this hierarchy difference documented somewhere?"
+    },
+    {
+      "external_message_id": "comment:3097845010",
+      "author": "@zanieb",
+      "posted_at": "2025-07-21T17:53:47+00:00",
+      "body": "I don't think what you're saying is true, i.e., I don't think that's common. Do you have concrete examples?\n\nA brief search shows our pattern is far more common, e.g., https://chatgpt.com/share/687e7df1-f808-8011-a537-982436a6693f"
+    },
+    {
+      "external_message_id": "comment:3098069379",
+      "author": "@morsley",
+      "posted_at": "2025-07-21T19:20:43+00:00",
+      "body": "> I don't think what you're saying is true, i.e., I don't think that's common. Do you have concrete examples?\n\nHm, I was confused on this matter and misremembered how precedence in, e.g., pip, worked.\n\nI still think it is _surprising_ behavior that `pyproject.toml` is _overwritten_ based on the environment configuration.  This creates diff noise when, for example, we have several Artifactory proxies/registries and those end up bleeding through based on a given contributor's configuration.\n\nI guess what I'm asking for here is a preservation of the prior, expected configuration as an additional index, and a warning of some kind that the value is being overwritten because the envvar and pyproject differ."
+    },
+    {
+      "external_message_id": "comment:3098089187",
+      "author": "@zanieb",
+      "posted_at": "2025-07-21T19:24:54+00:00",
+      "body": "> I still think it is surprising behavior that pyproject.toml is overwritten based on the environment configuration. \n\nCan you explain what you mean more concretely here? e.g., that the `pyproject.toml` is updated when you use `uv add` or similar? What's the actual workflow and outcome?"
+    },
+    {
+      "external_message_id": "comment:3098292823",
+      "author": "@morsley",
+      "posted_at": "2025-07-21T19:49:35+00:00",
+      "body": "> Can you explain what you mean more concretely here? e.g., that the `pyproject.toml` is updated when you use `uv add` or similar?\n\nYes.  I have a few registries configured with `[[tool.uv.index]]` in my `pyproject.toml` since one or two are private to my team/organization.  I have a `UV_DEFAULT_INDEX` that is also configured based on some corporate tooling/automated configuration.  There are other proxies which may be more out of date for some reason or another due to provisioning/replication lag.  When using `uv` commands like `add`, with a given default registry configured, if it's different from the environment variable, it's being overwritten, even if it exists as another registry source, and the previous default information is being lost.\n\n```toml\n[[tool.uv.index]]\nname = \"primary\"\nurl = \"https://pypi.org/simple\"\ndefault = true\n\n[[tool.uv.index]]\nname = \"sandbox\"\nurl = \"https://test.pypi.org/simple\"\n```\n\n```shell\n$ UV_DEFAULT_INDEX=https://test.pypi.org/simple uv add click --index-strategy=unsafe-best-match\n```\n\n```toml\n[[tool.uv.index]]\nname = \"primary\"\nurl = \"https://test.pypi.org/simple\"\ndefault = true\n```"
+    },
+    {
+      "external_message_id": "comment:3098334502",
+      "author": "@zanieb",
+      "posted_at": "2025-07-21T19:54:22+00:00",
+      "body": "I'm not sure there's something better we can do there. That's the index you asked us to solve with, that's the index that will be written to the `uv.lock` and it needs to be in the `pyproject.toml` to avoid invalidating the lockfile. I think what you're asking for, more generally, is a first-class index proxy feature, similar to https://github.com/astral-sh/uv/issues/6349"
+    },
+    {
+      "external_message_id": "comment:3109590588",
+      "author": "@morsley",
+      "posted_at": "2025-07-23T18:00:41+00:00",
+      "body": "If the original value cannot be preserved as an additional index, I think it should at least be a warning that your default is being overwritten because of a difference caused by UV_DEFAULT_INDEX."
+    },
+    {
+      "external_message_id": "comment:3109669241",
+      "author": "@tonnico",
+      "posted_at": "2025-07-23T18:25:55+00:00",
+      "body": "I also got confused by this. Shouldn't the `uv.lock` not be in sync with the `pyproject.toml`? ENV over FILE may work for something less persistent things."
+    },
+    {
+      "external_message_id": "comment:3645859664",
+      "author": "@serverhorror",
+      "posted_at": "2025-12-12T10:20:28+00:00",
+      "body": "> The precedence in uv is FILE -> ENV -> CLI\n\nCan we please keep it like that?\n\n> [@zanieb](https://github.com/zanieb) I still find this behavior of the envvar _overwriting_ the file config to be unusual/confusing. It's common in other CLI tools that FILE overwrites ENV. Is this hierarchy difference documented somewhere?\n\nI think that is common. The precedence is, in my experience, the most common.\n\nConsider this:\n\n* I put the settings in the file and it has the highest precedence, to change it I have to:\n  1. open the file\n  2. change the url\n  3. save the file\n  4. run commands (say `uv pip install -e .`)\n  5. decide whether or not to commit this  \n     (I've seen enough build failures because people commited things erroneously where it should have never been in `pyproject.toml` in the first place)\n* In the case of an environment variable taking precedence over file, all I have to do is:\n  1. `UV_DEFAULT_INDEX=https://index.example.com\" uv pip install -e .`\n  2. there is no step (2)"
+    },
+    {
+      "external_message_id": "comment:3818766356",
+      "author": "@mueslo",
+      "posted_at": "2026-01-29T16:24:31+00:00",
+      "body": "I vehemently disagree with the logic here. Yes, the typical order of precedence is config file -> env -> argument (from min->max).\n\nHowever this logic applies only for the tool itself. The configuration *of a tool* has lower precedence than environment variables *calling that tool*, i.e. if there was a ~/.config/uv.toml it would have lower precedence than the environment variable.\n\nThe pyproject.toml is a configuration file *of a project*, not *of the tool* uv. The environment variables must set the behavior of the *tool* uv, not of the project. Therefore the pyproject.toml must take precedence.\n\nWhile this is not fixed, you will keep getting this issue [over ](https://github.com/astral-sh/uv/issues/14971) and over again, because the current behaviour is simply illogical.\n\n---\n\nIf you do not wish to change the current behaviour of the existing environment variables, I think what would satisfy most people here is to have an additional global fallback default that doesn't override what's written in the config, just as currently if I don't set any sources for uv in the pyproject.toml, it uses pypi.org/pythonhosted.org\n\nsome environment variable (let's call it UV_FALLBACK_INDEX) that would (if set) behave like the standard pypi.org would be very useful, so that if you have e.g. \n\n1. `UV_FALLBACK_INDEX` unset\nand\n\n```toml\n# pyproject.toml, no uv index configured\n```\nit will use PyPI,\n\n2. `UV_FALLBACK_INDEX=myprivaterepo`\n```toml\n# pyproject.toml, no uv index configured\n```\nit will use myprivaterepo,\n\n3. `UV_FALLBACK_INDEX=myprivaterepo`\n```toml\n[tool.uv]\nindex-url = \"someotherrepo\"\n\n```\nit will use someotherrepo,\n\nThe use case is e.g. in organizations where I want to fallback to my organization's repository if nothing else is set, but never to public pypi."
+    }
+  ]
+}

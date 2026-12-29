@@ -1,0 +1,140 @@
+{
+  "slug": "pydantic__pydantic__issue-7071",
+  "url": "https://github.com/pydantic/pydantic/issues/7071",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1845009707",
+      "claim": "In Pydantic v2, Url and Dsn types in pydantic.networks no longer inherit from str.",
+      "lane": "url",
+      "status": "live",
+      "evidence_quote": "Url and Dsn types in pydantic.networks no longer inherit from str",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:1845009707",
+      "claim": "Passing model_dump() output containing an HttpUrl directly to asyncpg worked in Pydantic v1 but raises DataError (expected str, got Url) in Pydantic 2.1.1.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "asyncpg.exceptions.DataError: invalid input for query argument $3: Url('https://myurl... (expected str, got Url)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1674881207",
+      "claim": "A maintainer suggests using @computed_field to expose a string representation of an HttpUrl field.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "You can use a `@computed_field`, if you think is more ergonomic.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1674881207",
+      "claim": "Without @computed_field, callers need to cast the Url value to str.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "Otherwise, you'd need to cast it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1732512723",
+      "claim": "Samuel Colvin argues it does not conceptually make sense for URL types to inherit from str.",
+      "lane": "url",
+      "status": "conflict",
+      "evidence_quote": "I really don't think conceptually it makes sense for the URL types to inherit from `str`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1732512723",
+      "claim": "Samuel Colvin recommends defining a custom type with an after validator that converts the URL value to str.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "Probably the best option would be to create your own type which uses an after validator to convert the value to a str.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1732700504",
+      "claim": "A user works around the error by calling __str__() on the URL field when persisting to the database.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "I used  ._ _str_ _()  on url field in schema on persist in database.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1734420013",
+      "claim": "The issue author uses Annotated[HttpUrl, PlainSerializer(lambda x: str(x), return_type=str)] to serialize HttpUrl as a string.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "HttpUrlSerialisableToString = Annotated[\r\n    HttpUrl, PlainSerializer(lambda x: str(x), return_type=str)\r\n]",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:1806291708",
+      "claim": "A user disagrees with Samuel Colvin and argues URL types should inherit from str because RFC 3986 defines URIs as a sequence of characters.",
+      "lane": "url",
+      "status": "conflict",
+      "evidence_quote": "I would agree to disagree that URL types should inherit from `str`. In my mind, the URI [RFC](https://www.rfc-editor.org/rfc/rfc3986) defines URIs as \"a sequence of characters.\"",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:1806291708",
+      "claim": "A user argues that default serialization returning Url('https://....') instead of a string violates the Principle of Least Astonishment.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "I don't know who would expect that the default serialization of these types would be `Url('https://....')`. Certainly I didn't.  To me, it violates the [Principal of Least Astonishment](https://en.wikipedia.org/wiki/Principle_of_least_astonishment).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:1808850538",
+      "claim": "Validated URL fields can be stored as plain str using Annotated[str, BeforeValidator(lambda v: str(_AnyUrlAdapter.validate_python(v)))].",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "AnyUrl = Annotated[str, BeforeValidator(lambda v: str(_AnyUrlAdapter.validate_python(v)))]",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:3756316140",
+      "claim": "Another user argues a URL should inherit from str because a URL can only be cast to a string and callers assume URLs are strings.",
+      "lane": "url",
+      "status": "conflict",
+      "evidence_quote": "for me is pretty obvious that a URL should inherit from string. A URL can't be casted to int, dict, datetime or any other type, unless to a simply **string**.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    }
+  ]
+}

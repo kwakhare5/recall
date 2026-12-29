@@ -1,0 +1,162 @@
+{
+  "slug": "astral-sh__ruff__issue-8926",
+  "url": "https://github.com/astral-sh/ruff/issues/8926",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2018929277",
+      "claim": "Running ruff format on Ruff 0.1.6 (Python 3.12) does not sort imports and leaves the file unchanged.",
+      "lane": "formatter",
+      "status": "live",
+      "evidence_quote": "I'm looking into using ruff (0.1.6 on Python 3.12) for formatting and... it doesn't appear to be doing anything, at least in terms of replicating `isort` behaviour.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:1834048218",
+      "claim": "In Ruff, import sorting and re-categorization is part of the linter rather than the formatter.",
+      "lane": "linter",
+      "status": "live",
+      "evidence_quote": "In Ruff, import sorting and re-categorization is part of the linter, not the formatter.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1834048218",
+      "claim": "The Ruff formatter re-formats imports but will not rearrange or regroup them because it maintains the invariant of not modifying the program's AST.",
+      "lane": "formatter",
+      "status": "live",
+      "evidence_quote": "The formatter will re-_format_ imports, but it won't rearrange or regroup them, because the formatter maintains the invariant that it doesn't modify the program's AST (i.e., its semantics and behavior).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1834048218",
+      "claim": "To get isort-like behavior in Ruff, run ruff check --fix with --select I or add extend-select = [\"I\"] to pyproject.toml or ruff.toml.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "To get isort-like behavior, you'd want to run `ruff check --fix` with `--select I` or adding `extend-select = [\"I\"]` to your `pyproject.toml` or `ruff.toml`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1966644914",
+      "claim": "A user proposes adding a --sort-imports flag to ruff format as a UX shortcut equivalent to running ruff check --fix --select I.",
+      "lane": "formatter",
+      "status": "live",
+      "evidence_quote": "Would it be a possibility to add a shortcut for this as a flag to `ruff format`, just as a UX improvement?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1966911312",
+      "claim": "A user works around the split by running a script that invokes ruff check . --select I --fix followed by ruff format .",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "When I need to format the code, I use a script that runs:\r\n\r\n```shell\r\nruff check . --select I --fix\r\nruff format .\r\n```",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2042243229",
+      "claim": "A user adding extend-select = [\"I\"] under [tool.ruff.lint] in pyproject.toml reports ruff check --fix flags E402 without resorting imports.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "config.py:37:1: E402 Module level import not at top of file",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2042264734",
+      "claim": "Changing [tool.ruff.lint] to select = [\"I\"] caused ruff check --fix config.py to report All checks passed! without picking up the E402 error.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "and in this case it's not even picking up the error: \r\n```shell\r\nruff check --fix config.py           \r\nAll checks passed!\r\n```",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2049816399",
+      "claim": "With [tool.ruff.lint] select = [\"I\"], the Ruff CLI reports I001 and fixes unsorted imports when passed --fix.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "temp.py:1:1: I001 [*] Import block is un-sorted or un-formatted",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2049816399",
+      "claim": "A pre-commit hook appeared to skip import sorting only because pyproject.toml had not been committed; once committed, pre-commit caught and fixed the imports.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "After committing the `pyproject.toml` the subsequent linting/sorting errors get caught and reformatted as expected in my pre-commit.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2179330921",
+      "claim": "Keeping import sorting outside ruff format makes IDE format_on_save awkward because sorting requires running a separate code action.",
+      "lane": "ide",
+      "status": "live",
+      "evidence_quote": "To sort the import, one needs to run a code action. This takes more keystrokes, and it is much harder to configure to run it with `format_on_save` in general.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2179330921",
+      "claim": "A user argues UI ergonomics should outweigh keeping import sorting strictly in the linter rather than the formatter.",
+      "lane": "formatter",
+      "status": "live",
+      "evidence_quote": "But as a user, I think the software UI ergonomics is more important here.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:3067261942",
+      "claim": "In Neovim, running both vim.lsp.buf.format and the source.organizeImports code action in BufWritePre sorts and formats imports on save.",
+      "lane": "ide",
+      "status": "live",
+      "evidence_quote": "For neovim, I solved this issue by calling both `vim.lsp.buf.format` and the `source.organizeImports` in the `BufPreWrite` autocommand.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:7220566749",
+      "claim": "A user pipes ruff check --select I --fix - 2>/dev/null into ruff format - as a single-command formatter wrapper.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "I've been using `ruff check --select I --fix - 2>/dev/null | ruff format -` (named \"ruffup\") for some years",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

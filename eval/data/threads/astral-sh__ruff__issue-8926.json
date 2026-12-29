@@ -1,0 +1,101 @@
+{
+  "slug": "astral-sh__ruff__issue-8926",
+  "url": "https://github.com/astral-sh/ruff/issues/8926",
+  "repo": "astral-sh/ruff",
+  "kind": "github_issue",
+  "title": "`ruff format` doesn't sort imports, leaves file unchanged",
+  "author": "@alexei",
+  "date": "2023-11-30",
+  "messages": [
+    {
+      "external_message_id": "issue:2018929277",
+      "author": "@alexei",
+      "posted_at": "2023-11-30T15:36:05+00:00",
+      "body": "I'm looking into using ruff (0.1.6 on Python 3.12) for formatting and... it doesn't appear to be doing anything, at least in terms of replicating `isort` behaviour.\r\n\r\n### Input\r\n\r\n```python\r\nfrom _common import foo\r\nimport dataclasses as dc\r\nimport psycopg\r\nfrom typing import Any\r\nimport hashlib\r\nfrom foo.bar import baz\r\nfrom functools import partial\r\nfrom time import monotonic\r\nfrom enum import Enum, auto\r\nfrom uuid import UUID\r\n```\r\n\r\n### Command\r\n\r\n```\r\n$ python -m ruff format -v ./test_ruff.py\r\n[2023-11-30][15:29:28][ruff_cli::resolve][DEBUG] Using Ruff default settings\r\n[2023-11-30][15:29:28][ruff_cli::commands::format][DEBUG] format_path; path=.../test_ruff.py\r\n[2023-11-30][15:29:28][tracing::span][DEBUG] Printer::print;\r\n[2023-11-30][15:29:28][ruff_cli::commands::format][DEBUG] Formatted 1 files in 191.92µs\r\n1 file left unchanged\r\n```\r\n\r\n### Expected result\r\n\r\n```python\r\nimport dataclasses as dc\r\nfrom enum import Enum, auto\r\nfrom functools import partial\r\nimport hashlib\r\nfrom time import monotonic\r\nfrom typing import Any\r\nfrom uuid import UUID\r\n\r\nimport psycopg\r\n\r\nfrom _common import foo\r\nfrom foo.bar import baz\r\n```\r\n\r\nOr something like that.\r\n\r\n### Actual result\r\n\r\nThe file is unchanged.\r\n\r\n---\r\n\r\nWhat am I missing?"
+    },
+    {
+      "external_message_id": "comment:1834048218",
+      "author": "@charliermarsh",
+      "posted_at": "2023-11-30T15:54:47+00:00",
+      "body": "In Ruff, import sorting and re-categorization is part of the linter, not the formatter. The formatter will re-_format_ imports, but it won't rearrange or regroup them, because the formatter maintains the invariant that it doesn't modify the program's AST (i.e., its semantics and behavior).\r\n\r\nTo get isort-like behavior, you'd want to run `ruff check --fix` with `--select I` or adding `extend-select = [\"I\"]` to your `pyproject.toml` or `ruff.toml`.\r\n"
+    },
+    {
+      "external_message_id": "comment:1834050320",
+      "author": "@zanieb",
+      "posted_at": "2023-11-30T15:55:58+00:00",
+      "body": "See also https://github.com/astral-sh/ruff/issues/8087, https://github.com/astral-sh/ruff/issues/8612, and https://github.com/astral-sh/ruff/issues/8367"
+    },
+    {
+      "external_message_id": "comment:1834069335",
+      "author": "@alexei",
+      "posted_at": "2023-11-30T16:06:48+00:00",
+      "body": "Got it, thanks!"
+    },
+    {
+      "external_message_id": "comment:1966644914",
+      "author": "@Hubro",
+      "posted_at": "2024-02-27T14:13:34+00:00",
+      "body": "While the rationale makes complete sense, this does make it pretty awkward and unintuitive to sort import statements as part of auto-formatting in editor configs and such. Would it be a possibility to add a shortcut for this as a flag to `ruff format`, just as a UX improvement?\r\n\r\n```\r\n--sort-imports\r\n    Sort imports after formatting, equivalent to running `ruff check --fix --select I`\r\n```"
+    },
+    {
+      "external_message_id": "comment:1966911312",
+      "author": "@alexei",
+      "posted_at": "2024-02-27T16:10:10+00:00",
+      "body": "I agree it sounds technically correct, but a little awkward from a practical standpoint. When I need to format the code, I use a script that runs:\r\n\r\n```shell\r\nruff check . --select I --fix\r\nruff format .\r\n```"
+    },
+    {
+      "external_message_id": "comment:2042243229",
+      "author": "@ruslaniv",
+      "posted_at": "2024-04-08T09:08:04+00:00",
+      "body": "> To get isort-like behavior, you'd want to run `ruff check --fix` with `--select I` or adding `extend-select = [\"I\"]` to your `pyproject.toml` or `ruff.toml`.\r\n\r\nI have added\r\n```python\r\n[tool.ruff.lint]\r\nextend-select = [\"I\"]\r\n```\r\nto `pyproject toml`, so now when running \r\n```shell\r\nruff check --fix config.py\r\n```\r\nI get\r\n```shell\r\nconfig.py:37:1: E402 Module level import not at top of file\r\nFound 1 error.\r\n```\r\nbut nothing gets resorted in the file. \r\nHow do I tell ruff to actually physically resort the imports in the file just like iSort does"
+    },
+    {
+      "external_message_id": "comment:2042256295",
+      "author": "@alexei",
+      "posted_at": "2024-04-08T09:14:37+00:00",
+      "body": "@ruslaniv have you tried select instead of extend-select?"
+    },
+    {
+      "external_message_id": "comment:2042264734",
+      "author": "@ruslaniv",
+      "posted_at": "2024-04-08T09:19:01+00:00",
+      "body": "Yes, just tried it\r\n```python\r\n[tool.ruff.lint]\r\nselect = [\"I\"]\r\n```\r\nand in this case it's not even picking up the error: \r\n```shell\r\nruff check --fix config.py           \r\nAll checks passed!\r\n```"
+    },
+    {
+      "external_message_id": "comment:2042280342",
+      "author": "@MichaReiser",
+      "posted_at": "2024-04-08T09:27:01+00:00",
+      "body": "@ruslaniv please consider creating a new issue, ideally with minimal repro.\r\n\r\nCan you try running `ruff check config.py --show-settings` to see what rules are selected?"
+    },
+    {
+      "external_message_id": "comment:2049816399",
+      "author": "@gboeer",
+      "posted_at": "2024-04-11T14:24:23+00:00",
+      "body": "**EDIT:** In my case, I just forgot to commit the `pyproject.toml` after having added the ruff settings (e.g. to do import sorting).  After committing the `pyproject.toml` the subsequent linting/sorting errors get caught and reformatted as expected in my pre-commit.\r\n\r\nI can add a similar observation to this. Having a simple file like:\r\n\r\n```py\r\nfrom pathlib import Path\r\nimport os\r\n\r\nprint(Path(os.getcwd()))\r\n```\r\n\r\nand a pyproject.toml entry:\r\n```\r\n[tool.ruff.lint]\r\nselect = [\"I\"]\r\n```\r\n\r\nThe cli command behaves as expected:\r\n```bash\r\nruff check temp.py\r\ntemp.py:1:1: I001 [*] Import block is un-sorted or un-formatted\r\nFound 1 error.\r\n[*] 1 fixable with the `--fix` option.\r\n```\r\n\r\nAnd will correctly fix the import statement when I add `--fix`\r\n\r\nHowever, in my pre-commit hook the file will not be fixed but accepted as is (with the wrongly ordered inputs). \r\n\r\nMy pre-commit is configured as:\r\n\r\n```yml\r\n- repo: https://github.com/astral-sh/ruff-pre-commit\r\n  # Ruff version.\r\n  rev: v0.3.5\r\n  hooks:\r\n    # Run the linter.\r\n    - id: ruff\r\n      args: [ --fix ]\r\n    # Run the formatter.\r\n    - id: ruff-format\r\n```"
+    },
+    {
+      "external_message_id": "comment:2049866487",
+      "author": "@charliermarsh",
+      "posted_at": "2024-04-11T14:46:44+00:00",
+      "body": "@gboeer - This sounds similar to https://github.com/astral-sh/ruff-pre-commit/issues/64 -- perhaps chime in there?"
+    },
+    {
+      "external_message_id": "comment:2179330921",
+      "author": "@zhou13",
+      "posted_at": "2024-06-19T19:06:29+00:00",
+      "body": "This issue causes some inconvenience using the sorting functionality:\r\n* It is intuitive to think `ruff format` will help you reorder (i.e., format) the import, rather than using `ruff check --fix`;\r\n* While it might be not true, but I would imagine that `ruff check --fix` might be somehow dangerous and thus hesitant to run it too often. However, sorting the import should be saf enough to run on every file save in IDE.\r\n* This makes isort function from ruff lsp-server awkward to use in many IDEs:\r\n  * Normally, IDE has an option like `format_on_save` using LSP, so it is very easy to run `ruff format` in your IDE;\r\n  * To sort the import, one needs to run a code action. This takes more keystrokes, and it is much harder to configure to run it with `format_on_save` in general.\r\n\r\nI do understand that currently import sorting and re-categorization is implemented as the linter, not the formatter, which might make sense in terms of the function group. But as a user, I think the software UI ergonomics is more important here."
+    },
+    {
+      "external_message_id": "comment:3067261942",
+      "author": "@ll-nick",
+      "posted_at": "2025-07-13T19:36:47+00:00",
+      "body": "For neovim, I solved this issue by calling both `vim.lsp.buf.format` and the `source.organizeImports` in the `BufPreWrite` autocommand.\n\n```\nfunction(client, bufnr)\n    local augroup = vim.api.nvim_create_augroup(\"LspFormatting\", {})\n    if client.supports_method(\"textDocument/formatting\") then\n      vim.api.nvim_clear_autocmds({ group = augroup, buffer = bufnr })\n      vim.api.nvim_create_autocmd(\"BufWritePre\", {\n        group = augroup,\n        buffer = bufnr,\n        callback = function()\n          vim.lsp.buf.format({\n            async = false,\n          })\n\n          -- Ruff proved import organization via the linter rather than the formatter.\n          -- Call the corresponding code action here to get auto sort on save behavior analogous to e.g. clang-format.\n          -- See https://github.com/astral-sh/ruff/issues/8926 for reference\n          if client.name == \"ruff\" then\n            vim.lsp.buf.code_action({\n              context = { only = { \"source.organizeImports\" } },\n              apply = true,\n              buffer = bufnr,\n            })\n          end\n        end,\n      })\n    end\nend\n```"
+    },
+    {
+      "external_message_id": "comment:7220566749",
+      "author": "@Davoodeh",
+      "posted_at": "2026-11-27T14:16:10+00:00",
+      "body": "Sorry for the spam, just wanted to say that I've been using `ruff check --select I --fix - 2>/dev/null | ruff format -` (named \"ruffup\") for some years and no complicated configuration is needed provided this a readily available script on the machine you are using.\n\nFor `doomemacs` the following will set it provided it is in the `PATH`:\n\n```lisp\n(after! python\n  (set-formatter! 'ruffup \"ruffup\"\n    :modes '(python-mode python-ts-mode)))\n```\n\nNot that anybody asked, I know this is old and closed just read the comments again and realized I never mentioned this so yeah."
+    }
+  ]
+}

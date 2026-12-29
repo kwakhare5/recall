@@ -1,0 +1,195 @@
+{
+  "slug": "astral-sh__uv__issue-7676",
+  "url": "https://github.com/astral-sh/uv/issues/7676",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2546449177",
+      "claim": "`uv publish` is requested to recognize the `.pypirc` file for repository URLs and credentials.",
+      "lane": "publish",
+      "status": "live",
+      "evidence_quote": "It would be great if `publish` recognized the `.pypirc` toml file, as specified in the [Python Packaging User Guide]",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:2546449177",
+      "claim": "`uv publish` could add a `-r, --repository` option taking the shorthand index-server name from `.pypirc`.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "maybe add a new `-r, --repository` option that takes the shorthand name from the index servers listed in `.pypirc`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2372466325",
+      "claim": "@zanieb initially leaned toward supporting `.pypirc` under the assumption that it is a standardized file.",
+      "lane": "publish",
+      "status": "dead",
+      "evidence_quote": "I guess we probably should since it's a standardized file",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2372466325",
+      "claim": "`uv` is generally very hesitant to read configuration files from other tools.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "We're generally very hesitant to read from other tool's configuration",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2372473841",
+      "claim": "@zanieb reconsidered whether `.pypirc` is an actual standard versus just a PyPA recommendation.",
+      "lane": "publish",
+      "status": "live",
+      "evidence_quote": "I'm actually not sure this is a standard it might just be recommended by the PyPA?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2372473841",
+      "claim": "There is a PyPA packaging guide PR/issue (#297) proposing to discourage use of `.pypirc`.",
+      "lane": "publish",
+      "status": "live",
+      "evidence_quote": "There's an open pull request from 2017 that updates the guide to discourage use of pypirc?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2373233305",
+      "claim": "Some CI/CD environments set up `.pypirc` automatically and changing them takes time, so `.pypirc` support would help uv adoption.",
+      "lane": "adoption",
+      "status": "live",
+      "evidence_quote": "There are people who work in environments where `.pypirc` is set up automatically in the CI/CD environment and changing that to support new authentication methods would take some time",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2373725655",
+      "claim": "The third-party `uv-publish` wrapper adds `.pypirc` support on top of `uv publish`.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "I created a wrapper for this: https://github.com/bulletmark/uv-publish.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2378567611",
+      "claim": "A `.pypirc` file lets users track credentials for multiple package indexes locally.",
+      "lane": "publish",
+      "status": "live",
+      "evidence_quote": "The other benefit of the config file is it lets you keep track of multiple index’s credentials",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2593076726",
+      "claim": "The `.pypirc` format is outdated because it uses the `distutils` name and PyPI no longer accepts a username.",
+      "lane": "publish",
+      "status": "live",
+      "evidence_quote": "The .pypirc is extremely annoying that uses the distutils name, and the format is outdated, as [pypi] doesn't even accept a username anymore.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2593076726",
+      "claim": "Keeping tokens in environment variables is discouraged for security reasons because some operating systems expose process environment variables via `ps`.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "having tokens in env vars is not generally recommended",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2752289364",
+      "claim": "Publishing credentials and repository settings could be placed in `uv.toml` instead of relying on `.pypirc`.",
+      "lane": "config",
+      "status": "conflict",
+      "evidence_quote": "would it be possible to allow these to be included in the `uv.toml` config file?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2788202169",
+      "claim": "Publishing credentials should not be a `uv.toml` setting because tracking multiple indexes there would be clumsy and credentials would still need to live elsewhere.",
+      "lane": "config",
+      "status": "conflict",
+      "evidence_quote": "IMO it should not be a `uv.toml` setting unless it could keep track of multiple indexes. Even then it would still feel clumsy because credentials for these different indexes would need to be stored somewhere else.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:3461462398",
+      "claim": "Users can work around missing `.pypirc` support with a Makefile rule that parses `username` and `password` from `~/.pypirc` using `sed` and passes them to `uv publish -u` / `-p`.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "uv publish -u $(user) -p $(pass)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:4050414186",
+      "claim": "Users with multiple servers can parse the token for a selected server from `~/.pypirc` using Python's `configparser` in a Makefile and pass it via `UV_PUBLISH_TOKEN`.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "I have different tokens for different servers, so I use configparser inside python inside a makefile in order to parse the correct token from ~/.pypirc.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:7618737426",
+      "claim": "`uv.toml` is not a good place for publishing tokens because it looks like a file meant to be checked into version control.",
+      "lane": "config",
+      "status": "conflict",
+      "evidence_quote": "uv.toml is not a good idea IMHO, as it looks like a file that wants to get checked into a VCS.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:7618737426",
+      "claim": "Putting publishing credentials in a single repo directory does not work well when multiple checkouts or branches live in different directories.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "many working checkouts / branches of the same repo could be in different dirs, so putting it into a file of one directory won't help.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

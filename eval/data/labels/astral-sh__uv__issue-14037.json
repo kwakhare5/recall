@@ -1,0 +1,140 @@
+{
+  "slug": "astral-sh__uv__issue-14037",
+  "url": "https://github.com/astral-sh/uv/issues/14037",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3145876222",
+      "claim": "The uv build backend is requested to support Git-based versioning out of the box, similar to setuptools-scm, hatch-vcs, and poetry-dynamic-versioning.",
+      "lane": "versioning",
+      "status": "live",
+      "evidence_quote": "It would be helpful if `uv` build-backend supported Git-based versioning out of the box",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:3039289561",
+      "claim": "Dynamic versioning in uv_build could use an entrypoint-like package.module:function plugin syntax similar to pdm-backend.",
+      "lane": "versioning",
+      "status": "conflict",
+      "evidence_quote": "`pdm-backend` allows for dynamic versions to be wired using a [fairly simple entrypoint-like `package.module:function` syntax]",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:3517436479",
+      "claim": "Calling `uv version` as a workaround adds an extra pipeline step that mutates the codebase.",
+      "lane": "versioning",
+      "status": "live",
+      "evidence_quote": "Calling `uv version` is an extra step which causes changes to the codebase and just unnecessary extra complexity.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:3517436479",
+      "claim": "Missing Git-based versioning forces projects migrating to uv to use setuptools or hatchling instead of uv_build.",
+      "lane": "build-backend",
+      "status": "live",
+      "evidence_quote": "I have also seen OSS projects which are migrating to `uv` but in the process need to use `setuptools` or `hatchling` instead of `uv_build` because of this missing feature",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:3736637654",
+      "claim": "@mcarans is unsure about migrating from Hatch to uv and is considering waiting until Git versioning is available.",
+      "lane": "adoption",
+      "status": "dead",
+      "evidence_quote": "Now I'm unsure about migrating and considering waiting until Git versioning is available.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-7",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:3738244308",
+      "claim": "Users can switch to uv while keeping hatchling as the build backend.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "You can switch to uv and keep hatchling around as the build backend.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:3770574523",
+      "claim": "@mcarans switched to uv while keeping hatchling as the build backend.",
+      "lane": "adoption",
+      "status": "live",
+      "evidence_quote": "I have made that switch, but wonder what niche uv_build is meant to fill if hatchling provides a decent backend for uv?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:3771059346",
+      "claim": "uv_build's initial niche is providing a good out-of-the-box experience for basic project workflows rather than publishing or version management.",
+      "lane": "build-backend",
+      "status": "live",
+      "evidence_quote": "The first niche it's intended to fill is good out of the box user experience for basic project workflows, i.e., not even necessarily cases where you're publishing packages or worrying about version management techniques.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:3771059346",
+      "claim": "uv is hesitant to adopt dynamic project metadata for Git versioning because it is broadly problematic in the Python packaging ecosystem.",
+      "lane": "versioning",
+      "status": "live",
+      "evidence_quote": "This particular feature is hard because it introduces dynamic project metadata, which is broadly problematic in the packaging ecosystem and not something we want to casually embrace.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:4897993580",
+      "claim": "Instead of fully dynamic project versions, `uv build` could keep static metadata in pyproject.toml and stamp the VCS tag into the `.whl`/`sdist` artifact at build time (like Go's `-buildvcs=auto`).",
+      "lane": "versioning",
+      "status": "conflict",
+      "evidence_quote": "But instead of fully dynamic project versions, what if `uv build` offered a native mechanism (like a flag) to extract the current VCS tag and stamp it into the final `.whl`/`sdist` strictly at the moment of creation?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:7759008293",
+      "claim": "The third-party `uv-build-vcs` add-on reads the version from a Git tag while still building with `uv_build`, though builds are slightly slower.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "It gets the version from your git tag and still builds with uv_build.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:7909219522",
+      "claim": "Keeping setuptools and setuptools_scm for Git versioning still forces starting a full Python interpreter during builds.",
+      "lane": "build-backend",
+      "status": "live",
+      "evidence_quote": "It's one of the last places we need to power up a full python interpreter during a build.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}
