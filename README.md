@@ -34,17 +34,20 @@
 
 ## Architecture
 
-<p align="center">
-  <img src="docs/architecture.svg" alt="Recall architecture diagram" width="100%">
-</p>
+```mermaid
+flowchart LR
+    U[User] --> FE[Next.js<br/>Vercel]
+    A[AI Agent] -->|read-only / MCP| API[FastAPI<br/>Render]
+    GH[GitHub / Notes] -->|ingest| API
+    FE --> API
+    API --> LLM[Groq / Gemini<br/>extract + judge]
+    API --> EMB[Gemini<br/>embeddings]
+    API --> DB[(Neon Postgres<br/>pgvector)]
+```
 
-## Rules that never move
+## Rules
 
-- One fact per line. Facts are never combined or deleted (`dead` facts keep `killed_by_fact_id` and date).
-- Every exact quote must match its **Source** word-for-word; mismatches are flagged `unverified`.
-- When two clashing **Facts** have no clear winner, mark both **Conflict** — never guess.
-- Re-importing a GitHub URL only pulls new comments (skips comments already saved).
-- Missing `DATABASE_URL`, `GEMINI_API_KEY`, or chat key (`GEMINI_CHAT_API_KEY` / `GROQ_API_KEY`) fails loudly at startup.
+See [AGENTS.md](AGENTS.md) for full project rules. Key invariants: atomic facts (never merged or deleted), verbatim quotes verified server-side, uncertain clashes marked **Conflict**, and idempotent GitHub re-imports.
 
 ## Status
 

@@ -5,7 +5,7 @@ The whole project broken into 5 ordered phases. Work through one phase at a time
 ---
 
 ## Current Phase
-**Phase 4 — Public GitHub eval (proof)** (Phase 3 complete: `.scratch/judgment-and-wiring/`).
+**Phase 4 & 5 (in progress)** — Phases 1–3 complete; `36` threads frozen (`23/36` baseline scored), read-only `GET /cards/{id}/live` + MCP live.
 
 ---
 

@@ -7,7 +7,7 @@ description: "Verify Recall's web UI (Next.js at localhost:3000) and API (FastAP
 
 Recall has two local surfaces:
 - **Web UI** (`frontend/`): Next.js App Router on `http://localhost:3000` (`/` landing preview using `mock-data.ts`, `/app` live workspace backed by the API).
-- **HTTP API** (`backend/`): FastAPI on `http://localhost:8000` (`/health`, `/cards`, `/cards/{id}`, `/cards/{id}/ingest`, `/cards/{id}/commit`, `/conflicts/{id}/resolve`).
+- **HTTP API** (`backend/`): FastAPI on `http://localhost:8000` (`/health`, `/cards`, `/cards/{id}`, `/cards/{id}/live`, `/cards/{id}/ingest`, `/cards/{id}/commit`, `/conflicts/{id}/resolve`).
 
 ## Launch
 

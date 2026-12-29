@@ -18,7 +18,7 @@ The single source of truth for **how** Recall is built. Updated whenever modules
    ├── judge/                (pgvector lookup + Kill/Confirm/Conflict/Unrelated)
    └── api/                  (REST endpoints matching frontend/src/lib/types.ts)
 
-[eval/ harness]   (Phase 4)  ──► reuses ingest/ + extract/ + judge/ on 35–40 GitHub threads
+[eval/ harness]   ──► reuses ingest/ + extract/ + judge/ on 36 frozen GitHub threads
 ```
 
 ## Modules and responsibilities
@@ -31,7 +31,7 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 | Extractor & proof checker | `backend/app/extract/` | Groq extraction (env-configured `EXTRACTION_MODEL`, no hardcoded default) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
 | Judgment engine | `backend/app/judge/` | Embeds new **Facts**, queries `pgvector` inside same **Card**, runs `kill` / `confirm` / `conflict` / `unrelated` | Called by `/ingest` and `eval/` |
 | HTTP API routes | `backend/app/api/` | Cards, ingest (stateless proposals), commit, conflict resolution, and Phase 5 read-only agent endpoint | REST HTTP (`:8000`) |
-| Eval harness *(Phase 4)* | `eval/` | Labeled public GitHub thread dataset + cheap vs. frontier vs. Recall scorer | Local CLI scripts |
+| Eval harness | `eval/` | Labeled public GitHub dataset (`36` frozen threads, `23/36` baseline scored) + scorer | Local CLI scripts |
 
 ## Data and storage (`Neon Postgres + pgvector`)
 - **Primary store:** Neon Postgres with `pgvector` (ADR 0002), accessed with `psycopg` v3 (`prepare_threshold=None` for Neon's `-pooler` URL) and numbered SQL files (`backend/migrations/*.sql`).

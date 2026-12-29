@@ -164,8 +164,8 @@ Out:
 
 ## 14. Build phases
 
-1. **Phase 1 — Frontend & docs:** Landing page (`/`), interactive workspace (`/app`), `GLOSSARY.md`, `DESIGN.md`, and ADRs.
-2. **Phase 2 — Backend core:** FastAPI service (`backend/`), Neon Postgres + `pgvector` schema, idempotent GitHub REST fetcher, and Groq / Gemini extraction with verbatim **Evidence Span** verification.
-3. **Phase 3 — Judgment & wiring:** Add Kill / Confirm / Conflict judgment and wire `/app` to the real backend API.
-4. **Phase 4 — Public GitHub eval:** Build the labeled dataset (20 threads first, then 35–40), run cheap vs. frontier vs. Recall, and log every failure case.
-5. **Phase 5 — Agent API & polish:** Ship read-only `"what is true now?"` endpoint (`GET /cards/{id}/live` / optional MCP) and publish the real eval numbers on `/`.
+1. **Phase 1 — Frontend & docs *(done)*:** Landing page (`/`), interactive `/app` UI, `GLOSSARY.md`, `DESIGN.md`, and ADRs.
+2. **Phase 2 — Backend core *(done)*:** FastAPI service (`backend/`), Neon Postgres + `pgvector` schema, idempotent GitHub REST fetcher, and Groq / Gemini extraction with verbatim **Evidence Span** verification.
+3. **Phase 3 — Judgment & wiring *(done)*:** Kill / Confirm / Conflict judgment and `/app` wired to the real backend API.
+4. **Phase 4 — Public GitHub eval *(in progress)*:** Frozen 36-thread dataset (`20` verified + `16` drafts), baseline comparison (`23/36` scored), and failure logging.
+5. **Phase 5 — Agent API & polish *(in progress)*:** Read-only `GET /cards/{id}/live` and stdio MCP live; publish final eval numbers on `/` pending.

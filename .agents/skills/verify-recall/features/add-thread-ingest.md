@@ -21,7 +21,7 @@ Preconditions:
 
 - `scripts/doctor.ps1` exits `0`.
 - Target card exists (prefer a dedicated verification card).
-- Note: live extraction calls Groq and Gemini APIs (incurs quota/cost). For zero-cost testing, run `uv run pytest tests\test_api_ingest_commit.py -q` in `backend/`.
+- Note: live extraction calls the chat API (Gemini/Groq) and Gemini embeddings (incurs quota/cost). For zero-cost testing, run `uv run pytest tests\test_api_ingest_commit.py -q` in `backend/`.
 
 - **Open add thread.** Click `add thread`. Confirm heading `add a thread` and textarea placeholder `paste meeting notes, Slack messages, or an email thread...` appear.
 - **Extract from note.** Paste a short decision note (e.g. `We switched auth to session cookies instead of JWTs.`) and click `extract facts`. Confirm proposal rows appear under `<n> facts found` (or `no new facts found`).
@@ -32,6 +32,6 @@ Preconditions:
 
 ## Gotchas
 
-- `extract facts` and `save` both call external APIs (Groq and Gemini) on the live server. Never run bulk loops of threads through the UI without explicit approval.
+- `extract facts` and `save` both call external APIs (chat API + Gemini embeddings) on the live server. Never run bulk loops of threads through the UI without explicit approval.
 - Re-importing the exact same GitHub URL returns `no new facts found` with `skipped <n> already-imported GitHub message(s).` — that is expected idempotent behavior, not an error.
 - Server always re-verifies `evidenceQuote` verbatim against the stored message body; client-supplied offsets are ignored.

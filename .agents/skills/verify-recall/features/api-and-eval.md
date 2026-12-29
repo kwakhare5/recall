@@ -24,12 +24,12 @@ Preconditions:
 - **Health check.** Run `Invoke-RestMethod http://127.0.0.1:8000/health | ConvertTo-Json`. Expect `{"status": "ok", "db": "ok"}`.
 - **List cards.** Run `Invoke-RestMethod http://127.0.0.1:8000/cards | ConvertTo-Json -Depth 4`. Expect a JSON array of cards.
 - **Missing card 404.** Run `try { Invoke-WebRequest http://127.0.0.1:8000/cards/not-a-uuid -UseBasicParsing } catch { $_.Exception.Response.StatusCode.value__ }`. Expect `404`.
-- **Backend pytest (offline/safe).** Run `cd d:\recall\backend; uv run pytest -q`. Expect exit code `0` (`31 passed`).
-- **Eval pytest (offline/safe).** Run `cd d:\recall\backend; uv run pytest ..\eval\tests -q`. Expect exit code `0` (`4 passed`).
+- **Backend pytest (offline/safe).** Run `cd d:\recall\backend; uv run pytest -q`. Expect exit code `0` (`35 passed`).
+- **Eval pytest (offline/safe).** Run `cd d:\recall\backend; uv run pytest ..\eval\tests -q`. Expect exit code `0` (`5 passed`).
 - **Frontend static checks.** Run `cd d:\recall\frontend; npm run lint; npm run build`. Expect exit code `0` with no errors.
 - **Proof.** Save stdout and exit codes to `d:\recall\.scratch\verify\<run-id>\checks.txt`.
 
 ## Gotchas
 
-- Never run paid bulk eval runs (e.g. full 100-thread Groq/Gemini benchmark) without explicit user approval.
+- Never run paid bulk eval runs (e.g. full 35–40 thread benchmark) without explicit user approval.
 - Remember to use PowerShell syntax (`;`, not `&&`) on Windows 5.1.
