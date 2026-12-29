@@ -19,6 +19,7 @@ from eval.schemas import (
 )
 
 from app.extract.client import CandidateFact, extract_facts
+from app.extract.verify import verify_evidence_span
 from app.groq import GROQ_CHAT_URL, groq_chat_json
 from app.ingest.github import parse_iso_datetime
 from app.ingest.service import StoredMessage
@@ -310,21 +311,31 @@ def run_baseline_single_shot(
     )
     parsed = json.loads(content)
     raw_facts = parsed.get("facts") or []
-    facts = [
-        PredictedFact(
-            id=f"{setup_name}-{idx}",
-            source_message_id=str(item.get("source_message_id", "")),
-            claim=str(item.get("claim", "")).strip(),
-            lane=str(item.get("lane", "general")).strip().lower() or "general",
-            author=str(item.get("author", "@unknown")).strip() or "@unknown",
-            date=str(item.get("date", fixture.date)).strip() or fixture.date,
-            status=item.get("status", "live"),
-            evidence_quote=str(item.get("evidence_quote", "")),
-            evidence_verified=False,
+    bodies_by_id = {msg.external_message_id: msg.body for msg in fixture.messages}
+    facts: list[PredictedFact] = []
+    for idx, item in enumerate(raw_facts, start=1):
+        source_message_id = str(item.get("source_message_id", ""))
+        claim = str(item.get("claim", "")).strip()
+        if not source_message_id or not claim:
+            continue
+        evidence_quote = str(item.get("evidence_quote", ""))
+        _, _, verified = verify_evidence_span(
+            bodies_by_id.get(source_message_id, ""),
+            evidence_quote,
         )
-        for idx, item in enumerate(raw_facts, start=1)
-        if item.get("source_message_id") and item.get("claim")
-    ]
+        facts.append(
+            PredictedFact(
+                id=f"{setup_name}-{idx}",
+                source_message_id=source_message_id,
+                claim=claim,
+                lane=str(item.get("lane", "general")).strip().lower() or "general",
+                author=str(item.get("author", "@unknown")).strip() or "@unknown",
+                date=str(item.get("date", fixture.date)).strip() or fixture.date,
+                status=item.get("status", "live"),
+                evidence_quote=evidence_quote,
+                evidence_verified=verified,
+            )
+        )
     elapsed = round(time.perf_counter() - start_time, 4)
     return ThreadPrediction(
         slug=fixture.slug,
