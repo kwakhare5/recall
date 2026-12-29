@@ -53,6 +53,30 @@ def test_verify_evidence_span_flags_altered_or_empty_quote_unverified() -> None:
     assert verify_evidence_span("", "anything") == (None, None, False)
 
 
+def test_verify_evidence_span_recovers_whitespace_only_differences() -> None:
+    body = "Intro.\n\nAuth   uses\r\nsession\tcookies,\n  not JWTs.  Tail."
+    quote = "  Auth uses session cookies, not JWTs.  "
+
+    start, end, verified = verify_evidence_span(body, quote)
+
+    assert verified is True
+    assert start is not None and end is not None
+    matched = body[start:end]
+    assert matched == "Auth   uses\r\nsession\tcookies,\n  not JWTs."
+    assert " ".join(matched.split()) == " ".join(quote.split())
+
+
+def test_verify_evidence_span_rejects_whitespace_only_and_case_punct_word_mismatches() -> None:
+    body = "Auth uses session cookies, not JWTs."
+
+    assert verify_evidence_span(body, "   ") == (None, None, False)
+    assert verify_evidence_span(body, "\n\t") == (None, None, False)
+    assert verify_evidence_span(body, "auth uses session cookies, not JWTs.") == (None, None, False)
+    assert verify_evidence_span(body, "Auth uses session cookies not JWTs.") == (None, None, False)
+    assert verify_evidence_span(body, "Auth uses session cookies, not JWTs!") == (None, None, False)
+    assert verify_evidence_span(body, "Auth uses session tokens, not JWTs.") == (None, None, False)
+
+
 def test_extract_facts_fails_loud_when_model_unset() -> None:
     with pytest.raises(RuntimeError, match="EXTRACTION_MODEL"):
         extract_facts(_sample_messages(), api_key="test-key", model=None)
