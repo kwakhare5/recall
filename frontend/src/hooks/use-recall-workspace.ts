@@ -20,7 +20,7 @@ export function useRecallWorkspace() {
   const [sources, setSources] = useState<Source[]>([]);
   const [facts, setFacts] = useState<Fact[]>([]);
   const [loadingCards, setLoadingCards] = useState(true);
-  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [settledCardId, setSettledCardId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState(initial.query);
   const [screen, setScreen] = useState<Screen>(initial.screen);
@@ -34,9 +34,12 @@ export function useRecallWorkspace() {
     });
     setSources(detail.sources);
     setFacts(detail.facts);
+    setSettledCardId(detail.card.id);
   }, []);
 
   const selectedCardId = screen.view === "home" ? null : screen.cardId;
+  const loadingDetail =
+    selectedCardId !== null && settledCardId !== selectedCardId;
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +74,7 @@ export function useRecallWorkspace() {
         setError(err instanceof Error ? err.message : "could not load card");
       })
       .finally(() => {
-        if (!cancelled) setLoadingDetail(false);
+        if (!cancelled) setSettledCardId(selectedCardId);
       });
     return () => {
       cancelled = true;
@@ -113,6 +116,7 @@ export function useRecallWorkspace() {
     setCards((prev) => [created, ...prev]);
     setSources([]);
     setFacts([]);
+    setSettledCardId(created.id);
     setQuery(created.name);
     setScreen({ view: "card", cardId: created.id });
   };

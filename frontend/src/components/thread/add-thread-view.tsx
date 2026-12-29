@@ -13,6 +13,26 @@ interface AddThreadViewProps {
   onSaveProposals: (cardId: string, proposals: ProposedFact[]) => Promise<void>;
 }
 
+interface PendingIngest {
+  cardId: string;
+  githubUrl?: string;
+  rawText?: string;
+}
+
+function toUiErrorMessage(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message.trim() : "";
+  if (!raw) return fallback;
+  const lower = raw.toLowerCase();
+  if (lower === "failed to fetch") {
+    return "could not reach the API. try again.";
+  }
+  return lower
+    .replace(/\bgithub\b/g, "GitHub")
+    .replace(/\bapi\b/g, "API")
+    .replace(/\bpr\b/g, "PR")
+    .replace(/\burl\b/g, "URL");
+}
+
 export function AddThreadView({
   cards,
   activeCardId,
@@ -25,28 +45,23 @@ export function AddThreadView({
   const [extracting, setExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastFailedIngest, setLastFailedIngest] = useState<PendingIngest | null>(null);
   const [ingestMeta, setIngestMeta] = useState<Pick<
     IngestResponse,
     "reusedSource" | "skippedCount"
   > | null>(null);
   const [proposals, setProposals] = useState<ProposedFact[] | null>(null);
 
-  const handleExtract = async () => {
-    const trimmedUrl = githubUrl.trim();
-    const trimmedText = rawText.trim();
-    if (!trimmedUrl && !trimmedText) {
-      setError("paste a note or enter a GitHub issue/PR URL first");
-      return;
-    }
-
+  const runExtract = async (payload: PendingIngest) => {
     setExtracting(true);
     setError(null);
+    setLastFailedIngest(null);
     try {
-      const response = await ingestSource(selectedCardId, {
-        githubUrl: trimmedUrl || undefined,
-        rawText: trimmedUrl ? undefined : trimmedText,
+      const response = await ingestSource(payload.cardId, {
+        githubUrl: payload.githubUrl,
+        rawText: payload.rawText,
         kind: "call_note",
-        title: trimmedUrl ? undefined : "pasted note",
+        title: payload.githubUrl ? undefined : "pasted note",
         author: "you",
       });
       setIngestMeta({
@@ -55,20 +70,38 @@ export function AddThreadView({
       });
       setProposals(response.proposals);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "could not extract facts");
+      setError(toUiErrorMessage(err, "could not extract facts"));
+      setLastFailedIngest(payload);
     } finally {
       setExtracting(false);
     }
+  };
+
+  const handleExtract = async () => {
+    const trimmedUrl = githubUrl.trim();
+    const trimmedText = rawText.trim();
+    if (!trimmedUrl && !trimmedText) {
+      setError("paste a note or enter a GitHub issue/PR URL first");
+      setLastFailedIngest(null);
+      return;
+    }
+
+    await runExtract({
+      cardId: selectedCardId,
+      githubUrl: trimmedUrl || undefined,
+      rawText: trimmedUrl ? undefined : trimmedText,
+    });
   };
 
   const handleSave = async () => {
     if (!proposals) return;
     setSaving(true);
     setError(null);
+    setLastFailedIngest(null);
     try {
       await onSaveProposals(selectedCardId, proposals);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "could not save facts");
+      setError(toUiErrorMessage(err, "could not save facts"));
     } finally {
       setSaving(false);
     }
@@ -103,6 +136,7 @@ export function AddThreadView({
               setProposals(null);
               setIngestMeta(null);
               setError(null);
+              setLastFailedIngest(null);
             }}
             className="text-ink font-medium bg-transparent focus:outline-none cursor-pointer"
           >
@@ -159,9 +193,22 @@ export function AddThreadView({
       </div>
 
       {error && (
-        <p className="mt-4 px-4 py-3 rounded-[10px] bg-amber-bg border border-amber-line/40 text-[13.5px] text-amber-text">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="mt-4 px-4 py-3 rounded-[10px] bg-amber-bg border border-amber-line/40 flex items-center justify-between gap-3"
+        >
+          <p className="text-[13.5px] text-amber-text">{error}</p>
+          {lastFailedIngest && (
+            <button
+              type="button"
+              disabled={extracting}
+              onClick={() => runExtract(lastFailedIngest)}
+              className="shrink-0 px-3 py-1.5 rounded-[8px] bg-surface border border-amber-line/50 text-[13px] font-medium text-amber-text hover:bg-highlight disabled:opacity-40 cursor-pointer"
+            >
+              retry
+            </button>
+          )}
+        </div>
       )}
 
       {proposals && proposals.length === 0 && (
