@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 from pydantic import BaseModel, Field
 
 from app.extract.verify import verify_evidence_span
-from app.groq import GROQ_CHAT_URL, groq_chat_json
+from app.groq import GROQ_CHAT_URL, accumulate_usage, groq_chat_json
+from app.http_retry import parse_with_single_retry
 from app.ingest.service import StoredMessage
 
 SYSTEM_PROMPT = """You extract atomic project decisions (Facts) from thread messages.
@@ -19,6 +21,37 @@ Rules:
 - Respond with strict JSON matching:
   {"facts": [{"source_message_id": "...", "claim": "...", "lane": "...", "author": "...", "date": "YYYY-MM-DD", "evidence_quote": "..."}]}
 """
+
+FACT_BATCH_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["facts"],
+    "properties": {
+        "facts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "source_message_id",
+                    "claim",
+                    "lane",
+                    "author",
+                    "date",
+                    "evidence_quote",
+                ],
+                "properties": {
+                    "source_message_id": {"type": "string"},
+                    "claim": {"type": "string"},
+                    "lane": {"type": "string"},
+                    "author": {"type": "string"},
+                    "date": {"type": "string"},
+                    "evidence_quote": {"type": "string"},
+                },
+            },
+        }
+    },
+}
 
 
 class _RawFact(BaseModel):
@@ -67,6 +100,7 @@ def extract_facts(
     model: str | None,
     api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
+    usage_out: dict[str, int] | None = None,
 ) -> list[CandidateFact]:
     """Extract atomic Facts from new messages via the chat API and verify every quote verbatim."""
     if not model or not model.strip():
@@ -77,19 +111,27 @@ def extract_facts(
         return []
 
     messages_by_id = {msg.id: msg for msg in messages}
-    content, _ = groq_chat_json(
-        api_key=api_key,
-        model=model,
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=_build_user_prompt(messages),
-        api_url=api_url,
-        client=client,
-    )
+    user_prompt = _build_user_prompt(messages)
 
-    try:
-        parsed = _RawFactBatch.model_validate_json(content)
-    except Exception as exc:
-        raise ValueError("Chat API returned invalid fact JSON") from exc
+    def _call() -> str:
+        content, usage = groq_chat_json(
+            api_key=api_key,
+            model=model,
+            system_prompt=SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            api_url=api_url,
+            json_schema=FACT_BATCH_SCHEMA,
+            schema_name="fact_batch",
+            client=client,
+        )
+        accumulate_usage(usage_out, usage)
+        return content
+
+    parsed = parse_with_single_retry(
+        _call,
+        _RawFactBatch.model_validate_json,
+        "Chat API returned invalid fact JSON",
+    )
 
     results: list[CandidateFact] = []
     for raw in parsed.facts:

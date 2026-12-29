@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import httpx
 import pytest
 
-from app.extract.client import GROQ_CHAT_URL, extract_facts
+from app.extract.client import FACT_BATCH_SCHEMA, GROQ_CHAT_URL, extract_facts
 from app.extract.verify import verify_evidence_span
+from app.groq import groq_chat_json
 from app.ingest.service import StoredMessage
 
 
@@ -50,6 +52,30 @@ def test_verify_evidence_span_flags_altered_or_empty_quote_unverified() -> None:
     assert verify_evidence_span(body, "Keep rate limit at 120 requests/min.") == (None, None, False)
     assert verify_evidence_span(body, "") == (None, None, False)
     assert verify_evidence_span("", "anything") == (None, None, False)
+
+
+def test_verify_evidence_span_recovers_whitespace_only_differences() -> None:
+    body = "Intro.\n\nAuth   uses\r\nsession\tcookies,\n  not JWTs.  Tail."
+    quote = "  Auth uses session cookies, not JWTs.  "
+
+    start, end, verified = verify_evidence_span(body, quote)
+
+    assert verified is True
+    assert start is not None and end is not None
+    matched = body[start:end]
+    assert matched == "Auth   uses\r\nsession\tcookies,\n  not JWTs."
+    assert " ".join(matched.split()) == " ".join(quote.split())
+
+
+def test_verify_evidence_span_rejects_whitespace_only_and_case_punct_word_mismatches() -> None:
+    body = "Auth uses session cookies, not JWTs."
+
+    assert verify_evidence_span(body, "   ") == (None, None, False)
+    assert verify_evidence_span(body, "\n\t") == (None, None, False)
+    assert verify_evidence_span(body, "auth uses session cookies, not JWTs.") == (None, None, False)
+    assert verify_evidence_span(body, "Auth uses session cookies not JWTs.") == (None, None, False)
+    assert verify_evidence_span(body, "Auth uses session cookies, not JWTs!") == (None, None, False)
+    assert verify_evidence_span(body, "Auth uses session tokens, not JWTs.") == (None, None, False)
 
 
 def test_extract_facts_fails_loud_when_model_unset() -> None:
@@ -135,6 +161,15 @@ def test_extract_facts_parses_groq_response_and_verifies_spans() -> None:
     assert captured["url"] == GROQ_CHAT_URL
     assert captured["auth"] == "Bearer gsk-test-key"
     assert captured["body"]["model"] == "test/configured-model"
+    assert captured["body"]["temperature"] == 0
+    assert captured["body"]["response_format"] == {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "fact_batch",
+            "strict": True,
+            "schema": FACT_BATCH_SCHEMA,
+        },
+    }
 
     assert len(facts) == 2
 
@@ -148,3 +183,202 @@ def test_extract_facts_parses_groq_response_and_verifies_spans() -> None:
     assert unverified_fact.evidence_verified is False
     assert unverified_fact.evidence_start is None
     assert unverified_fact.evidence_end is None
+
+
+def test_groq_chat_json_falls_back_once_on_400_json_schema_rejection() -> None:
+    seen_formats: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_formats.append(body["response_format"])
+        if len(seen_formats) == 1:
+            return httpx.Response(
+                400,
+                json={"error": {"message": "response_format json_schema is not supported by this model"}},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": '{"facts": []}'}}],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16},
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        content, usage = groq_chat_json(
+            api_key="key",
+            model="custom-model",
+            system_prompt="sys",
+            user_prompt="user",
+            json_schema=FACT_BATCH_SCHEMA,
+            schema_name="fact_batch",
+            client=client,
+        )
+
+    assert content == '{"facts": []}'
+    assert usage["total_tokens"] == 16
+    assert len(seen_formats) == 2
+    assert seen_formats[0]["type"] == "json_schema"
+    assert seen_formats[1] == {"type": "json_object"}
+
+
+def test_groq_chat_json_does_not_fallback_on_unrelated_400() -> None:
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(400, json={"error": {"message": "invalid model name"}})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            groq_chat_json(
+                api_key="key",
+                model="bad-model",
+                system_prompt="sys",
+                user_prompt="user",
+                json_schema=FACT_BATCH_SCHEMA,
+                client=client,
+            )
+
+    assert calls == 1
+
+
+def test_groq_chat_json_retries_429_503_and_timeout_with_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr("app.groq.time.sleep", lambda s: sleeps.append(s))
+
+    attempts = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(429, headers={"Retry-After": "1.5"})
+        if attempts == 2:
+            return httpx.Response(503)
+        if attempts == 3:
+            raise httpx.ReadTimeout("timed out")
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "{}"}}], "usage": {"prompt_tokens": 3, "completion_tokens": 2}},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        content, usage = groq_chat_json(
+            api_key="key",
+            model="test-model",
+            system_prompt="sys",
+            user_prompt="user",
+            max_retries=3,
+            client=client,
+        )
+
+    assert content == "{}"
+    assert usage == {"prompt_tokens": 3, "completion_tokens": 2}
+    assert attempts == 4
+    assert sleeps == [1.5, 4.0, 8.0]
+
+
+def test_extract_facts_retries_once_on_invalid_json_and_accumulates_usage() -> None:
+    calls = 0
+    valid_payload = json.dumps(
+        {
+            "facts": [
+                {
+                    "source_message_id": "msg-1",
+                    "claim": "Auth uses session cookies, not JWTs",
+                    "lane": "auth",
+                    "author": "@maya",
+                    "date": "2026-01-14",
+                    "evidence_quote": "Auth uses session cookies, not JWTs.",
+                }
+            ]
+        }
+    )
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        content = "{not valid json" if calls == 1 else valid_payload
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": content}}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 25},
+            },
+        )
+
+    usage_total: dict[str, int] = {}
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        facts = extract_facts(
+            _sample_messages(),
+            api_key="gsk-test-key",
+            model="test/model",
+            client=client,
+            usage_out=usage_total,
+        )
+
+    assert calls == 2
+    assert len(facts) == 1
+    assert facts[0].evidence_verified is True
+    assert usage_total == {"prompt_tokens": 200, "completion_tokens": 50, "total_tokens": 250}
+
+
+def test_extract_facts_raises_after_single_invalid_json_retry() -> None:
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "still broken"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+            },
+        )
+
+    usage_total: dict[str, int] = {}
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ValueError, match="invalid fact JSON"):
+            extract_facts(
+                _sample_messages(),
+                api_key="gsk-test-key",
+                model="test/model",
+                client=client,
+                usage_out=usage_total,
+            )
+
+    assert calls == 2
+    assert usage_total == {"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30}
+
+
+def test_groq_chat_json_parses_http_date_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr("app.groq.time.sleep", sleeps.append)
+
+    attempts = 0
+    retry_at = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=5), usegmt=True)
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(429, headers={"Retry-After": retry_at})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        content, _ = groq_chat_json(
+            api_key="key",
+            model="test-model",
+            system_prompt="sys",
+            user_prompt="user",
+            max_retries=2,
+            client=client,
+        )
+
+    assert content == "{}"
+    assert attempts == 2
+    assert len(sleeps) == 1
+    assert 0.0 <= sleeps[0] <= 5.5

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import inspect
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
@@ -11,14 +14,64 @@ from pydantic import BaseModel, Field
 
 from app.api.cards import get_db
 from app.api.serializers import fetch_card_detail, parse_uuid
-from app.ingest.service import ingest_github_url, ingest_raw_text
-from app.ingest.workflow import build_proposals, commit_accepted_proposals
+from app.ingest.github import fetch_github_thread
+from app.ingest.service import (
+    get_existing_source_messages,
+    persist_prepared_ingest,
+    prepare_github_ingest,
+    prepare_raw_text_ingest,
+)
+from app.ingest.workflow import (
+    _cache_key,
+    _embedding_cache,
+    build_proposals,
+    commit_accepted_proposals,
+    embed_claims,
+    validate_proposal_basics,
+)
 
 router = APIRouter()
 
 
 def get_http_client() -> httpx.Client | None:
     return None
+
+
+@contextmanager
+def _db_connection(request: Request) -> Iterator[psycopg.Connection]:
+    override = request.app.dependency_overrides.get(get_db)
+    if override is None:
+        result: Any = get_db(request)
+    else:
+        sig = inspect.signature(override)
+        accepts_arg = any(
+            param.kind
+            in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.VAR_POSITIONAL,
+            )
+            for param in sig.parameters.values()
+        )
+        result = override(request) if accepts_arg else override()
+
+    if isinstance(result, Generator):
+        try:
+            conn = next(result)
+            yield conn
+        except BaseException as exc:
+            try:
+                result.throw(exc)
+            except StopIteration:
+                pass
+            raise
+        else:
+            try:
+                next(result)
+            except StopIteration:
+                pass
+    else:
+        yield result
 
 
 class IngestRequest(BaseModel):
@@ -44,6 +97,7 @@ class CommitProposal(BaseModel):
     evidenceVerified: bool | None = None
     judgment: Literal["kill", "confirm", "conflict", "unrelated"]
     targetFactId: str | None = None
+    reason: str | None = None
     accepted: bool = True
     keepBoth: bool = False
 
@@ -81,12 +135,15 @@ def ingest_source(
     card_id: str,
     body: IngestRequest,
     request: Request,
-    conn: psycopg.Connection = Depends(get_db),
     http_client: httpx.Client | None = Depends(get_http_client),
 ) -> dict[str, Any]:
     parsed_card_id = parse_uuid(card_id)
-    if parsed_card_id is None or not _card_exists(conn, parsed_card_id):
+    if parsed_card_id is None:
         raise HTTPException(status_code=404, detail="Card not found")
+
+    with _db_connection(request) as conn:
+        if not _card_exists(conn, parsed_card_id):
+            raise HTTPException(status_code=404, detail="Card not found")
 
     github_url = (body.githubUrl or "").strip()
     raw_text = (body.rawText or "").strip()
@@ -96,23 +153,33 @@ def ingest_source(
     settings = request.app.state.settings
     if github_url:
         try:
-            result = ingest_github_url(
-                conn,
-                card_id=str(parsed_card_id),
-                url=github_url,
+            thread = fetch_github_thread(
+                github_url,
                 github_token=settings.github_token,
                 client=http_client,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        with _db_connection(request) as conn:
+            existing_source_id, existing_title, seen_ids = get_existing_source_messages(
+                conn,
+                card_id=str(parsed_card_id),
+                url=thread.url,
+            )
+
+        prepared = prepare_github_ingest(
+            thread,
+            existing_source_id=existing_source_id,
+            existing_title=existing_title,
+            seen_external_ids=seen_ids,
+        )
     else:
         source_date = _parse_iso_date(body.date, default_today=True)
         posted_at = datetime.combine(source_date, datetime.min.time(), tzinfo=timezone.utc)
         title = (body.title or "").strip() or "pasted note"
         author = body.author.strip() or "you"
-        result = ingest_raw_text(
-            conn,
-            card_id=str(parsed_card_id),
+        prepared = prepare_raw_text_ingest(
             kind=body.kind,
             title=title,
             author=author,
@@ -120,35 +187,44 @@ def ingest_source(
             body=raw_text,
         )
 
-    conn.commit()
-
-    if not result.new_messages:
+    if not prepared.new_messages:
         return {
-            "sourceId": result.source_id,
-            "reusedSource": result.reused_source,
-            "skippedCount": result.skipped_count,
+            "sourceId": prepared.source_id,
+            "reusedSource": prepared.reused_source,
+            "skippedCount": prepared.skipped_count,
             "proposals": [],
         }
 
-    with conn.cursor() as cur:
-        cur.execute("SELECT title FROM sources WHERE id = %s", (UUID(result.source_id),))
-        row = cur.fetchone()
-    source_label = row[0] if row else "source"
-
     proposals = build_proposals(
-        conn,
+        None,
         card_id=parsed_card_id,
-        source_id=result.source_id,
-        source_label=source_label,
-        new_messages=result.new_messages,
+        source_id=prepared.source_id,
+        source_label=prepared.title,
+        new_messages=prepared.new_messages,
         settings=settings,
         http_client=http_client,
+        conn_factory=lambda: _db_connection(request),
     )
 
+    temp_to_external = {msg.id: msg.external_message_id for msg in prepared.new_messages}
+    with _db_connection(request) as conn:
+        actual_source_id, external_to_actual_id = persist_prepared_ingest(
+            conn,
+            card_id=str(parsed_card_id),
+            prepared=prepared,
+        )
+        conn.commit()
+
+    for item in proposals:
+        item["sourceId"] = actual_source_id
+        ext_id = temp_to_external.get(item["sourceMessageId"])
+        if ext_id is not None and ext_id in external_to_actual_id:
+            item["sourceMessageId"] = external_to_actual_id[ext_id]
+
     return {
-        "sourceId": result.source_id,
-        "reusedSource": result.reused_source,
-        "skippedCount": result.skipped_count,
+        "sourceId": actual_source_id,
+        "reusedSource": prepared.reused_source,
+        "skippedCount": prepared.skipped_count,
         "proposals": proposals,
     }
 
@@ -158,26 +234,64 @@ def commit_proposals(
     card_id: str,
     body: CommitRequest,
     request: Request,
-    conn: psycopg.Connection = Depends(get_db),
     http_client: httpx.Client | None = Depends(get_http_client),
 ) -> dict[str, Any]:
     parsed_card_id = parse_uuid(card_id)
-    if parsed_card_id is None or not _card_exists(conn, parsed_card_id):
+    if parsed_card_id is None:
         raise HTTPException(status_code=404, detail="Card not found")
 
-    accepted = [p for p in body.proposals if p.accepted]
-    if not accepted:
-        return _require_card_detail(conn, parsed_card_id)
+    with _db_connection(request) as conn:
+        if not _card_exists(conn, parsed_card_id):
+            raise HTTPException(status_code=404, detail="Card not found")
 
+    accepted = [p for p in body.proposals if p.accepted]
+    rejected_proposal_ids = {p.id for p in body.proposals if not p.accepted and p.id}
+    if not accepted:
+        with _db_connection(request) as conn:
+            return _require_card_detail(conn, parsed_card_id)
+
+    settings = request.app.state.settings
     try:
-        commit_accepted_proposals(
-            conn,
-            card_id=parsed_card_id,
-            proposals=accepted,
-            settings=request.app.state.settings,
-            http_client=http_client,
-        )
+        for proposal in accepted:
+            validate_proposal_basics(proposal)
+
+        precomputed_embeddings: list[list[float]] = [[] for _ in accepted]
+        missing_indices: dict[tuple[str, str, str, int], list[int]] = {}
+        missing_claims: dict[tuple[str, str, str, int], str] = {}
+        for idx, proposal in enumerate(accepted):
+            key = _cache_key(parsed_card_id, proposal.claim, settings)
+            cached = _embedding_cache.get(key)
+            if cached is not None:
+                precomputed_embeddings[idx] = cached
+            else:
+                missing_indices.setdefault(key, []).append(idx)
+                missing_claims[key] = proposal.claim.strip()
+
+        if missing_claims:
+            keys = list(missing_claims.keys())
+            vectors = embed_claims(
+                [missing_claims[k] for k in keys],
+                settings=settings,
+                http_client=http_client,
+            )
+            for key, vec in zip(keys, vectors, strict=True):
+                _embedding_cache.set(key, vec)
+                for idx in missing_indices[key]:
+                    precomputed_embeddings[idx] = vec
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    return _require_card_detail(conn, parsed_card_id)
+    with _db_connection(request) as conn:
+        try:
+            commit_accepted_proposals(
+                conn,
+                card_id=parsed_card_id,
+                proposals=accepted,
+                settings=settings,
+                http_client=http_client,
+                precomputed_embeddings=precomputed_embeddings,
+                rejected_proposal_ids=rejected_proposal_ids,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _require_card_detail(conn, parsed_card_id)

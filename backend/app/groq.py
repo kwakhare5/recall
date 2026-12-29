@@ -5,18 +5,38 @@ from typing import Any
 
 import httpx
 
+from app.http_retry import RETRYABLE_STATUS_CODES, retry_delay_seconds
+
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
-_RETRYABLE_STATUS_CODES = {429, 503}
+_BASE_BACKOFF_SECONDS = 2.0
+_MAX_BACKOFF_SECONDS = 30.0
 
 
-def _retry_delay_seconds(response: httpx.Response, attempt: int) -> float:
-    retry_after = response.headers.get("Retry-After")
-    if retry_after:
-        try:
-            return max(0.5, float(retry_after.strip()))
-        except ValueError:
-            pass
-    return float(2 ** (attempt + 1))
+def _is_json_schema_rejection(response: httpx.Response) -> bool:
+    if response.status_code != 400:
+        return False
+    text = response.text.lower()
+    return any(term in text for term in ("json_schema", "response_format", "structured"))
+
+
+def accumulate_usage(target: dict[str, int] | None, usage: dict[str, Any]) -> None:
+    """Add prompt, completion, and total token counts from an API usage dict into target."""
+    if target is None or not usage:
+        return
+    prompt = usage.get("prompt_tokens")
+    completion = usage.get("completion_tokens")
+    total = usage.get("total_tokens")
+    prompt_ok = isinstance(prompt, int) and not isinstance(prompt, bool)
+    completion_ok = isinstance(completion, int) and not isinstance(completion, bool)
+    total_ok = isinstance(total, int) and not isinstance(total, bool)
+    if prompt_ok:
+        target["prompt_tokens"] = target.get("prompt_tokens", 0) + prompt
+    if completion_ok:
+        target["completion_tokens"] = target.get("completion_tokens", 0) + completion
+    if total_ok:
+        target["total_tokens"] = target.get("total_tokens", 0) + total
+    elif prompt_ok and completion_ok:
+        target["total_tokens"] = target.get("total_tokens", 0) + prompt + completion
 
 
 def groq_chat_json(
@@ -28,12 +48,28 @@ def groq_chat_json(
     api_url: str = GROQ_CHAT_URL,
     timeout: float = 60.0,
     max_retries: int = 3,
+    temperature: float = 0,
+    json_schema: dict[str, Any] | None = None,
+    schema_name: str = "response",
     client: httpx.Client | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Send a JSON-mode chat completion request to an OpenAI-compatible endpoint."""
-    request_body = {
+    if json_schema is not None:
+        response_format: dict[str, Any] = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": schema_name,
+                "strict": True,
+                "schema": json_schema,
+            },
+        }
+    else:
+        response_format = {"type": "json_object"}
+
+    request_body: dict[str, Any] = {
         "model": model.strip(),
-        "response_format": {"type": "json_object"},
+        "temperature": temperature,
+        "response_format": response_format,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -45,11 +81,46 @@ def groq_chat_json(
     }
 
     def _run(http_client: httpx.Client) -> tuple[str, dict[str, Any]]:
-        for attempt in range(max_retries + 1):
-            response = http_client.post(api_url, headers=headers, json=request_body)
-            if response.status_code in _RETRYABLE_STATUS_CODES and attempt < max_retries:
-                time.sleep(_retry_delay_seconds(response, attempt))
+        body = request_body
+        attempt = 0
+        using_json_schema = json_schema is not None
+        fell_back = False
+
+        while True:
+            try:
+                response = http_client.post(api_url, headers=headers, json=body)
+            except httpx.TimeoutException:
+                if attempt < max_retries:
+                    time.sleep(
+                        retry_delay_seconds(
+                            None,
+                            attempt,
+                            base_seconds=_BASE_BACKOFF_SECONDS,
+                            max_seconds=_MAX_BACKOFF_SECONDS,
+                        )
+                    )
+                    attempt += 1
+                    continue
+                raise
+
+            if using_json_schema and not fell_back and _is_json_schema_rejection(response):
+                body = {**body, "response_format": {"type": "json_object"}}
+                using_json_schema = False
+                fell_back = True
                 continue
+
+            if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_retries:
+                time.sleep(
+                    retry_delay_seconds(
+                        response,
+                        attempt,
+                        base_seconds=_BASE_BACKOFF_SECONDS,
+                        max_seconds=_MAX_BACKOFF_SECONDS,
+                    )
+                )
+                attempt += 1
+                continue
+
             response.raise_for_status()
             data = response.json()
             try:
@@ -58,7 +129,6 @@ def groq_chat_json(
                 raise ValueError("Unexpected chat API response shape") from exc
             usage = data.get("usage")
             return content, usage if isinstance(usage, dict) else {}
-        raise RuntimeError("Exceeded retry limit for chat completion request")
 
     if client is not None:
         return _run(client)

@@ -117,7 +117,7 @@ export default function LandingPage() {
           </h2>
           <div className="mt-5 space-y-4 text-[16.5px] sm:text-[17.5px] leading-[1.6] text-ink-secondary">
             <p>
-              we reviewed 36 public GitHub threads (423 facts, 100% verbatim-verified quotes) for what stayed live, what died, and what conflicted. 34 threads matched cleanly (2 returned invalid JSON).
+              we tested 36 real GitHub threads (419 facts). both setups ran on 34 of them (recall failed JSON on 2) and used the exact same quote checker.
             </p>
             <div className="overflow-x-auto pt-2">
               <table className="w-full text-left border-collapse text-[15px]">
@@ -126,27 +126,30 @@ export default function LandingPage() {
                     <th className="py-2.5 pr-4 font-medium">setup</th>
                     <th className="py-2.5 px-4 font-medium">live kept</th>
                     <th className="py-2.5 px-4 font-medium">wrong kills</th>
+                    <th className="py-2.5 px-4 font-medium">dead caught</th>
                     <th className="py-2.5 pl-4 font-medium">unverified quotes</th>
                   </tr>
                 </thead>
                 <tbody className="text-ink-secondary">
                   <tr className="border-b border-line-subtle">
                     <td className="py-3 pr-4">single prompt</td>
-                    <td className="py-3 px-4">36/375 (10%)</td>
-                    <td className="py-3 px-4">1/375 (0%)</td>
-                    <td className="py-3 pl-4">55/55 (100%)</td>
+                    <td className="py-3 px-4">36/371 (10%)</td>
+                    <td className="py-3 px-4">1/371 (0%)</td>
+                    <td className="py-3 px-4">0/11 (0%)</td>
+                    <td className="py-3 pl-4">21/55 (38%)</td>
                   </tr>
                   <tr className="text-ink font-medium">
                     <td className="py-3 pr-4">recall</td>
-                    <td className="py-3 px-4">230/375 (61%)</td>
-                    <td className="py-3 px-4">9/375 (2%)</td>
-                    <td className="py-3 pl-4">33/456 (7%)</td>
+                    <td className="py-3 px-4">209/371 (56%)</td>
+                    <td className="py-3 px-4">9/371 (2%)</td>
+                    <td className="py-3 px-4">3/11 (27%)</td>
+                    <td className="py-3 pl-4">27/456 (6%)</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <p className="text-ink-muted text-[14.5px]">
-              baseline run with zero tuning. recall keeps 6x more live facts than a single prompt while keeping wrong kills at 2%.
+              first run, zero tuning. conflicts do not count as live kept (recall flagged 21 as conflicts and missed the 1 conflict in the set). token costs were not logged in this run.
             </p>
           </div>
         </section>

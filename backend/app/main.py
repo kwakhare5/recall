@@ -1,21 +1,35 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from psycopg_pool import ConnectionPool
 
 from app.api import cards_router, ingest_router
 from app.config import Settings, load_settings
-from app.db import connect
+from app.db import create_pool
 
 
-def _ping_database(database_url: str) -> None:
-    with connect(database_url, connect_timeout=5) as conn:
+def _ping_database(pool: ConnectionPool) -> None:
+    with pool.connection(timeout=5) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT 1")
             cur.fetchone()
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    pool: ConnectionPool | None = getattr(app.state, "db_pool", None)
+    if pool is not None:
+        pool.open(wait=False)
+    try:
+        yield
+    finally:
+        if pool is not None:
+            pool.close()
 
 
 def create_app(
@@ -23,10 +37,16 @@ def create_app(
     db_ping: Callable[[], None] | None = None,
 ) -> FastAPI:
     resolved = settings if settings is not None else load_settings()
-    ping = db_ping if db_ping is not None else (lambda: _ping_database(resolved.database_url))
+    if db_ping is None:
+        pool: ConnectionPool | None = create_pool(resolved.database_url)
+        ping = lambda: _ping_database(pool)  # noqa: E731
+    else:
+        pool = None
+        ping = db_ping
 
-    app = FastAPI(title="Recall Backend", version="0.1.0")
+    app = FastAPI(title="Recall Backend", version="0.1.0", lifespan=_lifespan)
     app.state.settings = resolved
+    app.state.db_pool = pool
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(resolved.cors_origins),

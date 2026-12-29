@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
+from uuid import uuid4
 
 import httpx
 
@@ -18,10 +20,13 @@ from eval.schemas import (
     ThreadPrediction,
 )
 
+from app.config import Settings
 from app.extract.client import CandidateFact, extract_facts
+from app.extract.verify import verify_evidence_span
 from app.groq import GROQ_CHAT_URL, groq_chat_json
 from app.ingest.github import parse_iso_datetime
 from app.ingest.service import StoredMessage
+from app.ingest.workflow import build_proposals
 from app.judge.embeddings import embed_text
 from app.judge.engine import JudgmentResult, judge_fact
 from app.judge.lookup import DEFAULT_SIMILARITY_THRESHOLD, DEFAULT_TOP_K, NeighborFact
@@ -109,6 +114,7 @@ class InMemoryFactStore:
         target = self._by_id.get(target_id)
         if target is None:
             return
+        old_group = target.fact.conflict_group_id
         target.fact = target.fact.model_copy(
             update={
                 "status": "dead",
@@ -116,6 +122,16 @@ class InMemoryFactStore:
                 "killed_by_fact_id": killed_by_id,
             }
         )
+        if old_group is not None:
+            survivors = [
+                entry
+                for entry in self._items
+                if entry.fact.conflict_group_id == old_group and entry.fact.status != "dead"
+            ]
+            if len(survivors) == 1:
+                survivors[0].fact = survivors[0].fact.model_copy(
+                    update={"status": "live", "conflict_group_id": None}
+                )
 
     def apply_conflict(self, target_id: str, conflict_group_id: str) -> None:
         target = self._by_id.get(target_id)
@@ -149,22 +165,9 @@ def replay_thread_recall(
     embed_fn: Callable[..., list[float]] = embed_text,
     judge_fn: Callable[..., JudgmentResult] = judge_fact,
 ) -> ThreadPrediction:
-    """Replay a frozen thread chronologically through Recall.
-
-    Set extract_batch_size > 1 to batch extraction calls per thread while still
-    judging extracted facts strictly in chronological message order.
-    """
+    """Replay a frozen thread chronologically through Recall's production build_proposals engine."""
     start_time = time.perf_counter()
-    last_chat_at = 0.0
-
-    def _pace_chat() -> None:
-        nonlocal last_chat_at
-        if min_chat_interval_s > 0.0 and last_chat_at > 0.0:
-            wait = min_chat_interval_s - (time.perf_counter() - last_chat_at)
-            if wait > 0:
-                time.sleep(wait)
-        last_chat_at = time.perf_counter()
-
+    usage_totals: dict[str, int] = {"prompt_tokens": 0, "completion_tokens": 0}
     store = InMemoryFactStore()
     ordered_messages: list[FixtureMessage] = sorted(
         fixture.messages,
@@ -183,79 +186,100 @@ def replay_thread_recall(
         )
         for msg in ordered_messages
     ]
-    msg_order = {msg.id: idx for idx, msg in enumerate(stored_messages)}
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key=groq_api_key,
+        gemini_api_key=gemini_api_key,
+        extraction_model=extraction_model,
+        judgment_model=resolved_judgment_model,
+        embedding_model=embedding_model,
+        embedding_dim=embedding_dim,
+    )
+    card_id = uuid4()
 
-    fact_counter = 0
+    vec_lock = threading.Lock()
+    vec_by_claim: dict[str, list[float]] = {}
+
+    def _recording_embed(claim: str, *args: Any, **kwargs: Any) -> list[float]:
+        vec = embed_fn(claim, *args, **kwargs)
+        with vec_lock:
+            vec_by_claim[claim] = vec
+        return vec
+
     conflict_counter = 0
+    error: str | None = None
 
-    for offset in range(0, len(stored_messages), batch_size):
-        batch = stored_messages[offset : offset + batch_size]
-        _pace_chat()
-        candidates = extract_fn(batch, api_key=groq_api_key, model=extraction_model)
-        candidates = sorted(
-            candidates,
-            key=lambda c: msg_order.get(c.source_message_id, len(stored_messages)),
-        )
-        for candidate in candidates:
-            fact_counter += 1
-            new_id = f"pred-{fact_counter}"
-            vec = embed_fn(
-                candidate.claim,
-                api_key=gemini_api_key,
-                model=embedding_model,
-                output_dimensionality=embedding_dim,
-            )
-            neighbors = store.find_candidates(
-                vec,
+    try:
+        for offset in range(0, len(stored_messages), batch_size):
+            batch = stored_messages[offset : offset + batch_size]
+            proposals = build_proposals(
+                None,
+                card_id=card_id,
+                source_id=fixture.slug,
+                source_label=fixture.title,
+                new_messages=batch,
+                settings=settings,
+                usage_out=usage_totals,
+                find_neighbors=lambda vec: store.find_candidates(
+                    vec,
+                    top_k=top_k,
+                    min_similarity=min_similarity,
+                ),
+                extract_fn=extract_fn,
+                embed_fn=_recording_embed,
+                judge_fn=judge_fn,
                 top_k=top_k,
                 min_similarity=min_similarity,
-            )
-            if neighbors:
-                _pace_chat()
-            judgment = judge_fn(
-                claim=candidate.claim,
-                author=candidate.author,
-                date=candidate.date,
-                candidates=neighbors,
-                api_key=groq_api_key,
-                model=resolved_judgment_model,
+                min_chat_interval_s=min_chat_interval_s,
             )
 
-            status = "live"
-            replaces_fact_id: str | None = None
-            conflict_group_id: str | None = None
-            target = store.get(judgment.target_fact_id) if judgment.target_fact_id else None
+            for proposal in proposals:
+                judgment = proposal["judgment"]
+                target_id = proposal.get("targetFactId")
+                target = store.get(target_id) if target_id else None
 
-            if judgment.judgment == "kill" and target is not None:
-                replaces_fact_id = target.id
-            elif judgment.judgment == "conflict" and target is not None:
-                status = "conflict"
-                if target.conflict_group_id:
-                    conflict_group_id = target.conflict_group_id
-                else:
-                    conflict_counter += 1
-                    conflict_group_id = f"conflict-{conflict_counter}"
+                status = "live"
+                replaces_fact_id: str | None = None
+                conflict_group_id: str | None = None
 
-            new_fact = PredictedFact(
-                id=new_id,
-                source_message_id=candidate.source_message_id,
-                claim=candidate.claim,
-                lane=candidate.lane,
-                author=candidate.author,
-                date=candidate.date,
-                status=status,
-                evidence_quote=candidate.evidence_quote,
-                evidence_verified=candidate.evidence_verified,
-                replaces_fact_id=replaces_fact_id,
-                conflict_group_id=conflict_group_id,
-                judgment_reason=judgment.reason,
-            )
-            store.add(new_fact, vec)
+                if judgment == "kill" and target is not None:
+                    replaces_fact_id = target.id
+                elif judgment == "conflict" and target is not None:
+                    status = "conflict"
+                    if target.conflict_group_id:
+                        conflict_group_id = target.conflict_group_id
+                    else:
+                        conflict_counter += 1
+                        conflict_group_id = f"conflict-{conflict_counter}"
 
-            if judgment.judgment == "kill" and target is not None:
-                store.apply_kill(target.id, new_id)
-            elif judgment.judgment == "conflict" and target is not None and conflict_group_id is not None:
-                store.apply_conflict(target.id, conflict_group_id)
+                new_fact = PredictedFact(
+                    id=proposal["id"],
+                    source_message_id=proposal["sourceMessageId"],
+                    claim=proposal["claim"],
+                    lane=proposal["lane"],
+                    author=proposal["author"],
+                    date=proposal["date"],
+                    status=status,
+                    evidence_quote=proposal["evidenceQuote"],
+                    evidence_verified=bool(proposal["evidenceVerified"]),
+                    replaces_fact_id=replaces_fact_id,
+                    conflict_group_id=conflict_group_id,
+                    judgment_reason=proposal["reason"],
+                )
+                with vec_lock:
+                    vec = vec_by_claim.get(proposal["claim"], [])
+                store.add(new_fact, vec)
+
+                if judgment == "kill" and target is not None:
+                    store.apply_kill(target.id, new_fact.id)
+                elif (
+                    judgment == "conflict"
+                    and target is not None
+                    and conflict_group_id is not None
+                ):
+                    store.apply_conflict(target.id, conflict_group_id)
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
 
     elapsed = round(time.perf_counter() - start_time, 4)
     return ThreadPrediction(
@@ -263,7 +287,10 @@ def replay_thread_recall(
         setup="recall",
         model=f"{extraction_model} / {resolved_judgment_model}",
         latency_s=elapsed,
+        prompt_tokens=usage_totals["prompt_tokens"],
+        completion_tokens=usage_totals["completion_tokens"],
         facts=store.all_facts(),
+        error=error,
     )
 
 
@@ -299,32 +326,52 @@ def run_baseline_single_shot(
         ],
     }
     start_time = time.perf_counter()
-    content, usage = groq_chat_json(
-        api_key=api_key,
-        model=model,
-        system_prompt=BASELINE_SYSTEM_PROMPT,
-        user_prompt=json.dumps(payload, ensure_ascii=False),
-        api_url=api_url,
-        timeout=90.0,
-        client=client,
-    )
-    parsed = json.loads(content)
-    raw_facts = parsed.get("facts") or []
-    facts = [
-        PredictedFact(
-            id=f"{setup_name}-{idx}",
-            source_message_id=str(item.get("source_message_id", "")),
-            claim=str(item.get("claim", "")).strip(),
-            lane=str(item.get("lane", "general")).strip().lower() or "general",
-            author=str(item.get("author", "@unknown")).strip() or "@unknown",
-            date=str(item.get("date", fixture.date)).strip() or fixture.date,
-            status=item.get("status", "live"),
-            evidence_quote=str(item.get("evidence_quote", "")),
-            evidence_verified=False,
+    try:
+        content, usage = groq_chat_json(
+            api_key=api_key,
+            model=model,
+            system_prompt=BASELINE_SYSTEM_PROMPT,
+            user_prompt=json.dumps(payload, ensure_ascii=False),
+            api_url=api_url,
+            timeout=90.0,
+            client=client,
         )
-        for idx, item in enumerate(raw_facts, start=1)
-        if item.get("source_message_id") and item.get("claim")
-    ]
+        parsed = json.loads(content)
+        raw_facts = parsed.get("facts") or []
+        bodies_by_id = {msg.external_message_id: msg.body for msg in fixture.messages}
+        facts: list[PredictedFact] = []
+        for idx, item in enumerate(raw_facts, start=1):
+            source_message_id = str(item.get("source_message_id", ""))
+            claim = str(item.get("claim", "")).strip()
+            if not source_message_id or not claim:
+                continue
+            evidence_quote = str(item.get("evidence_quote", ""))
+            _, _, verified = verify_evidence_span(
+                bodies_by_id.get(source_message_id, ""),
+                evidence_quote,
+            )
+            facts.append(
+                PredictedFact(
+                    id=f"{setup_name}-{idx}",
+                    source_message_id=source_message_id,
+                    claim=claim,
+                    lane=str(item.get("lane", "general")).strip().lower() or "general",
+                    author=str(item.get("author", "@unknown")).strip() or "@unknown",
+                    date=str(item.get("date", fixture.date)).strip() or fixture.date,
+                    status=item.get("status", "live"),
+                    evidence_quote=evidence_quote,
+                    evidence_verified=verified,
+                )
+            )
+    except Exception as exc:
+        elapsed = round(time.perf_counter() - start_time, 4)
+        return ThreadPrediction(
+            slug=fixture.slug,
+            setup=setup_name,
+            model=model.strip(),
+            latency_s=elapsed,
+            error=f"{type(exc).__name__}: {exc}",
+        )
     elapsed = round(time.perf_counter() - start_time, 4)
     return ThreadPrediction(
         slug=fixture.slug,

@@ -106,7 +106,7 @@ export function RecallWorkspace() {
 
         {screen.view === "card" && (
           <div className="px-6">
-            {loadingDetail && !activeCard ? (
+            {loadingDetail ? (
               <p className="py-12 text-[14px] text-ink-muted text-center">
                 loading card...
               </p>

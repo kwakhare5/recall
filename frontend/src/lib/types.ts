@@ -31,6 +31,8 @@ export interface Fact {
   replacesFactId?: string;
   killedByFactId?: string;
   killedDateLabel?: string;
+  killedReason?: string;
+  killedOnDate?: string;
   resolvedBy?: "ai" | "human";
   conflictGroupId?: string;
 }

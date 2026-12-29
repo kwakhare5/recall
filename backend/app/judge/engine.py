@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, Field
 
-from app.groq import GROQ_CHAT_URL, groq_chat_json
+from app.groq import GROQ_CHAT_URL, accumulate_usage, groq_chat_json
+from app.http_retry import parse_with_single_retry
 from app.judge.lookup import NeighborFact
 
 JudgmentKind = Literal["kill", "confirm", "conflict", "unrelated"]
@@ -26,6 +27,20 @@ Rules:
 - Respond with strict JSON matching:
   {"judgment": "kill|confirm|conflict|unrelated", "target_fact_id": "<id or null>", "reason": "..."}
 """
+
+JUDGMENT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["judgment", "target_fact_id", "reason"],
+    "properties": {
+        "judgment": {
+            "type": "string",
+            "enum": ["kill", "confirm", "conflict", "unrelated"],
+        },
+        "target_fact_id": {"type": ["string", "null"]},
+        "reason": {"type": "string"},
+    },
+}
 
 
 class _RawJudgment(BaseModel):
@@ -80,6 +95,7 @@ def judge_fact(
     model: str | None,
     api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
+    usage_out: dict[str, int] | None = None,
 ) -> JudgmentResult:
     """Judge one candidate Fact against its retrieved neighbors using conservative rules."""
     if not candidates:
@@ -95,24 +111,32 @@ def judge_fact(
         raise RuntimeError("Missing required environment variable: GEMINI_CHAT_API_KEY or GROQ_API_KEY")
 
     candidate_ids = {c.id for c in candidates}
-    content, _ = groq_chat_json(
-        api_key=api_key,
-        model=model,
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=_build_user_prompt(
-            claim=claim,
-            author=author,
-            date=date,
-            candidates=candidates,
-        ),
-        api_url=api_url,
-        client=client,
+    user_prompt = _build_user_prompt(
+        claim=claim,
+        author=author,
+        date=date,
+        candidates=candidates,
     )
 
-    try:
-        parsed = _RawJudgment.model_validate_json(content)
-    except Exception as exc:
-        raise ValueError("Chat API returned invalid judgment JSON") from exc
+    def _call() -> str:
+        content, usage = groq_chat_json(
+            api_key=api_key,
+            model=model,
+            system_prompt=SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            api_url=api_url,
+            json_schema=JUDGMENT_SCHEMA,
+            schema_name="fact_judgment",
+            client=client,
+        )
+        accumulate_usage(usage_out, usage)
+        return content
+
+    parsed = parse_with_single_retry(
+        _call,
+        _RawJudgment.model_validate_json,
+        "Chat API returned invalid judgment JSON",
+    )
 
     reason = parsed.reason.strip()
     if parsed.judgment == "unrelated":

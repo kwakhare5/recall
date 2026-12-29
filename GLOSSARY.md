@@ -33,7 +33,7 @@ A **Fact** that was replaced by a newer **Fact**; kept forever with the date it 
 _Avoid_: Deleted, archived, stale, closed
 
 **Conflict**:
-Two **Live** **Facts** that contradict each other with no clear winner; both stay visible until a human chooses one.
+Two **Facts** that contradict each other with no clear winner; both stay visible until a human chooses one.
 _Avoid_: Discrepancy, mismatch, warning
 
 **Evidence Span**:

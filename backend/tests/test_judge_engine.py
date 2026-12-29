@@ -6,7 +6,7 @@ from datetime import date
 import httpx
 import pytest
 
-from app.judge.engine import judge_fact
+from app.judge.engine import JUDGMENT_SCHEMA, judge_fact
 from app.judge.lookup import NeighborFact
 
 
@@ -128,7 +128,14 @@ def test_judge_fact_fails_safe_to_conflict_on_unknown_target() -> None:
 
 
 def test_judge_fact_rejects_malformed_json_and_missing_config() -> None:
-    with _mock_groq("not json") as client:
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"choices": [{"message": {"content": "not json"}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(ValueError, match="invalid judgment JSON"):
             judge_fact(
                 claim="New claim",
@@ -140,6 +147,8 @@ def test_judge_fact_rejects_malformed_json_and_missing_config() -> None:
                 client=client,
             )
 
+    assert calls == 2
+
     with pytest.raises(RuntimeError, match="JUDGMENT_MODEL"):
         judge_fact(
             claim="New claim",
@@ -149,3 +158,91 @@ def test_judge_fact_rejects_malformed_json_and_missing_config() -> None:
             api_key="groq-key",
             model=None,
         )
+
+
+def test_judge_fact_sends_temperature_zero_and_strict_schema() -> None:
+    captured_body: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_body.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "judgment": "confirm",
+                                    "target_fact_id": "fact-1",
+                                    "reason": "Matches existing decision.",
+                                }
+                            )
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 40, "completion_tokens": 12, "total_tokens": 52},
+            },
+        )
+
+    usage_total: dict[str, int] = {}
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = judge_fact(
+            claim="Use JWTs for auth",
+            author="@dev",
+            date="2026-01-14",
+            candidates=[_neighbor("fact-1")],
+            api_key="groq-key",
+            model="test-model",
+            client=client,
+            usage_out=usage_total,
+        )
+
+    assert result.judgment == "confirm"
+    assert captured_body["temperature"] == 0
+    assert captured_body["response_format"] == {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "fact_judgment",
+            "strict": True,
+            "schema": JUDGMENT_SCHEMA,
+        },
+    }
+    assert usage_total == {"prompt_tokens": 40, "completion_tokens": 12, "total_tokens": 52}
+
+
+def test_judge_fact_retries_once_on_schema_mismatch_and_accumulates_usage() -> None:
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            content = json.dumps({"judgment": "maybe", "target_fact_id": "fact-1", "reason": "bad enum"})
+        else:
+            content = json.dumps({"judgment": "conflict", "target_fact_id": "fact-1", "reason": "Unclear winner."})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": content}}],
+                "usage": {"prompt_tokens": 30, "completion_tokens": 10},
+            },
+        )
+
+    usage_total: dict[str, int] = {}
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = judge_fact(
+            claim="Auth uses cookies",
+            author="@maya",
+            date="2026-01-14",
+            candidates=[_neighbor("fact-1")],
+            api_key="groq-key",
+            model="test-model",
+            client=client,
+            usage_out=usage_total,
+        )
+
+    assert calls == 2
+    assert result.judgment == "conflict"
+    assert result.target_fact_id == "fact-1"
+    assert usage_total == {"prompt_tokens": 60, "completion_tokens": 20, "total_tokens": 80}
