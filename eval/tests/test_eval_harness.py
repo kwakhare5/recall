@@ -291,3 +291,220 @@ def test_embedding_matcher_caches_and_matches_paraphrases() -> None:
     assert calls.count("Switch auth to session cookies") == 1
     assert calls.count("Sessions replace JWT authentication") == 1
     assert calls.count("Deployments are frozen until Monday") == 1
+
+
+def test_conflict_only_predictor_cannot_inflate_live_kept() -> None:
+    from eval.schemas import ThreadPrediction
+
+    answer_key = AnswerKey(
+        slug="acme__api__issue-1",
+        url="https://github.com/acme/api/issues/1",
+        review_status="verified",
+        facts=[
+            GoldFact(id="g1", source_message_id="m1", claim="Rate limit is 60 req/min", lane="rate limit", status="live"),
+            GoldFact(id="g2", source_message_id="m2", claim="Auth uses session cookies", lane="auth", status="live"),
+        ],
+    )
+    pred = ThreadPrediction(
+        slug="acme__api__issue-1",
+        setup="overflagger",
+        facts=[
+            PredictedFact(id="p1", source_message_id="m1", claim="Rate limit is 60 req/min", lane="rate limit", author="@a", date="2026-01-01", status="conflict", evidence_verified=True),
+            PredictedFact(id="p2", source_message_id="m2", claim="Auth uses session cookies", lane="auth", author="@b", date="2026-01-02", status="conflict", evidence_verified=True),
+        ],
+    )
+
+    score = score_setup("overflagger", [answer_key], [pred])
+    assert score.gold_live_total == 2
+    assert score.gold_live_matched == 2
+    assert score.live_facts_kept == 0
+    assert score.live_kept_rate == 0.0
+    assert score.live_kept_matched_rate == 0.0
+    assert score.live_facts_flagged_conflict == 2
+    assert score.false_conflicts == 2
+    assert score.false_conflict_rate == 1.0
+    assert sum(1 for f in score.failures if f.kind == "live_flagged_conflict") == 2
+
+
+def test_conflict_group_requires_conflict_status_on_all_members() -> None:
+    from eval.schemas import ThreadPrediction
+
+    answer_key = AnswerKey(
+        slug="acme__api__issue-1",
+        url="https://github.com/acme/api/issues/1",
+        review_status="verified",
+        facts=[
+            GoldFact(id="g1", source_message_id="m1", claim="Deploy on Friday", lane="deploy", status="conflict", conflict_group_id="c1"),
+            GoldFact(id="g2", source_message_id="m2", claim="Freeze deploys until Monday", lane="deploy", status="conflict", conflict_group_id="c1"),
+        ],
+    )
+    pred = ThreadPrediction(
+        slug="acme__api__issue-1",
+        setup="naive",
+        facts=[
+            PredictedFact(id="p1", source_message_id="m1", claim="Deploy on Friday", lane="deploy", author="@a", date="2026-01-01", status="live", evidence_verified=True),
+            PredictedFact(id="p2", source_message_id="m2", claim="Freeze deploys until Monday", lane="deploy", author="@b", date="2026-01-02", status="live", evidence_verified=True),
+        ],
+    )
+
+    score = score_setup("naive", [answer_key], [pred])
+    assert score.gold_conflict_groups == 1
+    assert score.conflicts_caught == 0
+    assert any(f.kind == "missed_conflict" for f in score.failures)
+
+
+def test_scorer_splits_extraction_from_judgment_metrics() -> None:
+    from eval.schemas import ThreadPrediction
+
+    answer_key = AnswerKey(
+        slug="acme__api__issue-1",
+        url="https://github.com/acme/api/issues/1",
+        review_status="verified",
+        facts=[
+            GoldFact(id="g1", source_message_id="m1", claim="Rate limit is 60 req/min", lane="rate limit", status="live"),
+            GoldFact(id="g2", source_message_id="m2", claim="Auth uses session cookies", lane="auth", status="live"),
+            GoldFact(id="g3", source_message_id="m3", claim="Auth uses JWT tokens", lane="auth", status="dead", killed_by_id="g2"),
+            GoldFact(id="g4", source_message_id="m4", claim="Deploy on Friday", lane="deploy", status="conflict", conflict_group_id="c1"),
+            GoldFact(id="g5", source_message_id="m5", claim="Freeze deploys until Monday", lane="deploy", status="conflict", conflict_group_id="c1"),
+        ],
+    )
+    pred = ThreadPrediction(
+        slug="acme__api__issue-1",
+        setup="recall",
+        facts=[
+            PredictedFact(id="p1", source_message_id="m1", claim="Rate limit is 60 req/min", lane="rate limit", author="@a", date="2026-01-01", status="live", evidence_verified=True),
+            PredictedFact(id="p2", source_message_id="m3", claim="Auth uses JWT tokens", lane="auth", author="@b", date="2026-01-02", status="live", evidence_verified=True),
+            PredictedFact(id="p3", source_message_id="m4", claim="Deploy on Friday", lane="deploy", author="@c", date="2026-01-03", status="conflict", evidence_verified=True),
+            PredictedFact(id="p4", source_message_id="m5", claim="Freeze deploys until Monday", lane="deploy", author="@d", date="2026-01-04", status="conflict", evidence_verified=True),
+            PredictedFact(id="p5", source_message_id="m6", claim="Extra noise fact from unrelated chatter", lane="misc", author="@e", date="2026-01-05", status="live", evidence_verified=True),
+        ],
+    )
+
+    score = score_setup("recall", [answer_key], [pred])
+    assert score.gold_total == 5
+    assert score.gold_claims_matched == 4
+    assert score.missed_extractions == 1
+    assert score.extra_predicted_facts == 1
+    assert score.gold_live_total == 2
+    assert score.gold_live_matched == 1
+    assert score.live_facts_kept == 1
+    assert score.live_kept_rate == 0.5
+    assert score.live_kept_matched_rate == 1.0
+    assert score.gold_dead_total == 1
+    assert score.gold_dead_matched == 1
+    assert score.dead_facts_caught == 0
+    assert score.dead_caught_rate == 0.0
+    assert score.dead_caught_matched_rate == 0.0
+    assert score.conflicts_caught == 1
+    assert score.false_conflicts == 0
+
+
+def test_evidence_failure_reason_classification_and_baseline_verification() -> None:
+    import httpx
+    from eval.schemas import ThreadPrediction
+    from eval.scorer import classify_evidence_failure
+
+    fixture = ThreadFixture(
+        slug="acme__api__issue-1",
+        url="https://github.com/acme/api/issues/1",
+        repo="acme/api",
+        kind="github_issue",
+        title="Auth",
+        author="@maya",
+        date="2026-01-01",
+        messages=[
+            FixtureMessage(
+                external_message_id="m1",
+                author="@maya",
+                posted_at="2026-01-01T10:00:00+00:00",
+                body="Use session cookies\nfor auth.",
+            ),
+            FixtureMessage(
+                external_message_id="m2",
+                author="@dev",
+                posted_at="2026-01-02T10:00:00+00:00",
+                body="Rate limit is 60 req/min.",
+            ),
+        ],
+    )
+    bodies = {m.external_message_id: m.body for m in fixture.messages}
+
+    assert classify_evidence_failure("Use session cookies\nfor auth.", "m1", bodies) is None
+    assert classify_evidence_failure("", "m1", bodies) == "empty"
+    assert classify_evidence_failure("   ", "m1", bodies) == "empty"
+    assert classify_evidence_failure("Use session cookies for auth.", "m1", bodies) == "whitespace_only"
+    assert classify_evidence_failure("Rate limit is 60 req/min.", "m1", bodies) == "wrong_message"
+    assert classify_evidence_failure("Use session cookies for login.", "m1", bodies) == "altered"
+
+    answer_key = AnswerKey(slug=fixture.slug, url=fixture.url, review_status="verified", facts=[])
+    pred = ThreadPrediction(
+        slug=fixture.slug,
+        setup="cheap",
+        facts=[
+            PredictedFact(id="p0", source_message_id="m1", claim="Exact", lane="auth", author="@maya", date="2026-01-01", status="live", evidence_quote="Use session cookies\nfor auth.", evidence_verified=False),
+            PredictedFact(id="p1", source_message_id="m1", claim="Empty", lane="auth", author="@maya", date="2026-01-01", status="live", evidence_quote="", evidence_verified=False),
+            PredictedFact(id="p2", source_message_id="m1", claim="WS", lane="auth", author="@maya", date="2026-01-01", status="live", evidence_quote="Use session cookies for auth.", evidence_verified=False),
+            PredictedFact(id="p3", source_message_id="m1", claim="Wrong msg", lane="rate", author="@dev", date="2026-01-02", status="live", evidence_quote="Rate limit is 60 req/min.", evidence_verified=False),
+            PredictedFact(id="p4", source_message_id="m1", claim="Altered", lane="auth", author="@maya", date="2026-01-01", status="live", evidence_quote="Use session cookies for login.", evidence_verified=False),
+        ],
+    )
+    score = score_setup("cheap", [answer_key], [pred], fixtures=[fixture])
+    assert score.unverified_evidence_count == 4
+    assert score.evidence_failure_counts == {
+        "empty": 1,
+        "whitespace_only": 1,
+        "wrong_message": 1,
+        "altered": 1,
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "facts": [
+                                    {
+                                        "source_message_id": "m1",
+                                        "claim": "Use session cookies",
+                                        "lane": "auth",
+                                        "author": "@maya",
+                                        "date": "2026-01-01",
+                                        "status": "live",
+                                        "evidence_quote": "Use session cookies\nfor auth.",
+                                    },
+                                    {
+                                        "source_message_id": "m2",
+                                        "claim": "Rate limit is 60 req/min",
+                                        "lane": "rate limit",
+                                        "author": "@dev",
+                                        "date": "2026-01-02",
+                                        "status": "live",
+                                        "evidence_quote": "60 requests per minute",
+                                    },
+                                ]
+                            }
+                        )
+                    }
+                }
+            ],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 45},
+        }
+        return httpx.Response(200, json=body)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        baseline = run_baseline_single_shot(
+            fixture,
+            setup_name="cheap",
+            api_key="test-key",
+            model="test-model",
+            client=client,
+        )
+
+    assert len(baseline.facts) == 2
+    assert baseline.facts[0].evidence_verified is True
+    assert baseline.facts[1].evidence_verified is False
+    assert baseline.prompt_tokens == 120
+    assert baseline.completion_tokens == 45
+
