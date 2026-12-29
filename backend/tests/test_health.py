@@ -21,7 +21,9 @@ def test_load_settings_fails_loud_when_required_env_missing(monkeypatch: pytest.
     monkeypatch.delenv("GEMINI_CHAT_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
-    with pytest.raises(RuntimeError, match="DATABASE_URL, GROQ_API_KEY, GEMINI_API_KEY"):
+    with pytest.raises(
+        RuntimeError, match="DATABASE_URL, GEMINI_CHAT_API_KEY or GROQ_API_KEY, GEMINI_API_KEY"
+    ):
         load_settings(env_file=None)
 
 
@@ -35,7 +37,7 @@ def test_load_settings_fails_loud_without_leaking_values(monkeypatch: pytest.Mon
     with pytest.raises(RuntimeError) as exc_info:
         load_settings(env_file=None)
 
-    assert "GROQ_API_KEY" in str(exc_info.value)
+    assert "GEMINI_CHAT_API_KEY or GROQ_API_KEY" in str(exc_info.value)
     assert secret_url not in str(exc_info.value)
 
 

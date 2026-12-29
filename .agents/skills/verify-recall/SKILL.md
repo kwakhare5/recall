@@ -22,7 +22,7 @@ Two terminals (or background daemons) from the repo root `d:\recall`:
    cd d:\recall\backend; uv run uvicorn app.main:get_app --factory --host 127.0.0.1 --port 8000
    ```
    Ready when `GET http://127.0.0.1:8000/health` returns `200` with `{"status":"ok","db":"ok"}`.
-   (Missing `DATABASE_URL`, `GROQ_API_KEY`, or `GEMINI_API_KEY` fails loudly at startup.)
+   (Missing `DATABASE_URL`, `GEMINI_API_KEY`, or chat key (`GEMINI_CHAT_API_KEY` / `GROQ_API_KEY`) fails loudly at startup.)
 3. **Frontend UI** (port `3000`):
    ```powershell
    cd d:\recall\frontend; npm run dev -- --port 3000
@@ -66,7 +66,7 @@ See [features/README.md](./features/README.md) for the full feature map and step
 
 Save proof artifacts under `d:\recall\.scratch\verify\<run-id>\` (never delete this directory during cleanup):
 - **UI proof:** screenshot + brief note of the URL, action taken, and visible end state (e.g. exact quote highlighted, status pill text, lowercase casing check).
-- **API proof:** exact PowerShell command, HTTP status, and response JSON excerpt.
+- **API proof:** exact PowerShell command, HTTP status, and response JSON output.
 - **Mutation proof:** after creating a card, committing proposals, or resolving a conflict, reload the page (or call `GET /cards/{id}`) to prove persistence.
 - **Proof standards:** exercise the real user path; capture both action and resulting state; never treat a skipped check or mock landing preview as proof of the live API path.
 

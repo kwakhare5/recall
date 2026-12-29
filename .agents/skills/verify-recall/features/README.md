@@ -6,7 +6,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Backend API running at `http://127.0.0.1:8000` with `GET /health` returning `200` and `{"status":"ok","db":"ok"}`.
 - Frontend UI running at `http://127.0.0.1:3000` with `/` and `/app` returning `200`.
-- `backend/.env` defines `DATABASE_URL`, `GROQ_API_KEY`, and `GEMINI_API_KEY` (never print their values).
+- `backend/.env` defines `DATABASE_URL`, `GEMINI_API_KEY`, and a chat key (`GEMINI_CHAT_API_KEY` or `GROQ_API_KEY`; never print their values).
 - Run `scripts/doctor.ps1` and verify `DOCTOR_EXIT=0` before live UI/API driving.
 - For zero-cost automated verification without live LLM calls, run `backend/tests/` and `eval/tests/`.
 

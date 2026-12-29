@@ -12,7 +12,7 @@ Inside a card, users switch between `card` and `lineage` views, resolve conflict
 ## How to get to it (user POV)
 
 - Open any card in `/app`.
-- Click `lineage` toggle inside the card header to see swimlanes.
+- Click `lineage` toggle inside the card header to see lanes.
 - Click a fact claim or its underlined date label to open source proof.
 - Click `history` on a replacing fact (or `killed by ...` on a dead fact) to open its timeline.
 

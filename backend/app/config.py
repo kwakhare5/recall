@@ -51,7 +51,7 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     if not database_url:
         missing.append("DATABASE_URL")
     if not groq_api_key and not gemini_chat_api_key:
-        missing.append("GROQ_API_KEY")
+        missing.append("GEMINI_CHAT_API_KEY or GROQ_API_KEY")
     if not gemini_api_key:
         missing.append("GEMINI_API_KEY")
     if missing:

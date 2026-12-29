@@ -4,4 +4,4 @@ Every **Fact** represents one atomic claim from one **Source** and is never merg
 
 ## Considered Options
 
-- **Merge similar claims:** Dropped because combining two claims blurs who said what and when, making attribution, source highlighting, and the 100-thread eval ambiguous.
+- **Merge similar claims:** Dropped because combining two claims blurs who said what and when, making attribution, source highlighting, and the 35–40 thread eval ambiguous.

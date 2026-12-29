@@ -55,7 +55,7 @@ def groq_chat_json(
             try:
                 content = data["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError) as exc:
-                raise ValueError("Unexpected Groq response shape") from exc
+                raise ValueError("Unexpected chat API response shape") from exc
             usage = data.get("usage")
             return content, usage if isinstance(usage, dict) else {}
         raise RuntimeError("Exceeded retry limit for chat completion request")

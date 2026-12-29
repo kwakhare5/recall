@@ -99,7 +99,7 @@ One search box, one card.
 - **True now:** Live facts, noting when a line replaced an older one.
 - **Conflicts:** Claims that clash and need a human decision.
 - **Dead:** Replaced facts, with the date and what killed them.
-- **Last update:** The newest thing said, who said it, and when.
+- **Last thing said:** The newest thing said, who said it, and when.
 
 Every line opens the exact source message in one click.
 No dashboard, no tabs, no task board, no wall of summary text you cannot verify.
@@ -152,7 +152,7 @@ Out:
 
 - **Backend:** FastAPI (Python)
 - **Database:** Postgres on Neon (free tier) with `pgvector` for finding related old facts
-- **Models:** Fast/cheap model (e.g. DeepSeek Flash) as default, frontier model for benchmark comparison and optional hard-case escalation
+- **Models:** Fast/cheap model (Groq / Gemini via `EXTRACTION_MODEL`) as default, frontier model for benchmark comparison and optional hard-case escalation
 - **Frontend:** One clean Next.js page
 - **Eval data:** Public GitHub API (`gh`) pulled into a local test set
 
@@ -165,7 +165,7 @@ Out:
 ## 14. Build phases
 
 1. **Phase 1 — Frontend & docs:** Landing page (`/`), interactive workspace (`/app`), `GLOSSARY.md`, `DESIGN.md`, and ADRs.
-2. **Phase 2 — Backend core:** FastAPI service (`backend/`), Neon Postgres + `pgvector` schema, idempotent GitHub REST fetcher, and OpenRouter extraction with verbatim **Evidence Span** verification.
+2. **Phase 2 — Backend core:** FastAPI service (`backend/`), Neon Postgres + `pgvector` schema, idempotent GitHub REST fetcher, and Groq / Gemini extraction with verbatim **Evidence Span** verification.
 3. **Phase 3 — Judgment & wiring:** Add Kill / Confirm / Conflict judgment and wire `/app` to the real backend API.
-4. **Phase 4 — Public GitHub eval:** Build the labeled dataset (20 threads first, then 100), run cheap vs. frontier vs. Recall, and log every failure case.
+4. **Phase 4 — Public GitHub eval:** Build the labeled dataset (20 threads first, then 35–40), run cheap vs. frontier vs. Recall, and log every failure case.
 5. **Phase 5 — Agent API & polish:** Ship read-only `"what is true now?"` endpoint (`GET /cards/{id}/live` / optional MCP) and publish the real eval numbers on `/`.

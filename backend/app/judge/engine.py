@@ -92,7 +92,7 @@ def judge_fact(
     if not model or not model.strip():
         raise RuntimeError("Missing required environment variable: JUDGMENT_MODEL")
     if not api_key or not api_key.strip():
-        raise RuntimeError("Missing required environment variable: GROQ_API_KEY")
+        raise RuntimeError("Missing required environment variable: GEMINI_CHAT_API_KEY or GROQ_API_KEY")
 
     candidate_ids = {c.id for c in candidates}
     content, _ = groq_chat_json(
@@ -112,7 +112,7 @@ def judge_fact(
     try:
         parsed = _RawJudgment.model_validate_json(content)
     except Exception as exc:
-        raise ValueError("Groq returned invalid judgment JSON") from exc
+        raise ValueError("Chat API returned invalid judgment JSON") from exc
 
     reason = parsed.reason.strip()
     if parsed.judgment == "unrelated":

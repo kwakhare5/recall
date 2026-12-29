@@ -22,7 +22,7 @@ function Check-Url {
 $envPath = Join-Path (Split-Path (Split-Path (Split-Path (Split-Path $PSScriptRoot)))) "backend\.env"
 if (Test-Path $envPath) {
     $lines = Get-Content $envPath
-    foreach ($key in @("DATABASE_URL", "GROQ_API_KEY", "GEMINI_API_KEY")) {
+    foreach ($key in @("DATABASE_URL", "GEMINI_API_KEY")) {
         $present = $lines | Where-Object { $_ -match "^$key=.+" }
         if ($present) {
             Write-Host "[OK] backend/.env has $key"
@@ -30,6 +30,13 @@ if (Test-Path $envPath) {
             Write-Host "[FAIL] backend/.env missing or empty $key"
             $failures += 1
         }
+    }
+    $hasChatKey = $lines | Where-Object { $_ -match "^(GEMINI_CHAT_API_KEY|GROQ_API_KEY)=.+" }
+    if ($hasChatKey) {
+        Write-Host "[OK] backend/.env has chat API key (GEMINI_CHAT_API_KEY or GROQ_API_KEY)"
+    } else {
+        Write-Host "[FAIL] backend/.env missing or empty GEMINI_CHAT_API_KEY / GROQ_API_KEY"
+        $failures += 1
     }
 } else {
     Write-Host "[FAIL] backend/.env not found at $envPath"

@@ -1,6 +1,6 @@
 # Landing preview
 
-The `/` landing page shows Recall's warm-paper editorial layout and an interactive preview of a card, its lineage swimlanes, conflict resolution, and verbatim source proof using local mock data.
+The `/` landing page shows Recall's warm-paper editorial layout and an interactive preview of a card, its lineage lanes, conflict resolution, and verbatim source proof using local mock data.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The `/` landing page shows Recall's warm-paper editorial layout and an interacti
 ## How to get to it (user POV)
 
 - Open `http://127.0.0.1:3000/` in a browser.
-- Click `see the eval` or `how it works` in the header/hero to jump to page sections.
+- Click `see the test` or `how it works` in the header/hero to jump to page sections.
 - Click `open recall` in the header, hero, or bottom CTA to open `/app`.
 
 ## Driving it with browser

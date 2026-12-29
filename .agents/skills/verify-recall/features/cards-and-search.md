@@ -27,7 +27,7 @@ Preconditions:
 - **Confirm persistence.** Reload the page or open `http://127.0.0.1:3000/app`. Confirm `verify-card-<run-id>` appears in `recent` (and in `GET http://127.0.0.1:8000/cards`).
 - **Search and open.** Type `verify-card-<run-id>` into the search bar and press `Enter`. Confirm it filters down to that card and opens it.
 - **Keyboard shortcut.** Return home or open a card, press `Ctrl+K` (Windows/Linux) or `Cmd+K` (macOS). Confirm focus moves into the search input.
-- **Proof.** Capture a screenshot of the created card and the JSON snippet from `GET /cards` under `.scratch/verify/<run-id>/`.
+- **Proof.** Capture a screenshot of the created card and the JSON output from `GET /cards` under `.scratch/verify/<run-id>/`.
 
 ## Gotchas
 

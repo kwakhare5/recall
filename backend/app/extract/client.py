@@ -68,11 +68,11 @@ def extract_facts(
     api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
 ) -> list[CandidateFact]:
-    """Extract atomic Facts from new messages via Groq and verify every quote verbatim."""
+    """Extract atomic Facts from new messages via the chat API and verify every quote verbatim."""
     if not model or not model.strip():
         raise RuntimeError("Missing required environment variable: EXTRACTION_MODEL")
     if not api_key or not api_key.strip():
-        raise RuntimeError("Missing required environment variable: GROQ_API_KEY")
+        raise RuntimeError("Missing required environment variable: GEMINI_CHAT_API_KEY or GROQ_API_KEY")
     if not messages:
         return []
 
@@ -89,7 +89,7 @@ def extract_facts(
     try:
         parsed = _RawFactBatch.model_validate_json(content)
     except Exception as exc:
-        raise ValueError("Groq returned invalid fact JSON") from exc
+        raise ValueError("Chat API returned invalid fact JSON") from exc
 
     results: list[CandidateFact] = []
     for raw in parsed.facts:

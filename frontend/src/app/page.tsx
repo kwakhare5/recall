@@ -120,7 +120,7 @@ export default function LandingPage() {
               each thread is reviewed with what stayed live, what died, and what conflicted. we test small and large models on the same answer key.
             </p>
             <p>
-              the main metric is wrong deletes. that measures how often a still-true fact gets marked replaced by mistake.
+              the main metric is wrong kills. that measures how often a live fact gets marked dead by mistake.
             </p>
             <p className="text-ink-muted">
               full results will be posted after all 35–40 threads finish.

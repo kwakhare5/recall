@@ -18,14 +18,14 @@ The single source of truth for **how** Recall is built. Updated whenever modules
    ├── judge/                (pgvector lookup + Kill/Confirm/Conflict/Unrelated)
    └── api/                  (REST endpoints matching frontend/src/lib/types.ts)
 
-[eval/ harness]   (Phase 4)  ──► reuses ingest/ + extract/ + judge/ on 100 GitHub threads
+[eval/ harness]   (Phase 4)  ──► reuses ingest/ + extract/ + judge/ on 35–40 GitHub threads
 ```
 
 ## Modules and responsibilities
 | Module / Service | Location | Owns | Boundary / Interface |
 |---|---|---|---|
-| Frontend app | `frontend/` | Landing page (`/`), interactive **Card**, **Lineage**, **Add thread**, **Source proof**, and **Timeline** views (`/app`) | HTTP JSON to backend (currently mock data) |
-| Config & startup guard | `backend/app/config.py` | Loads env vars; fails loud if `DATABASE_URL`, `GROQ_API_KEY`, or `GEMINI_API_KEY` is missing | Imported by app & scripts |
+| Frontend app | `frontend/` | Landing page (`/`), interactive **Card**, **Lineage**, **Add thread**, **Source proof**, and **Timeline** views (`/app`) | HTTP JSON to backend (`frontend/src/lib/api.ts`) |
+| Config & startup guard | `backend/app/config.py` | Loads env vars; fails loud if `DATABASE_URL`, chat key (`GEMINI_CHAT_API_KEY` or `GROQ_API_KEY`), or `GEMINI_API_KEY` is missing | Imported by app & scripts |
 | Database & migrations | `backend/app/db.py`, `backend/migrations/` | `psycopg` v3 connection helper and idempotent numbered SQL migrations (`schema_migrations` table) | SQL queries (parameterized only) |
 | Ingest & GitHub fetcher | `backend/app/ingest/` | Raw text saving; GitHub issue/PR REST fetcher skipping already-seen `external_message_id`s | Called by `/ingest` and `eval/` |
 | Extractor & proof checker | `backend/app/extract/` | Groq extraction (env-configured `EXTRACTION_MODEL`, no hardcoded default) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
@@ -63,7 +63,7 @@ The single source of truth for **how** Recall is built. Updated whenever modules
   - Groq — chat models (free tier `openai/gpt-oss-120b` / `qwen/qwen3.8-27b`, OpenAI-compatible REST endpoint)
   - Google Gemini API — embeddings (`gemini-embedding-001`, `1536` dims via `outputDimensionality`, configurable) (supersedes ADR 0003)
   - GitHub REST API — fetches public issue/PR threads and comments (ADR 0004)
-- **Env var names only (never values):** `DATABASE_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
+- **Env var names only (never values):** `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `JUDGMENT_MODEL` (optional), `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
 
 ## Key flows
 ### Ingest → Extract → Judge → Save
@@ -71,7 +71,7 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 2. `ingest/` saves immutable **Source** + `source_messages`, skipping already-imported GitHub message IDs.
 3. `extract/` calls Groq on new messages only to pull atomic candidate **Facts** with **Lane**, author, date, and verbatim quote.
 4. `extract/verify.py` checks each quote against its exact `source_message.body` (sets offsets or flags `unverified`).
-5. *(Phase 3)* `judge/` embeds each **Fact**, queries `pgvector` for related **Facts** in the same **Card**, and assigns `kill` / `confirm` / `conflict` / `unrelated`.
+5. `judge/` embeds each **Fact**, queries `pgvector` for related **Facts** in the same **Card**, and assigns `kill` / `confirm` / `conflict` / `unrelated`.
 6. User reviews stateless proposals (`accept`, `fix`, or `keep both`); `POST /cards/{id}/commit` writes reviewed **Facts** to Postgres.
 
 ### Human conflict resolution
