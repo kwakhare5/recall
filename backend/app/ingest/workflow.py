@@ -5,6 +5,7 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date
@@ -30,6 +31,7 @@ from app.judge import (
 )
 
 EmbeddingCacheKey = tuple[str, str, str, int]
+_MAX_EMBED_WORKERS = 4
 
 
 class _EmbeddingCache:
@@ -168,6 +170,31 @@ def _promote_orphan_in_overlay(batch_overlay: list[_BatchEntry], group_id: str) 
         survivors[0].conflict_group_id = None
 
 
+def _embed_candidates(
+    candidates: list[Any],
+    *,
+    settings: Settings,
+    http_client: httpx.Client | None = None,
+) -> list[list[float]]:
+    if not candidates:
+        return []
+
+    def _embed_one(claim: str) -> list[float]:
+        return embed_text(
+            claim,
+            api_key=settings.gemini_api_key,
+            model=settings.embedding_model,
+            output_dimensionality=settings.embedding_dim,
+            client=http_client,
+        )
+
+    claims = [candidate.claim for candidate in candidates]
+    if len(claims) == 1:
+        return [_embed_one(claims[0])]
+    with ThreadPoolExecutor(max_workers=min(_MAX_EMBED_WORKERS, len(claims))) as executor:
+        return list(executor.map(_embed_one, claims))
+
+
 def build_proposals(
     conn: psycopg.Connection | None,
     *,
@@ -204,21 +231,16 @@ def build_proposals(
         )
     ]
 
+    vectors = _embed_candidates(ordered_candidates, settings=settings, http_client=http_client)
+    for candidate, vec in zip(ordered_candidates, vectors, strict=True):
+        _embedding_cache.set(_cache_key(card_id, candidate.claim, settings), vec)
+
     proposals: list[dict[str, Any]] = []
     batch_overlay: list[_BatchEntry] = []
     batch_by_id: dict[str, _BatchEntry] = {}
     killed_db_ids: set[str] = set()
 
-    for candidate in ordered_candidates:
-        vec = embed_text(
-            candidate.claim,
-            api_key=settings.gemini_api_key,
-            model=settings.embedding_model,
-            output_dimensionality=settings.embedding_dim,
-            client=http_client,
-        )
-        _embedding_cache.set(_cache_key(card_id, candidate.claim, settings), vec)
-
+    for candidate, vec in zip(ordered_candidates, vectors, strict=True):
         if conn_factory is not None:
             with conn_factory() as read_conn:
                 db_neighbors = find_candidate_facts(
