@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -66,9 +67,115 @@ def test_embed_text_sends_output_dimensionality_and_validates_length() -> None:
             client=client,
         )
 
-    assert vec == [0.1, 0.2, 0.3, 0.4]
+    expected_norm = math.sqrt(0.1**2 + 0.2**2 + 0.3**2 + 0.4**2)
+    assert vec == pytest.approx([v / expected_norm for v in [0.1, 0.2, 0.3, 0.4]])
+    assert math.isclose(math.sqrt(sum(v * v for v in vec)), 1.0, rel_tol=1e-9)
     assert seen_body["outputDimensionality"] == 4
     assert seen_body["model"] == "models/gemini-embedding-001"
+    assert "taskType" not in seen_body
+
+
+def test_embed_text_handles_zero_norm_vector_safely() -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"embedding": {"values": [0.0, 0.0, 0.0, 0.0]}})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        vec = embed_text(
+            "zero vector",
+            api_key="test-key",
+            output_dimensionality=4,
+            client=client,
+        )
+
+    assert vec == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_embed_text_task_type_inclusion_and_omission() -> None:
+    bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"embedding": {"values": [3.0, 4.0]}})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        embed_text("a", api_key="test-key", output_dimensionality=2, client=client)
+        embed_text("b", api_key="test-key", output_dimensionality=2, task_type="  ", client=client)
+        embed_text(
+            "c",
+            api_key="test-key",
+            output_dimensionality=2,
+            task_type="SEMANTIC_SIMILARITY",
+            client=client,
+        )
+
+    assert "taskType" not in bodies[0]
+    assert "taskType" not in bodies[1]
+    assert bodies[2]["taskType"] == "SEMANTIC_SIMILARITY"
+
+
+def test_embed_text_retries_429_503_and_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(429, headers={"Retry-After": "1.5"})
+        if calls == 2:
+            return httpx.Response(503)
+        if calls == 3:
+            raise httpx.ReadTimeout("timed out")
+        return httpx.Response(200, json={"embedding": {"values": [3.0, 4.0]}})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        vec = embed_text("retry me", api_key="test-key", output_dimensionality=2, client=client)
+
+    assert calls == 4
+    assert sleeps == [1.5, 1.0, 2.0]
+    assert vec == pytest.approx([0.6, 0.8])
+
+
+def test_embed_text_raises_after_bounded_429_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+
+    calls = 0
+
+    def always_429(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429, headers={"Retry-After": "999"})
+
+    with httpx.Client(transport=httpx.MockTransport(always_429)) as client:
+        with pytest.raises(httpx.HTTPStatusError) as exc_info:
+            embed_text("still limited", api_key="test-key", output_dimensionality=2, client=client)
+
+    assert exc_info.value.response.status_code == 429
+    assert calls == 4
+    assert sleeps == [8.0, 8.0, 8.0]
+
+
+def test_embed_text_does_not_retry_non_transient_4xx(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+
+    calls = 0
+
+    def bad_request(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(400)
+
+    with httpx.Client(transport=httpx.MockTransport(bad_request)) as client:
+        with pytest.raises(httpx.HTTPStatusError) as exc_info:
+            embed_text("bad", api_key="test-key", output_dimensionality=2, client=client)
+
+    assert exc_info.value.response.status_code == 400
+    assert calls == 1
+    assert sleeps == []
 
 
 def test_embed_text_rejects_wrong_dimension_and_bad_shape() -> None:
