@@ -1,6 +1,6 @@
 # Eval Failure Log
 
-## cheap (272 issue(s))
+## cheap (395 issue(s))
 
 - **[unverified_evidence]** `astral-sh__uv__issue-17441` (`comment:7847923554`)
   - pred: The issue regarding using local file for highest resolution and package index for lowest-direct was addressed in PR #14910.
@@ -822,8 +822,377 @@
 - **[missed_live]** `pydantic__pydantic__issue-2255` (`comment:1971692590`)
   - gold: open a follow-up issue to track remaining features
   - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `pydantic__pydantic__issue-6830` (`comment:3786615784`)
+  - pred: The original issue with Union Field serializer selection is resolved and working in recent Pydantic versions.
+  - detail: Evidence quote could not be verified verbatim: 'The original issue is indeed working. https://github.com/pydantic/pydantic/issues/6830#issuecomment-2012482046 cannot be reproduced as well.'
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`issue:1818866314`)
+  - gold: User is using Pydantic V2 and reports that the wrong Union member is selected for serialization when a Union is included in the model.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:1673060478`)
+  - gold: The crash is fixed in Pydantic 2.1.1.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:1673060478`)
+  - gold: Union validation calling the validator twice is expected at the moment by the union implementation.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:1673060478`)
+  - gold: Union validation is being reworked in pydantic-core pull request 867 which might reduce it to a single call.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:1686127666`)
+  - gold: The crash does not occur on Pydantic 2.2.1.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:1689807981`)
+  - gold: Union serialization picks the wrong validator/serializer from union members, using the order of classes in the Union.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:1778165418`)
+  - gold: Annotated types in a Union also pick the serializer from the first element in the Union list instead of the correct type.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2012482046`)
+  - gold: Union serialization behaves differently depending on the order of types, such as when placing a python type first versus a BaseModel.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2012524915`)
+  - gold: When using model_serializer with inheritance, the child class's custom serializer method is not respected during serialization.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2141504909`)
+  - gold: PlainSerializer stops on the first failure instead of trying the next serializer in a union.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2142430307`)
+  - gold: validation and serialization in the core codebase are entirely decorrelated
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2145690061`)
+  - gold: storing the serializer associated with the type picked upon validation would resolve many union serialization bugs
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2145742690`)
+  - gold: storing validation metadata to use again at serialization could be made completely opaque to the Python code for now
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2145742690`)
+  - gold: model_construct allows building a Pydantic model without proper validation where existing behavior is the only option
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2249970851`)
+  - gold: Untagged unions must be supported but encouraged only as a last resort.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2583452058`)
+  - gold: Undiscriminated unions are broken when combined with serializers in pydantic 2.10.5.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2583508062`)
+  - gold: Using super() in model serializers checks if the instance belongs to the called class.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:3786615784`)
+  - gold: Pydantic does not have plans to introduce a concept of memory about which member of the union was used to validate.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `pydantic__pydantic__issue-7142` (`comment:8074659073`)
+  - pred: Private attributes are meant to be instantiated after validation, so tweaking them before calling super().__init__() means they won't be initialized yet.
+  - detail: Evidence quote could not be verified verbatim: "Private attributes are meant to be instantiated after validation. So if they are tweaked before calling super().__init__(), they won't be initialized yet."
+- **[missed_live]** `pydantic__pydantic__issue-7142` (`comment:1681396357`)
+  - gold: Adding complexity to init would have performance implications, so model_post_init avoids overhead for models without the function.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-7142` (`comment:8074659073`)
+  - gold: Private attributes live at the instance level and should only be used if values differ per instance.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `pydantic__pydantic__issue-9545` (`comment:6549041828`)
+  - pred: A proper error will be raised for deep acyclic structures hitting recursion depth limits via PR #14164.
+  - detail: Evidence quote could not be verified verbatim: 'Thanks for the investigation, a proper error will be raised with https://github.com/pydantic/pydantic/pull/14164.'
+- **[unverified_evidence]** `pydantic__pydantic__issue-9545` (`comment:7096812408`)
+  - pred: A new issue (#14381) was opened to track requests for disabling or customizing the recursion guard.
+  - detail: Evidence quote could not be verified verbatim: "I'm a bit reluctant to add an option that can lead to a segfault. I opened https://github.com/pydantic/pydantic/issues/14381 to track this."
+- **[missed_live]** `pydantic__pydantic__issue-9545` (`comment:3453366822`)
+  - gold: A minimal validation example does not work starting with a depth equal to 256.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-9545` (`comment:3453366822`)
+  - gold: A snippet with a discriminated union hangs with depth starting at 128 during serialization.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-9545` (`comment:6241789522`)
+  - gold: Serialization behavior changed so that it no longer hangs and instead fails fast with a circular reference error.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-9545` (`comment:6241789522`)
+  - gold: Two separate false positives exist for validation and serialization triggered by deeply nested acyclic structures.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-9545` (`comment:6534634409`)
+  - gold: The false cyclic reference reports come from the recursion guard fixed depth limit in pydantic-core.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`issue:3081345847`)
+  - gold: The pull request fixes issues 11870, 11876, 11978, and three bugs described in issue 11122.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`issue:3081345847`)
+  - gold: The added _construct() classmethod centralizes merging logic and avoids repetition.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`issue:3081345847`)
+  - gold: The merge_field_infos() method is now unused.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`issue:3081345847`)
+  - gold: Mark merge_field_infos() as deprecated for type checkers now, and emit a runtime deprecation in V3.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2101124381`)
+  - gold: The next step is to remove the _attributes_set logic when merging instances.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2101126466`)
+  - gold: When merging field infos, kwargs transformed to metadata elements should not be reincluded to avoid unnecessary metadata classes.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`comment:2899180096`)
+  - gold: Merging pull request 11898 degrades performance by 13.42% on the test_failed_rebuild benchmark.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`comment:2899182460`)
+  - gold: The whole project coverage rate is 95.39%.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`comment:2902102759`)
+  - gold: Cloudflare Pages deployment for pydantic-docs was successful.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2104889496`)
+  - gold: We can drop slots on FieldInfo and implement custom copy behavior.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2104893756`)
+  - gold: The constraint in Annotated was dropped due to one of the bugs being fixed in this PR related to the usage of forward references.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`comment:2905249813`)
+  - gold: @zmievsa will fix the issue
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`comment:2906709468`)
+  - gold: the fix is scheduled for version 2.12
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2144537661`)
+  - gold: FieldInfo attributes not converted into the metadata array are applied correctly as per issue 10507.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2144563306`)
+  - gold: Passing all metadata directly to _construct() is cleaner.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2413630831`)
+  - gold: v2.12 release broke dynamic filter creation using MetaClass and Pydantic Fields that use json_schema_extra.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2413630831`)
+  - gold: Setting field._attributes_set["json_schema_extra"] is required in v2.12 for BaseModel.__new__() to recognize json_schema_extra.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2418264128`)
+  - gold: Issue 12374 was created to gather feedback on the approach and metaclass usage.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2572118575`)
+  - gold: The library was refactored substantially, eliminating usage of _attributes_set.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__issue-45184` (`comment:1988319088`)
+  - pred: Use `getImageProps` in a custom component to omit the style object from next/image and avoid CSP issues
+  - detail: Evidence quote could not be verified verbatim: 'const { props: nextProps } = getImageProps({ ...props }); const { style: _omit, ...delegated } = nextProps; return <img {...delegated} />;'
+- **[missed_live]** `vercel__next.js__issue-45184` (`issue:1553277512`)
+  - gold: next/image adds inline styling style=color:transparent on the image
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`issue:1553277512`)
+  - gold: Inline styling style=color:transparent causes a CSP error requiring style-src unsafe-inline
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:1704041132`)
+  - gold: Using the Image component in Next.js 13.4.19 still generates a color:transparent inline style which causes SEO validation errors.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:1717148309`)
+  - gold: Adding style={{ color: undefined }} to the Image tag serves as a workaround for strict CSP enforcement.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:1839331031`)
+  - gold: Following the CSP docs causes console errors in production when using the next image component due to an applied inline style.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:1916771370`)
+  - gold: Next 14.1.0 provides a workaround using getImageProps at the risk of having bad UI.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:1988314309`)
+  - gold: In Next 14.1.x, users can use getImageProps and peel out the style object if it is not wanted.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:2017231370`)
+  - gold: The custom reusable Image component workaround successfully avoids Content Security Policy (CSP) inline style errors.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:2061872111`)
+  - gold: Tested the getImageProps style omission approach on Next.js 14.2.1 and observed no visual regression.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:2147848236`)
+  - gold: The transparent color style is problematic for SVGs utilizing fill equal to currentColor.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:2217675584`)
+  - gold: Some browsers show the alt text while the image is loading, which can cause CLS, requiring color: transparent.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:2325748200`)
+  - gold: The style color undefined workaround only works in client components.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:2447176942`)
+  - gold: Without inline styles, placeholder, fill, objectFit, objectPosition, and style props will not work.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-45184` (`comment:2447176942`)
+  - gold: Without inline styles, the alt prop will be visible while loading the image.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__issue-51404` (`issue:1760360214`)
+  - pred: The App Router documentation for manual graceful shutdowns still suggests using pages/_document.js, which is problematic for projects that have removed the pages directory.
+  - detail: Evidence quote could not be verified verbatim: "The docs for NextJS using the App Router for `Manual graceful shutdowns` use the `pages/_document.js` file to handle shutdown signals, though my project doesn't even have a `pages/` directory anymore now that everything is moved over to App Router."
+- **[unverified_evidence]** `vercel__next.js__issue-51404` (`comment:1607333941`)
+  - pred: When self-hosting, the emitted server.js file is the best place to handle graceful shutdowns, or a custom one can be configured using NEXT_MANUAL_SIG_HANDLE.
+  - detail: Evidence quote could not be verified verbatim: "the best place to do this might be the emitted `server.js` file instead, exactly what's the current default already... If you need to override it, you can do so by adding the `NEXT_MANUAL_SIG_HANDLE` environment variable and adding your own handler."
+- **[unverified_evidence]** `vercel__next.js__issue-51404` (`comment:2007656756`)
+  - pred: Process signal handlers for graceful shutdown can be added inside instrumentation.ts using NEXT_RUNTIME and NEXT_MANUAL_SIG_HANDLE checks.
+  - detail: Evidence quote could not be verified verbatim: 'I added `process.on` function in instrumentation.ts'
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1607333941`)
+  - gold: The documentation for manual graceful shutdowns can be updated to reference server.js instead of pages/_document.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1709329122`)
+  - gold: NEXT_MANUAL_SIG_HANDLE does not work in App routes and closes before graceful shutdown code in server.ts/js executes.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1746487115`)
+  - gold: _document.js from graceful shutdowns documentation is not working for standalone builds.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1746487115`)
+  - gold: Kubernetes pods with Next.js experience downtime of a few seconds during shutdown because they still receive new requests.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1747742756`)
+  - gold: Setting NEXT_MANUAL_SIG_HANDLE=true and placing the signal handler in layout.tsx solves the problem.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1748809840`)
+  - gold: _document.tsx does not properly catch signals when using the Pages Router.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1762054614`)
+  - gold: The graceful shutdown feature is not working with pages/_document.js and a bug has been reported.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1762124993`)
+  - gold: Lack of graceful shutdown causes downtime of a few seconds when a Kubernetes pod is shut down.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1762124993`)
+  - gold: Registering process.on event handler within the layout function may introduce a memory leak.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:2176204641`)
+  - gold: Remember to put instrumentation.ts in your src folder and enable the instrumentationHook on the config.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:2799867469`)
+  - gold: Instrumentation code also executes in the browser and in middleware, which do not use the nodejs runtime.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:2801371165`)
+  - gold: The instrumentation.ts method does not seem to work for Ashvith10.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:3837616517`)
+  - gold: A console log appears on SIGTERM inside instrumentation.ts, but the process still stops immediately.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:3839752377`)
+  - gold: Next.js instrumentation.ts register function handles SIGINT and SIGTERM signals for graceful shutdown.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__issue-90537` (`comment:7670256455`)
+  - pred: The NoFallbackError issue when dynamicParams = false rejects a param was fixed by PR #98964, which shipped in Next.js 16.4.0.
+  - detail: Evidence quote could not be verified verbatim: 'This was fixed by [#98964](https://github.com/vercel/next.js/pull/98964), which shipped in Next.js 16.4.0 and moves parameter rejection outside the response cache so it is no longer logged as a failed background task.'
+- **[missed_live]** `vercel__next.js__issue-90537` (`issue:3991508769`)
+  - gold: When dynamicParams = false is set and a request arrives for a param not in generateStaticParams, Next.js returns a 404 response but logs Error: Internal: NoFallbackError to console.error.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-90537` (`comment:4027875827`)
+  - gold: A fix was submitted in PR #91128 adding NoFallbackError checks before console.error in response cache, router-server, and base-server.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-90537` (`comment:6177497646`)
+  - gold: NoFallbackError is still reproducible on next@16.3.8 appearing as sporadic false alarms in stderr.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__issue-97898` (`comment:5960377732`)
+  - pred: The client-side navigation redirect loop and similar issues are fixed on canary as of PR #99600.
+  - detail: Evidence quote could not be verified verbatim: 'Confirming this is now fixed on canary as of #99600, which includes https://github.com/react/react/pull/37739'
+- **[unverified_evidence]** `vercel__next.js__issue-97898` (`comment:7547482026`)
+  - pred: The client-navigation redirect loop was fixed by PR #99600 and shipped in Next.js 16.4.0.
+  - detail: Evidence quote could not be verified verbatim: 'The client-navigation redirect loop was fixed by [#99600](https://github.com/vercel/next.js/pull/99600), which shipped in Next.js 16.4.0.'
+- **[missed_live]** `vercel__next.js__issue-97898` (`issue:5250008886`)
+  - gold: clicking a Link to a route that calls redirect() never navigates when that route builds as a dynamic route under cacheComponents
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-97898` (`comment:5492137420`)
+  - gold: client-side navigation into a redirect on a dynamic route depends on prefetch status and can crash with React error 310
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-97898` (`comment:5913075753`)
+  - gold: notFound() inside layout or page under instant equals false causes the same unbounded render loop
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__issue-98684` (`comment:7582420893`)
+  - pred: The issue where clicking a <Link> while its prefetch is in flight commits with no <title> and can commit an empty segment was fixed by pull request #99706.
+  - detail: Evidence quote could not be verified verbatim: 'This was fixed by #99706, first released in 16.5.0-canary.16 and included in Next.js 16.5.0.'
+- **[missed_live]** `vercel__next.js__issue-98684` (`issue:5462689961`)
+  - gold: Making the Pending branches behave as a miss removed both symptoms in our app
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-98684` (`comment:5841331904`)
+  - gold: Disabling prefetch on affected links acts as a workaround for the empty segment issue
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-98684` (`comment:6044774924`)
+  - gold: A fix was opened in pull request #99829
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-98684` (`comment:7582420893`)
+  - gold: The issue was fixed by pull request #99706 and released in Next.js 16.5.0
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__pr-102670` (`issue:6731207550`)
+  - pred: In production, each route loads its own prerender manifest instead of the global .next/prerender-manifest.json.
+  - detail: Evidence quote could not be verified verbatim: 'In production, each route now loads its own prerender manifest instead of the global .next/prerender-manifest.json.'
+- **[unverified_evidence]** `vercel__next.js__pr-102670` (`issue:6731207550`)
+  - pred: Dev and edge prerender manifest loading behavior remains unchanged.
+  - detail: Evidence quote could not be verified verbatim: 'Dev and edge are unchanged.'
+- **[unverified_evidence]** `vercel__next.js__pr-102670` (`issue:6731207550`)
+  - pred: The global .next/prerender-manifest.json is still written for builders and adapters, but is no longer shipped as a shared server asset.
+  - detail: Evidence quote could not be verified verbatim: 'The global .next/prerender-manifest.json is still written for builders and adapters, but no longer shipped as a shared server asset.'
+- **[unverified_evidence]** `vercel__next.js__pr-102670` (`review_comment:4772220634`)
+  - pred: The NFT gets the route's AppPath from the endpoint (AppEntry::pathname), removing the hand-rolled segment filter.
+  - detail: Evidence quote could not be verified verbatim: "The NFT now gets the route's `AppPath` from the endpoint (`AppEntry::pathname`, which is `AppPath::from(page)`), so the hand-rolled segment filter is gone."
+- **[unverified_evidence]** `vercel__next.js__pr-102670` (`review_comment:4784251333`)
+  - pred: Prerender manifest parameters are explicitly passed to NFT assets because the manifest is written after Turbopack finishes and lacks a direct OutputAsset.
+  - detail: Evidence quote could not be verified verbatim: "The prerender manifest is written by the JS build after Turbopack has finished and after prerendering, so there's no `OutputAsset` for it and nothing to hash yet... I've kept the parameter."
+- **[unverified_evidence]** `vercel__next.js__pr-102670` (`review_comment:4879630749`)
+  - pred: The Pages Router manifest is looked up by normalizePagePath(this.definition.pathname) to remove bundler-specific code.
+  - detail: Evidence quote could not be verified verbatim: 'the Pages Router manifest is now looked up by `normalizePagePath(this.definition.pathname)`. `definition.pathname` is the route with both webpack and Turbopack... so the `process.env.TURBOPACK` branch and the `denormalizePagePath` call are gone.'
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4771711568`)
+  - gold: use existing AppPath and AppPage structs and parsers
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4771714159`)
+  - gold: undo all changes to bench/*
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4772220634`)
+  - gold: Pages routes pass the endpoint's pathname, which removes the pages_route helper.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4772223352`)
+  - gold: Removed needsHash in commit a73bdb770e
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4772223352`)
+  - gold: loadNFT hashes any entry without a hash when the bundler is Turbopack
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4772223352`)
+  - gold: adapter-content-hashes.test.ts passes with Turbopack locally
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4856154719`)
+  - gold: Empty per-route manifests are only created for the keys in pagesManifest.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4856783580`)
+  - gold: Every route manifest still embeds the global notFoundRoutes list.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4879630749`)
+  - gold: The process.env.TURBOPACK branch and the denormalizePagePath call are removed.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4886051832`)
+  - gold: Manifest filenames collide with valid Pages route directories, causing next build to fail with EEXIST during mkdir.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`issue:3822230755`)
+  - gold: The PR updates post-process.ts to use Beasties because critters has been archived since October 2024.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`review_comment:2698720492`)
+  - gold: Static type import from 'beasties' package which is not in dependencies causes a TypeScript compilation error.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`review:3671134206`)
+  - gold: Webpack config still references 'critters' in sharedExternals while the codebase has migrated to 'beasties'.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`review_comment:2724268844`)
+  - gold: Fixed typo in comment
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`review:3705824055`)
+  - gold: Changes look good and CI will be triggered
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:3799390919`)
+  - gold: Failing test suites in instant-navigation-testing-api test file
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`review_comment:2728660786`)
+  - gold: Comment references outdated beasties version 0.3.5 while actual version is 0.4.1
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:3801534807`)
+  - gold: After upgrading to Beasties, the CSS is not being inlined.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:4061394665`)
+  - gold: Created a PR in Beasties to fix a bug blocking the switch
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:4191187314`)
+  - gold: Fix in critters was merged but not released yet
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:4205355165`)
+  - gold: Fix in Critters was released and tests pass after version update
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:4205412813`)
+  - gold: Started CI for the pull request
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:4213740503`)
+  - gold: Fixed the remaining issue with node-html-parser bundle
+  - detail: No matching predicted fact found for gold live fact.
 
-## recall (146 issue(s))
+## recall (179 issue(s))
 
 - **[missed_live]** `astral-sh__uv__issue-4466` (`comment:2539325396`)
   - gold: uv pulled in sys.path from the interpreter but it's not being used at this time
@@ -1271,3 +1640,106 @@
 - **[unverified_evidence]** `pydantic__pydantic__issue-2255` (`comment:2188632331`)
   - pred: Can use warnings.catch_warnings with warnings.filterwarnings to skip certain warnings.
   - detail: Evidence quote could not be verified verbatim: 'we want to skip certain warning we can just use warnings.catch_warnings with  warnings.filterwarnings'
+- **[unverified_evidence]** `pydantic__pydantic__issue-6830` (`comment:1685412924`)
+  - pred: The author experienced the same output using pydantic 2.2.1 and pydantic-core 2.6.1
+  - detail: Evidence quote could not be verified verbatim: 'I have got the same output for:\n```\n             pydantic version: 2.2.1\n        pydantic-core version: 2.6.1'
+- **[unverified_evidence]** `pydantic__pydantic__issue-6830` (`comment:2141504909`)
+  - pred: In a Union with multiple PlainSerializers, the serializer for one type is called on another type and fails, and Pydantic stops on the first failure instead of trying the next serializer.
+  - detail: Evidence quote could not be verified verbatim: 'the serialize_int is called on the Decimal type if it set and fails... would be good if Pydantic then went on to try the next serializer but it seems to stop on the first failure.'
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`issue:1818866314`)
+  - gold: User is using Pydantic V2 and reports that the wrong Union member is selected for serialization when a Union is included in the model.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:1778165418`)
+  - gold: Annotated types in a Union also pick the serializer from the first element in the Union list instead of the correct type.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2012482046`)
+  - gold: Union serialization behaves differently depending on the order of types, such as when placing a python type first versus a BaseModel.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__issue-6830` (`comment:2583508062`)
+  - gold: Using super() in model serializers checks if the instance belongs to the called class.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `pydantic__pydantic__issue-7142` (`comment:8074659073`)
+  - pred: Private attributes live at the instance level and should only be used if values differ per-instance.
+  - detail: Evidence quote could not be verified verbatim: 'Private attributes (which lives at the instance level, so should only be used if values differ per-instance).'
+- **[missed_live]** `pydantic__pydantic__issue-9545` (`comment:7096812408`)
+  - gold: A new issue was opened to track recursion guard options.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `pydantic__pydantic__pr-11898` (`comment:2902102759`)
+  - pred: Cloudflare Pages deployment for pydantic-docs was successful.
+  - detail: Evidence quote could not be verified verbatim: 'Status: ✅  Deploy successful!'
+- **[unverified_evidence]** `pydantic__pydantic__pr-11898` (`review_comment:2144537661`)
+  - pred: Any FieldInfo attribute not converted into the metadata array is applied correctly as per issue 10507
+  - detail: Evidence quote could not be verified verbatim: "any FieldInfo attribute that isn't converted into the metadata array (e.g. description) is applied correctly."
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`issue:3081345847`)
+  - gold: Mark merge_field_infos() as deprecated for type checkers now, and emit a runtime deprecation in V3.
+  - detail: No matching predicted fact found for gold live fact.
+- **[wrong_kill]** `pydantic__pydantic__pr-11898` (`review_comment:2101124381`)
+  - gold: The next step is to remove the _attributes_set logic when merging instances.
+  - pred: The next step is to get rid of the _attributes_set logic when merging instances.
+  - detail: Gold live fact was wrongly killed. Reason: The new fact discusses future removal of _attributes_set logic, which is distinct from the existing refactoring, deprecation, and bugfix facts.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`comment:2905249813`)
+  - gold: @zmievsa will fix the issue
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2144563306`)
+  - gold: Passing all metadata directly to _construct() is cleaner.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2413630831`)
+  - gold: Setting field._attributes_set["json_schema_extra"] is required in v2.12 for BaseModel.__new__() to recognize json_schema_extra.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2418264128`)
+  - gold: Issue 12374 was created to gather feedback on the approach and metaclass usage.
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__issue-45184` (`comment:1988319088`)
+  - pred: Created a custom Image component wrapper around next/image to omit style props and handle style overrides.
+  - detail: Evidence quote could not be verified verbatim: 'export default function Image(props: ComponentProps<typeof NextImage>) {\n  const { props: nextProps } = getImageProps({\n    ...props,\n  });\n\n  const { style: _omit, ...delegated } = nextProps;\n\n  return <img {...delegated} />;\n}'
+- **[missed_live]** `vercel__next.js__issue-45184` (`issue:1553277512`)
+  - gold: Inline styling style=color:transparent causes a CSP error requiring style-src unsafe-inline
+  - detail: No matching predicted fact found for gold live fact.
+- **[unverified_evidence]** `vercel__next.js__issue-51404` (`issue:1760360214`)
+  - pred: The docs for NextJS App Router manual graceful shutdowns reference pages/_document.js, but projects using App Router may not have a pages directory.
+  - detail: Evidence quote could not be verified verbatim: "The docs for NextJS using the App Router for `Manual graceful shutdowns` use the `pages/_document.js` file to handle shutdown signals, though my project doesn't even have a `pages/` directory anymore now that everything is moved over to App Router."
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:1762124993`)
+  - gold: Lack of graceful shutdown causes downtime of a few seconds when a Kubernetes pod is shut down.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:2801371165`)
+  - gold: The instrumentation.ts method does not seem to work for Ashvith10.
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__issue-51404` (`comment:3837616517`)
+  - gold: A console log appears on SIGTERM inside instrumentation.ts, but the process still stops immediately.
+  - detail: No matching predicted fact found for gold live fact.
+- **[wrong_kill]** `vercel__next.js__issue-90537` (`comment:6177497646`)
+  - gold: NoFallbackError is still reproducible on next@16.3.8 appearing as sporadic false alarms in stderr.
+  - pred: The NoFallbackError logging issue is still reproducible on next@16.3.8 for some requests.
+  - detail: Gold live fact was wrongly killed. Reason: The new fact states the NoFallbackError logging issue is still reproducible despite the previous fix submitted in PR #91128, creating a conflict regarding whether the issue is fully resolved.
+- **[unverified_evidence]** `vercel__next.js__issue-97898` (`issue:5250008886`)
+  - pred: clicking a <Link> to a route that calls redirect() never navigates when that route builds as ƒ (Dynamic) under cacheComponents
+  - detail: Evidence quote could not be verified verbatim: 'clicking a <Link> to a route that calls redirect() never navigates when that route builds as ƒ (Dynamic). The URL does not change and the page does not update.'
+- **[unverified_evidence]** `vercel__next.js__issue-97898` (`issue:5250008886`)
+  - pred: reproduction does not reproduce under next dev
+  - detail: Evidence quote could not be verified verbatim: 'this does not reproduce under next dev — all four routes redirect correctly on click there'
+- **[unverified_evidence]** `vercel__next.js__issue-97898` (`comment:5913075753`)
+  - pred: notFound() causes the same unbounded render loop as redirect() when used with instant = false or ancestor layouts
+  - detail: Evidence quote could not be verified verbatim: 'Same unbounded render loop here with notFound() instead of redirect(), so it looks like it affects the HTTP access fallbacks in general, not just redirects.'
+- **[wrong_kill]** `vercel__next.js__issue-97898` (`comment:5960377732`)
+  - gold: the issue is confirmed fixed on canary via PR 99600
+  - pred: issue is fixed on canary as of #99600
+  - detail: Gold live fact was wrongly killed. Reason: The new fact talks about a fix on canary while existing candidates are about unrelated rendering or navigation issues.
+- **[missed_live]** `vercel__next.js__issue-98684` (`issue:5462689961`)
+  - gold: Making the Pending branches behave as a miss removed both symptoms in our app
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-102670` (`review_comment:4772223352`)
+  - gold: adapter-content-hashes.test.ts passes with Turbopack locally
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`review_comment:2724268844`)
+  - gold: Fixed typo in comment
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`review:3705824055`)
+  - gold: Changes look good and CI will be triggered
+  - detail: No matching predicted fact found for gold live fact.
+- **[missed_live]** `vercel__next.js__pr-88640` (`comment:3799390919`)
+  - gold: Failing test suites in instant-navigation-testing-api test file
+  - detail: No matching predicted fact found for gold live fact.
+- **[wrong_kill]** `vercel__next.js__pr-88640` (`comment:4191187314`)
+  - gold: Fix in critters was merged but not released yet
+  - pred: Fix in critters was merged but is not yet released
+  - detail: Gold live fact was wrongly killed. Reason: The new fact talks about a fix in critters being merged and unreleased, whereas the existing candidates discuss deprecating critters in favor of beasties, updating code references, and a PR in beasties.

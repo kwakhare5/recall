@@ -1,7 +1,7 @@
 {
   "slug": "langchain-ai__langchain__issue-40767",
   "url": "https://github.com/langchain-ai/langchain/issues/40767",
-  "review_status": "draft",
+  "review_status": "verified",
   "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
   "facts": [
     {
@@ -10,8 +10,8 @@
       "claim": "PIIMiddleware with apply_to_output=True causes tool call arguments to be emptied to {} when consumed through stream_events version v3",
       "lane": "pii middleware",
       "status": "live",
-      "evidence_quote": "Instead the arguments of every tool call are blanked to `{}`, whether or not\nthey contain PII.",
-      "evidence_verified": false,
+      "evidence_quote": "Instead the arguments of every tool call are blanked to `{}`, whether or not\n  they contain PII.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

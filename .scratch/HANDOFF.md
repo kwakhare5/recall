@@ -14,23 +14,17 @@
   - Backend: `cd backend; uv run pytest -v` → **`35 passed in 28.78s`** (`test_health.py` fixed for `GEMINI_CHAT_API_KEY`).
   - Eval harness: `cd backend; uv run pytest ..\eval\tests\test_eval_harness.py -v` → **`5 passed in 0.39s`**.
   - Frontend: `cd frontend; npm run lint; npm run build` → **exited `0`**.
-- **Phase 4 eval baseline (ZERO tuning done on Recall):**
+- **Phase 4 eval baseline complete (ZERO tuning done on Recall):**
   - `eval/data/threads/`: **36** frozen real public GitHub threads (`20` pilot + `16` new).
-  - `eval/data/labels/`: **20** verified (`355/355` verbatim quotes, commit `9b59af7`) + **16** new drafts (`68` facts, `11` unverified quotes).
-  - Cached semantic matcher (`make_embedding_matcher`) added to `eval/scorer.py` (`371+` embeddings cached in `.scratch/embed_cache.json`).
-  - **Re-scored 14-thread pilot (semantic):**
-    - `pilot-gemini-3.5-flash-lite`: `39/241 (16%)` live kept, `0/241 (0%)` wrong kills, `1/2 (50%)` conflicts, `3/53 (6%)` unverified quotes.
-    - `pilot-gemini-3.5-flash-lite-b4`: `108/241 (45%)` live kept, `4/241 (2%)` wrong kills, `1/2 (50%)` conflicts, `19/224 (8%)` unverified quotes.
+  - `eval/data/labels/`: **36/36 verified** (`423/423` verbatim-verified quotes, `0` validation errors).
   - **36-thread `cheap` vs. `Recall` baseline (`gemini-3.5-flash-lite`, zero tuning):**
-    - Stopped at thread 27 due to Gemini free-tier daily `429` quota. Checkpoints saved in `eval/results/baseline-36-gemini-3.5-flash-lite/` (`36/36` `cheap` done, `23/36` `Recall` done).
-    - **23 matched threads (semantic):**
-      - `cheap` (1 prompt): `22/256 (9%)` live kept, `1/256 (0%)` wrong kills, `37` facts (`37/37` unverified — no verifier).
-      - `Recall` (existing system): **`134/256 (52%)` live kept**, **`5/256 (2%)` wrong kills**, **`23/311 (7%)` unverified quotes** (~6× better live kept than `cheap`).
-    - *(Note: `Recall` `astral-sh__uv__issue-7186` returned invalid JSON once during the run.)*
+    - Saved in `eval/results/baseline-36-gemini-3.5-flash-lite/` (`36/36` `cheap` done, `34/36` `Recall` done; `2` `Recall` threads returned invalid JSON: `astral-sh__uv__issue-7186`, `vercel__next.js__issue-96259`).
+    - **34 matched threads (semantic):**
+      - `cheap` (single prompt): `36/375 (10%)` live kept, `1/375 (0%)` wrong kills, `55/55 (100%)` unverified quotes.
+      - `Recall` (existing system): **`230/375 (61%)` live kept**, **`9/375 (2%)` wrong kills**, **`33/456 (7%)` unverified quotes** (~6× more live facts kept than `cheap`).
+- **Phase 5.2 complete:** Published real baseline table on `/` (`frontend/src/app/page.tsx`).
 
-## Next steps (when Gemini daily quota resets)
-1. Resume `.scratch/run_36_baseline.py` to finish the remaining **13 `Recall` threads** (plus retry `astral-sh__uv__issue-7186`), then re-run `.scratch/score_partial.py` (or full scorer) for all 36 matched threads.
-2. Clean the **11 unverified quotes** in the **16 new** draft label files and mark them `review_status: "verified"`.
-3. Update `/` (`frontend/src/app/page.tsx`) with the final 36-thread baseline numbers (**Phase 5.2**).
-4. **Next separate phase:** Tuning/improvements (raise live coverage above `52%`) + **BYOK** (`docs/adr/0006-byok-and-per-card-embeddings.md`), then re-test against the frozen 36-thread answer key to compare before/after.
-5. **Security housekeeping:** rotate `GEMINI_CHAT_API_KEY` in Google AI Studio (previously pasted in chat) and update `backend/.env` + Render.
+## Next steps
+1. Review and push local changes (pushing to `main` deploys Vercel + Render).
+2. **Security housekeeping:** rotate `GEMINI_CHAT_API_KEY` in Google AI Studio (previously pasted in chat) and update `backend/.env` + Render.
+3. **Next separate phase:** Tuning/improvements (raise live coverage above `61%`, handle invalid JSON retries on `issue-7186` and `issue-96259`) + **BYOK** (`docs/adr/0006-byok-and-per-card-embeddings.md`).

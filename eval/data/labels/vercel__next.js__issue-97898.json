@@ -1,7 +1,7 @@
 {
   "slug": "vercel__next.js__issue-97898",
   "url": "https://github.com/vercel/next.js/issues/97898",
-  "review_status": "draft",
+  "review_status": "verified",
   "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
   "facts": [
     {
@@ -17,12 +17,12 @@
     },
     {
       "id": "gold-2",
-      "source_message_id": "issue:5250008886",
+      "source_message_id": "comment:7547482026",
       "claim": "the client-navigation redirect loop was fixed by PR 99600 which shipped in Next.js 16.4.0",
       "lane": "redirects",
       "status": "live",
       "evidence_quote": "The client-navigation redirect loop was fixed by [#99600](https://github.com/vercel/next.js/pull/99600), which shipped in Next.js 16.4.0.",
-      "evidence_verified": false,
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

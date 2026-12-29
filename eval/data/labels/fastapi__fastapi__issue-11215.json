@@ -1,7 +1,7 @@
 {
   "slug": "fastapi__fastapi__issue-11215",
   "url": "https://github.com/fastapi/fastapi/issues/11215",
-  "review_status": "draft",
+  "review_status": "verified",
   "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
   "facts": [
     {
@@ -10,8 +10,8 @@
       "claim": "Passing a background task to a custom response overwrites any other tasks added to the injected BackgroundTasks.",
       "lane": "background tasks",
       "status": "live",
-      "evidence_quote": "passing a background task to a custom response overwrites any other tasks added to the injected BackgroundTasks.",
-      "evidence_verified": false,
+      "evidence_quote": "passing a background task to a custom response overwrites any other tasks added to the injected `BackgroundTasks`.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

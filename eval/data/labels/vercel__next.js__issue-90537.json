@@ -1,7 +1,7 @@
 {
   "slug": "vercel__next.js__issue-90537",
   "url": "https://github.com/vercel/next.js/issues/90537",
-  "review_status": "draft",
+  "review_status": "verified",
   "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
   "facts": [
     {
@@ -10,8 +10,8 @@
       "claim": "When dynamicParams = false is set and a request arrives for a param not in generateStaticParams, Next.js returns a 404 response but logs Error: Internal: NoFallbackError to console.error.",
       "lane": "error handling",
       "status": "live",
-      "evidence_quote": "When dynamicParams = false is set and a request arrives for a param not in generateStaticParams, Next.js returns a correct 404 response but also logs Error: Internal: NoFallbackError to console.error.",
-      "evidence_verified": false,
+      "evidence_quote": "When `dynamicParams = false` is set and a request arrives for a param not in `generateStaticParams`, Next.js returns a correct 404 response but also logs `Error: Internal: NoFallbackError` to `console.error`.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },

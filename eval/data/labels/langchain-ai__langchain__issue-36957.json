@@ -1,7 +1,7 @@
 {
   "slug": "langchain-ai__langchain__issue-36957",
   "url": "https://github.com/langchain-ai/langchain/issues/36957",
-  "review_status": "draft",
+  "review_status": "verified",
   "notes": "Draft generated automatically. Review live/dead/conflict labels before official scoring.",
   "facts": [
     {
@@ -87,8 +87,8 @@
       "claim": "Writing structured_response=None unconditionally when response_format is configured introduces a backwards-compatibility risk for callers using in result.",
       "lane": "compatibility",
       "status": "live",
-      "evidence_quote": "This means agents that previously had no `structured_response` key in their result dict (because the model never produced one) now have `structured_response=None`. Backwards-compat risk for callers using `\"structured_response\" in result`.",
-      "evidence_verified": false,
+      "evidence_quote": "This means agents that previously had no\n   `structured_response` key in their result dict (because the model never\n   produced one) now have `structured_response=None`. Backwards-compat risk\n   for callers using `\"structured_response\" in result`.",
+      "evidence_verified": true,
       "killed_by_id": null,
       "conflict_group_id": null
     },
