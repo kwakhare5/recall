@@ -197,6 +197,35 @@ def test_embed_text_rejects_wrong_dimension_and_bad_shape() -> None:
         embed_text("hello", api_key="")
 
 
+def test_find_candidate_facts_orders_by_cosine_distance_for_hnsw() -> None:
+    captured: dict[str, object] = {}
+
+    class _FakeCursor:
+        def __enter__(self) -> _FakeCursor:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: tuple[object, ...]) -> None:
+            captured["sql"] = sql
+            captured["params"] = params
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return []
+
+    class _FakeConn:
+        def cursor(self) -> _FakeCursor:
+            return _FakeCursor()
+
+    find_candidate_facts(_FakeConn(), card_id="card-1", embedding=[1.0, 0.0], top_k=5, min_similarity=0.35)  # type: ignore[arg-type]
+
+    sql = str(captured["sql"])
+    assert "ORDER BY (embedding <=> %s::vector) ASC" in sql
+    assert "ORDER BY similarity DESC" not in sql
+    assert len(captured["params"]) == 6  # type: ignore[arg-type]
+
+
 def test_find_candidate_facts_scopes_card_status_threshold_and_ignores_lane() -> None:
     url = _get_database_url()
     dim = 1536

@@ -5,20 +5,11 @@ from typing import Any
 
 import httpx
 
+from app.http_retry import RETRYABLE_STATUS_CODES, retry_delay_seconds
+
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
-_RETRYABLE_STATUS_CODES = {429, 503}
+_BASE_BACKOFF_SECONDS = 2.0
 _MAX_BACKOFF_SECONDS = 30.0
-
-
-def _retry_delay_seconds(response: httpx.Response | None, attempt: int) -> float:
-    if response is not None:
-        retry_after = response.headers.get("Retry-After")
-        if retry_after:
-            try:
-                return max(0.5, min(_MAX_BACKOFF_SECONDS, float(retry_after.strip())))
-            except ValueError:
-                pass
-    return min(_MAX_BACKOFF_SECONDS, float(2 ** (attempt + 1)))
 
 
 def _is_json_schema_rejection(response: httpx.Response) -> bool:
@@ -100,7 +91,14 @@ def groq_chat_json(
                 response = http_client.post(api_url, headers=headers, json=body)
             except httpx.TimeoutException:
                 if attempt < max_retries:
-                    time.sleep(_retry_delay_seconds(None, attempt))
+                    time.sleep(
+                        retry_delay_seconds(
+                            None,
+                            attempt,
+                            base_seconds=_BASE_BACKOFF_SECONDS,
+                            max_seconds=_MAX_BACKOFF_SECONDS,
+                        )
+                    )
                     attempt += 1
                     continue
                 raise
@@ -111,8 +109,15 @@ def groq_chat_json(
                 fell_back = True
                 continue
 
-            if response.status_code in _RETRYABLE_STATUS_CODES and attempt < max_retries:
-                time.sleep(_retry_delay_seconds(response, attempt))
+            if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_retries:
+                time.sleep(
+                    retry_delay_seconds(
+                        response,
+                        attempt,
+                        base_seconds=_BASE_BACKOFF_SECONDS,
+                        max_seconds=_MAX_BACKOFF_SECONDS,
+                    )
+                )
                 attempt += 1
                 continue
 

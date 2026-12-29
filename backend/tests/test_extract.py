@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import httpx
 import pytest
@@ -351,3 +352,33 @@ def test_extract_facts_raises_after_single_invalid_json_retry() -> None:
 
     assert calls == 2
     assert usage_total == {"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30}
+
+
+def test_groq_chat_json_parses_http_date_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr("app.groq.time.sleep", sleeps.append)
+
+    attempts = 0
+    retry_at = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=5), usegmt=True)
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(429, headers={"Retry-After": retry_at})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        content, _ = groq_chat_json(
+            api_key="key",
+            model="test-model",
+            system_prompt="sys",
+            user_prompt="user",
+            max_retries=2,
+            client=client,
+        )
+
+    assert content == "{}"
+    assert attempts == 2
+    assert len(sleeps) == 1
+    assert 0.0 <= sleeps[0] <= 5.5

@@ -45,7 +45,7 @@ def _make_client(conn: psycopg.Connection) -> TestClient:
     return TestClient(app)
 
 
-def test_app_lifespan_opens_and_closes_db_pool() -> None:
+def test_app_lifespan_opens_and_closes_db_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings(
         database_url="postgresql://user:pass@127.0.0.1:1/recall",
         groq_api_key="groq-test",
@@ -53,7 +53,10 @@ def test_app_lifespan_opens_and_closes_db_pool() -> None:
         extraction_model="extract-model",
         judgment_model="judge-model",
     )
-    app = create_app(settings=settings, db_ping=lambda: None)
+    assert create_app(settings=settings, db_ping=lambda: None).state.db_pool is None
+
+    monkeypatch.setattr("app.main._ping_database", lambda _pool: None)
+    app = create_app(settings=settings)
     pool = app.state.db_pool
     assert pool.kwargs.get("prepare_threshold") is None
     assert pool.closed is True
@@ -199,6 +202,8 @@ def test_resolve_conflict_marks_winner_live_and_loser_dead() -> None:
             assert by_id[loser_id]["status"] == "dead"
             assert by_id[loser_id]["killedByFactId"] == winner_id
             assert by_id[loser_id]["resolvedBy"] == "human"
+            assert by_id[loser_id]["killedReason"] == "resolved by human"
+            assert by_id[loser_id]["killedOnDate"] == "2026-01-13"
             assert "conflictGroupId" not in by_id[loser_id]
             assert "killedDateLabel" in by_id[loser_id]
         finally:

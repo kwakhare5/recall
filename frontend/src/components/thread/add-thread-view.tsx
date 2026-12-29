@@ -22,15 +22,10 @@ interface PendingIngest {
 function toUiErrorMessage(err: unknown, fallback: string): string {
   const raw = err instanceof Error ? err.message.trim() : "";
   if (!raw) return fallback;
-  const lower = raw.toLowerCase();
-  if (lower === "failed to fetch") {
+  if (raw.toLowerCase() === "failed to fetch") {
     return "could not reach the API. try again.";
   }
-  return lower
-    .replace(/\bgithub\b/g, "GitHub")
-    .replace(/\bapi\b/g, "API")
-    .replace(/\bpr\b/g, "PR")
-    .replace(/\burl\b/g, "URL");
+  return raw;
 }
 
 export function AddThreadView({

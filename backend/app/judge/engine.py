@@ -8,6 +8,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from app.groq import GROQ_CHAT_URL, accumulate_usage, groq_chat_json
+from app.http_retry import parse_with_single_retry
 from app.judge.lookup import NeighborFact
 
 JudgmentKind = Literal["kill", "confirm", "conflict", "unrelated"]
@@ -117,8 +118,7 @@ def judge_fact(
         candidates=candidates,
     )
 
-    parsed: _RawJudgment | None = None
-    for attempt in range(2):
+    def _call() -> str:
         content, usage = groq_chat_json(
             api_key=api_key,
             model=model,
@@ -130,14 +130,13 @@ def judge_fact(
             client=client,
         )
         accumulate_usage(usage_out, usage)
-        try:
-            parsed = _RawJudgment.model_validate_json(content)
-            break
-        except (ValueError, TypeError) as exc:
-            if attempt == 1:
-                raise ValueError("Chat API returned invalid judgment JSON") from exc
+        return content
 
-    assert parsed is not None
+    parsed = parse_with_single_retry(
+        _call,
+        _RawJudgment.model_validate_json,
+        "Chat API returned invalid judgment JSON",
+    )
 
     reason = parsed.reason.strip()
     if parsed.judgment == "unrelated":

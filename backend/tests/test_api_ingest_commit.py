@@ -909,7 +909,7 @@ def test_build_proposals_embeds_concurrently_and_preserves_chronological_order()
     from datetime import datetime, timezone
 
     from app.ingest.service import StoredMessage
-    from app.ingest.workflow import _embedding_cache, build_proposals
+    from app.ingest.workflow import _cache_key, _embedding_cache, build_proposals
 
     _embedding_cache.clear()
     card_id = uuid4()
@@ -1033,7 +1033,7 @@ def test_build_proposals_embeds_concurrently_and_preserves_chronological_order()
     assert run_2[4]["targetFactId"] == run_2[0]["id"]
     assert judge_targets == [["Claim 1"], ["Claim 1"]]
     for claim, expected_vec in vec_by_claim.items():
-        cached = _embedding_cache.get((str(card_id), claim, settings.embedding_model, settings.embedding_dim))
+        cached = _embedding_cache.get(_cache_key(card_id, claim, settings))
         assert cached == expected_vec
 
 
@@ -1098,3 +1098,351 @@ def test_build_proposals_propagates_embedding_error() -> None:
                 settings=settings,
                 http_client=mock_http,
             )
+
+
+def test_commit_demotes_accepted_proposal_targeting_rejected_same_batch_proposal() -> None:
+    from app.ingest.workflow import _embedding_cache
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    db = _FakeDB(card_id)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "generativelanguage.googleapis.com" in str(request.url):
+            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+        body = json.loads(request.content.decode("utf-8"))
+        msg = json.loads(body["messages"][1]["content"])["messages"][0]
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "facts": [
+                                        {
+                                            "source_message_id": msg["source_message_id"],
+                                            "claim": "Use Redis for cache",
+                                            "lane": "cache",
+                                            "author": "@maya",
+                                            "date": "2026-02-01",
+                                            "evidence_quote": "Use Redis for cache.",
+                                        }
+                                    ]
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    client, mock_http = _make_fake_client(db, handler)
+    try:
+        ingest = client.post(
+            f"/cards/{card_id}/ingest",
+            json={
+                "rawText": "Use Redis for cache.",
+                "kind": "call_note",
+                "title": "Note",
+                "author": "@maya",
+                "date": "2026-02-01",
+            },
+        )
+        assert ingest.status_code == 200
+        base = ingest.json()["proposals"][0]
+
+        rejected_id = str(uuid4())
+        accepted_kill = {
+            **base,
+            "id": str(uuid4()),
+            "claim": "Switch cache to Memcached",
+            "judgment": "kill",
+            "targetFactId": rejected_id,
+            "accepted": True,
+        }
+        accepted_conflict = {
+            **base,
+            "id": str(uuid4()),
+            "claim": "Maybe use Valkey",
+            "judgment": "conflict",
+            "targetFactId": rejected_id,
+            "accepted": True,
+        }
+        rejected = {**base, "id": rejected_id, "accepted": False}
+
+        commit = client.post(
+            f"/cards/{card_id}/commit",
+            json={"proposals": [rejected, accepted_kill, accepted_conflict]},
+        )
+        assert commit.status_code == 200
+        facts_by_claim = {f["claim"]: f for f in commit.json()["facts"]}
+        assert set(facts_by_claim.keys()) == {"Switch cache to Memcached", "Maybe use Valkey"}
+        for fact in facts_by_claim.values():
+            assert fact["status"] == "live"
+            assert fact.get("replacesFactId") is None
+            assert fact.get("conflictGroupId") is None
+        for row in db.facts.values():
+            assert row["replaces_fact_id"] is None
+            assert row["conflict_group_id"] is None
+
+        # Foreign/unknown UUID target must still return 400.
+        unknown_target = {
+            **base,
+            "id": str(uuid4()),
+            "claim": "Kill unknown fact",
+            "judgment": "kill",
+            "targetFactId": str(uuid4()),
+            "accepted": True,
+        }
+        bad_commit = client.post(f"/cards/{card_id}/commit", json={"proposals": [unknown_target]})
+        assert bad_commit.status_code == 400
+    finally:
+        mock_http.close()
+
+
+def test_build_proposals_promotes_db_orphan_and_tracks_usage_out() -> None:
+    from datetime import date, datetime, timezone
+
+    from app.extract.client import CandidateFact
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import _embedding_cache, build_proposals
+    from app.judge.engine import JudgmentResult
+    from app.judge.lookup import NeighborFact
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id="m1",
+            source_id=source_id,
+            external_message_id="comment:1",
+            author="@dev",
+            posted_at=datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc),
+            body="Kill option A.",
+        ),
+        StoredMessage(
+            id="m2",
+            source_id=source_id,
+            external_message_id="comment:2",
+            author="@dev",
+            posted_at=datetime(2026, 2, 2, 10, 0, tzinfo=timezone.utc),
+            body="Conflict with option B.",
+        ),
+    ]
+    db_a = NeighborFact(
+        id="db-a",
+        claim="Option A",
+        lane="cache",
+        author="@maya",
+        date=date(2026, 1, 1),
+        status="conflict",
+        evidence_quote="Option A",
+        conflict_group_id="gid-1",
+        similarity=0.95,
+    )
+    db_b = NeighborFact(
+        id="db-b",
+        claim="Option B",
+        lane="cache",
+        author="@maya",
+        date=date(2026, 1, 2),
+        status="conflict",
+        evidence_quote="Option B",
+        conflict_group_id="gid-1",
+        similarity=0.92,
+    )
+    seen_db_b_states: list[tuple[str, str | None]] = []
+
+    def fake_extract(msgs, *, api_key, model, usage_out=None):
+        if usage_out is not None:
+            usage_out["prompt_tokens"] = 80
+            usage_out["completion_tokens"] = 20
+        return [
+            CandidateFact("m1", "Replace A", "cache", "@dev", "2026-02-01", "Kill option A.", 0, 14, True),
+            CandidateFact("m2", "Challenge B", "cache", "@dev", "2026-02-02", "Conflict with option B.", 0, 23, True),
+        ]
+
+    def fake_judge(*, claim, author, date, candidates, api_key, model, usage_out=None):
+        if usage_out is not None:
+            usage_out["prompt_tokens"] = 30
+            usage_out["completion_tokens"] = 10
+        if claim == "Replace A":
+            return JudgmentResult(judgment="kill", target_fact_id="db-a", reason="Kills A.")
+        b_cand = next(c for c in candidates if c.id == "db-b")
+        seen_db_b_states.append((b_cand.status, b_cand.conflict_group_id))
+        return JudgmentResult(judgment="conflict", target_fact_id="db-b", reason="Clashes with B.")
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+    usage: dict[str, int] = {}
+    proposals = build_proposals(
+        None,
+        card_id=card_id,
+        source_id=source_id,
+        source_label="Thread",
+        new_messages=messages,
+        settings=settings,
+        usage_out=usage,
+        find_neighbors=lambda _vec: [db_a, db_b],
+        extract_fn=fake_extract,
+        embed_fn=lambda *_, **__: _basis_vec(0),
+        judge_fn=fake_judge,
+    )
+
+    assert len(proposals) == 2
+    assert seen_db_b_states == [("live", None)]
+    assert usage == {"prompt_tokens": 140, "completion_tokens": 40, "total_tokens": 180}
+
+
+def test_build_proposals_promotes_overlay_orphan_when_db_conflict_member_killed() -> None:
+    from datetime import date, datetime, timezone
+
+    from app.extract.client import CandidateFact
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import _embedding_cache, build_proposals
+    from app.judge.engine import JudgmentResult
+    from app.judge.lookup import NeighborFact
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id="m1",
+            source_id=source_id,
+            external_message_id="comment:1",
+            author="@dev",
+            posted_at=datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc),
+            body="Conflict with A.",
+        ),
+        StoredMessage(
+            id="m2",
+            source_id=source_id,
+            external_message_id="comment:2",
+            author="@dev",
+            posted_at=datetime(2026, 2, 2, 10, 0, tzinfo=timezone.utc),
+            body="Kill A.",
+        ),
+        StoredMessage(
+            id="m3",
+            source_id=source_id,
+            external_message_id="comment:3",
+            author="@dev",
+            posted_at=datetime(2026, 2, 3, 10, 0, tzinfo=timezone.utc),
+            body="Check overlay member.",
+        ),
+    ]
+    db_a = NeighborFact(
+        id="db-a",
+        claim="Option A",
+        lane="cache",
+        author="@maya",
+        date=date(2026, 1, 1),
+        status="conflict",
+        evidence_quote="Option A",
+        conflict_group_id="gid-1",
+        similarity=0.95,
+    )
+    seen_overlay_states: list[tuple[str, str | None]] = []
+
+    def fake_extract(msgs, *, api_key, model):
+        return [
+            CandidateFact("m1", "Option C", "cache", "@dev", "2026-02-01", "Conflict with A.", 0, 16, True),
+            CandidateFact("m2", "Kill A", "cache", "@dev", "2026-02-02", "Kill A.", 0, 7, True),
+            CandidateFact("m3", "Check C", "cache", "@dev", "2026-02-03", "Check overlay member.", 0, 21, True),
+        ]
+
+    def fake_judge(*, claim, author, date, candidates, api_key, model):
+        if claim == "Option C":
+            return JudgmentResult(judgment="conflict", target_fact_id="db-a", reason="Conflicts with A.")
+        if claim == "Kill A":
+            return JudgmentResult(judgment="kill", target_fact_id="db-a", reason="Kills A.")
+        c_cand = next(c for c in candidates if c.claim == "Option C")
+        seen_overlay_states.append((c_cand.status, c_cand.conflict_group_id))
+        return JudgmentResult(judgment="unrelated", target_fact_id=None, reason="ok")
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+    build_proposals(
+        None,
+        card_id=card_id,
+        source_id=source_id,
+        source_label="Thread",
+        new_messages=messages,
+        settings=settings,
+        find_neighbors=lambda _vec: [db_a],
+        extract_fn=fake_extract,
+        embed_fn=lambda *_, **__: _basis_vec(0),
+        judge_fn=fake_judge,
+    )
+
+    assert seen_overlay_states == [("live", None)]
+
+
+def test_db_connection_supports_override_signatures_and_direct_returns() -> None:
+    from fastapi import FastAPI, Request
+
+    from app.api.cards import get_db
+    from app.api.ingest import _db_connection
+
+    sentinel = object()
+
+    def _make_request(override) -> Request:
+        app = FastAPI()
+        app.dependency_overrides[get_db] = override
+        return Request({"type": "http", "app": app, "headers": [], "method": "GET", "path": "/"})
+
+    # 1) 0-arg generator
+    events: list[str] = []
+
+    def gen_no_arg():
+        events.append("enter")
+        yield sentinel
+        events.append("exit")
+
+    with _db_connection(_make_request(gen_no_arg)) as conn:
+        assert conn is sentinel
+    assert events == ["enter", "exit"]
+
+    # 2) 1-arg generator receiving request
+    seen_req: list[Request] = []
+
+    def gen_with_req(req: Request):
+        seen_req.append(req)
+        yield sentinel
+
+    req2 = _make_request(gen_with_req)
+    with _db_connection(req2) as conn:
+        assert conn is sentinel
+    assert seen_req == [req2]
+
+    # 3) 0-arg direct return
+    with _db_connection(_make_request(lambda: sentinel)) as conn:
+        assert conn is sentinel
+
+    # 4) 1-arg direct return receiving request
+    seen_req_direct: list[Request] = []
+
+    def direct_with_req(req: Request):
+        seen_req_direct.append(req)
+        return sentinel
+
+    req4 = _make_request(direct_with_req)
+    with _db_connection(req4) as conn:
+        assert conn is sentinel
+    assert seen_req_direct == [req4]

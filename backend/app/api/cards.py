@@ -122,7 +122,7 @@ def resolve_conflict(
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT id, card_id
+            SELECT id, card_id, date
             FROM facts
             WHERE conflict_group_id = %s
             """,
@@ -133,14 +133,16 @@ def resolve_conflict(
         if not rows:
             raise HTTPException(status_code=404, detail="Conflict group not found")
 
-        member_ids = {row[0] for row in rows}
-        if parsed_winner_id not in member_ids:
+        by_id = {row[0]: row for row in rows}
+        if parsed_winner_id not in by_id:
             raise HTTPException(
                 status_code=400,
                 detail="winnerFactId does not belong to this conflict group",
             )
 
-        card_id = rows[0][1]
+        winner_row = by_id[parsed_winner_id]
+        card_id = winner_row[1]
+        winner_date = winner_row[2]
 
         cur.execute(
             """
@@ -160,11 +162,13 @@ def resolve_conflict(
                 conflict_group_id = NULL,
                 killed_by_fact_id = %s,
                 killed_at = now(),
+                killed_on_date = %s,
+                killed_reason = 'resolved by human',
                 resolved_by = 'human'
             WHERE conflict_group_id = %s
               AND id <> %s
             """,
-            (parsed_winner_id, parsed_group_id, parsed_winner_id),
+            (parsed_winner_id, winner_date, parsed_group_id, parsed_winner_id),
         )
     conn.commit()
 

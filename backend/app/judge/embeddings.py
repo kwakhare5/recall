@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import math
 import time
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 
 import httpx
 
+from app.http_retry import RETRYABLE_STATUS_CODES, retry_delay_seconds
+
 GEMINI_EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:embedContent"
-_RETRYABLE_STATUS_CODES = frozenset({429, 503})
 _MAX_RETRIES = 3
 _BASE_BACKOFF_SECONDS = 0.5
 _MAX_BACKOFF_SECONDS = 8.0
@@ -27,26 +26,6 @@ def _normalize_vector(values: list[float]) -> list[float]:
     return [v / norm for v in values]
 
 
-def _retry_delay_seconds(response: httpx.Response | None, attempt: int) -> float:
-    if response is not None:
-        header = response.headers.get("Retry-After")
-        if header is not None:
-            raw = header.strip()
-            if raw:
-                try:
-                    return min(max(float(raw), 0.0), _MAX_BACKOFF_SECONDS)
-                except ValueError:
-                    try:
-                        target = parsedate_to_datetime(raw)
-                        if target.tzinfo is None:
-                            target = target.replace(tzinfo=timezone.utc)
-                        delta = (target - datetime.now(timezone.utc)).total_seconds()
-                        return min(max(delta, 0.0), _MAX_BACKOFF_SECONDS)
-                    except (TypeError, ValueError, OverflowError):
-                        pass
-    return min(_BASE_BACKOFF_SECONDS * (2**attempt), _MAX_BACKOFF_SECONDS)
-
-
 def _post_with_retry(
     http_client: httpx.Client,
     url: str,
@@ -60,10 +39,24 @@ def _post_with_retry(
         except httpx.TimeoutException:
             if attempt >= _MAX_RETRIES:
                 raise
-            time.sleep(_retry_delay_seconds(None, attempt))
+            time.sleep(
+                retry_delay_seconds(
+                    None,
+                    attempt,
+                    base_seconds=_BASE_BACKOFF_SECONDS,
+                    max_seconds=_MAX_BACKOFF_SECONDS,
+                )
+            )
             continue
-        if response.status_code in _RETRYABLE_STATUS_CODES and attempt < _MAX_RETRIES:
-            time.sleep(_retry_delay_seconds(response, attempt))
+        if response.status_code in RETRYABLE_STATUS_CODES and attempt < _MAX_RETRIES:
+            time.sleep(
+                retry_delay_seconds(
+                    response,
+                    attempt,
+                    base_seconds=_BASE_BACKOFF_SECONDS,
+                    max_seconds=_MAX_BACKOFF_SECONDS,
+                )
+            )
             continue
         response.raise_for_status()
         return response

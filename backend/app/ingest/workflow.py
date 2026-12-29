@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import math
 import threading
 import time
@@ -7,7 +8,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 from uuid import UUID, uuid4
@@ -15,14 +16,16 @@ from uuid import UUID, uuid4
 import httpx
 import psycopg
 
-from app.api.serializers import format_date_label, parse_uuid
+from app.formatting import format_date_label, parse_uuid
 from app.config import Settings
-from app.extract.client import extract_facts
+from app.extract.client import CandidateFact, extract_facts
 from app.extract.verify import verify_evidence_span
+from app.groq import accumulate_usage
 from app.ingest.service import StoredMessage
 from app.judge import (
     DEFAULT_SIMILARITY_THRESHOLD,
     DEFAULT_TOP_K,
+    JudgmentResult,
     NeighborFact,
     embed_text,
     find_candidate_facts,
@@ -74,7 +77,8 @@ _embedding_cache = _EmbeddingCache()
 
 
 def _cache_key(card_id: UUID | str, claim: str, settings: Settings) -> EmbeddingCacheKey:
-    return (str(card_id), claim.strip(), settings.embedding_model, settings.embedding_dim)
+    normalized = " ".join(claim.strip().lower().split())
+    return (str(card_id), normalized, settings.embedding_model, settings.embedding_dim)
 
 
 def get_or_embed_claim(
@@ -137,10 +141,19 @@ def _merge_neighbors(
     embedding: list[float],
     *,
     killed_db_ids: set[str],
+    promoted_db_ids: set[str] | None = None,
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
 ) -> list[NeighborFact]:
-    merged: list[NeighborFact] = [n for n in db_neighbors if n.id not in killed_db_ids]
+    promoted = promoted_db_ids or set()
+    merged: list[NeighborFact] = []
+    for n in db_neighbors:
+        if n.id in killed_db_ids:
+            continue
+        if n.id in promoted:
+            merged.append(replace(n, status="live", conflict_group_id=None))
+        else:
+            merged.append(n)
     for entry in batch_overlay:
         if entry.status not in ("live", "conflict"):
             continue
@@ -163,36 +176,89 @@ def _merge_neighbors(
     return merged[:top_k]
 
 
-def _promote_orphan_in_overlay(batch_overlay: list[_BatchEntry], group_id: str) -> None:
-    survivors = [e for e in batch_overlay if e.conflict_group_id == group_id and e.status != "dead"]
-    if len(survivors) == 1:
-        survivors[0].status = "live"
-        survivors[0].conflict_group_id = None
+def _promote_orphan_in_state(
+    batch_overlay: list[_BatchEntry],
+    db_neighbors: list[NeighborFact],
+    group_id: str,
+    *,
+    killed_db_ids: set[str],
+    promoted_db_ids: set[str],
+) -> None:
+    overlay_survivors = [
+        e for e in batch_overlay if e.conflict_group_id == group_id and e.status != "dead"
+    ]
+    db_survivors = [
+        n
+        for n in db_neighbors
+        if n.conflict_group_id == group_id
+        and n.id not in killed_db_ids
+        and n.id not in promoted_db_ids
+        and n.status != "dead"
+    ]
+    if len(overlay_survivors) + len(db_survivors) == 1:
+        if overlay_survivors:
+            overlay_survivors[0].status = "live"
+            overlay_survivors[0].conflict_group_id = None
+        else:
+            promoted_db_ids.add(db_survivors[0].id)
 
 
-def _embed_candidates(
-    candidates: list[Any],
+def _accepts_kwarg(fn: Callable[..., Any], name: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    return any(
+        param.kind == inspect.Parameter.VAR_KEYWORD or param.name == name
+        for param in sig.parameters.values()
+    )
+
+
+def embed_claims(
+    claims: list[str],
     *,
     settings: Settings,
     http_client: httpx.Client | None = None,
+    embed_fn: Callable[..., list[float]] = embed_text,
 ) -> list[list[float]]:
-    if not candidates:
+    """Embed claims in parallel (bounded to 4 workers), preserving order."""
+    if not claims:
         return []
 
-    def _embed_one(claim: str) -> list[float]:
-        return embed_text(
-            claim,
-            api_key=settings.gemini_api_key,
-            model=settings.embedding_model,
-            output_dimensionality=settings.embedding_dim,
-            client=http_client,
-        )
+    pass_client = http_client is not None and _accepts_kwarg(embed_fn, "client")
 
-    claims = [candidate.claim for candidate in candidates]
+    def _embed_one(claim: str) -> list[float]:
+        kwargs: dict[str, Any] = {
+            "api_key": settings.gemini_api_key,
+            "model": settings.embedding_model,
+            "output_dimensionality": settings.embedding_dim,
+        }
+        if pass_client:
+            kwargs["client"] = http_client
+        return embed_fn(claim, **kwargs)
+
     if len(claims) == 1:
         return [_embed_one(claims[0])]
     with ThreadPoolExecutor(max_workers=min(_MAX_EMBED_WORKERS, len(claims))) as executor:
         return list(executor.map(_embed_one, claims))
+
+
+def validate_proposal_basics(proposal: Any) -> tuple[UUID, UUID, date, str, str, str]:
+    """Validate and normalize proposal references and required text fields."""
+    source_id = parse_uuid(proposal.sourceId)
+    message_id = parse_uuid(proposal.sourceMessageId)
+    if source_id is None or message_id is None:
+        raise ValueError("Invalid sourceId or sourceMessageId")
+    try:
+        fact_date = date.fromisoformat(proposal.date.strip())
+    except ValueError as exc:
+        raise ValueError(f"Invalid ISO date: {proposal.date}") from exc
+    claim = proposal.claim.strip()
+    lane = proposal.lane.strip().lower()
+    author = proposal.author.strip()
+    if not claim or not lane or not author:
+        raise ValueError("claim, lane, and author are required")
+    return source_id, message_id, fact_date, claim, lane, author
 
 
 def build_proposals(
@@ -205,54 +271,100 @@ def build_proposals(
     settings: Settings,
     http_client: httpx.Client | None = None,
     conn_factory: Callable[[], AbstractContextManager[psycopg.Connection]] | None = None,
+    usage_out: dict[str, int] | None = None,
+    find_neighbors: Callable[[list[float]], list[NeighborFact]] | None = None,
+    extract_fn: Callable[..., list[CandidateFact]] = extract_facts,
+    embed_fn: Callable[..., list[float]] = embed_text,
+    judge_fn: Callable[..., JudgmentResult] = judge_fact,
+    top_k: int = DEFAULT_TOP_K,
+    min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
+    min_chat_interval_s: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Extract candidate Facts in chronological order, compare against DB + same-batch overlay, and judge."""
-    candidates = extract_facts(
-        new_messages,
-        api_key=settings.chat_api_key,
-        model=settings.extraction_model,
-        api_url=settings.chat_api_url,
-        client=http_client,
-    )
+    last_chat_at = 0.0
+
+    def _pace_chat() -> None:
+        nonlocal last_chat_at
+        if min_chat_interval_s > 0.0 and last_chat_at > 0.0:
+            wait = min_chat_interval_s - (time.perf_counter() - last_chat_at)
+            if wait > 0:
+                time.sleep(wait)
+        last_chat_at = time.perf_counter()
+
+    extract_kwargs: dict[str, Any] = {
+        "api_key": settings.chat_api_key,
+        "model": settings.extraction_model,
+    }
+    if _accepts_kwarg(extract_fn, "api_url"):
+        extract_kwargs["api_url"] = settings.chat_api_url
+    if _accepts_kwarg(extract_fn, "client"):
+        extract_kwargs["client"] = http_client
+
+    _pace_chat()
+    extract_usage: dict[str, int] = {}
+    if usage_out is not None and _accepts_kwarg(extract_fn, "usage_out"):
+        extract_kwargs["usage_out"] = extract_usage
+    try:
+        candidates = extract_fn(new_messages, **extract_kwargs)
+    finally:
+        if usage_out is not None:
+            accumulate_usage(usage_out, extract_usage)
 
     msg_order = {
         msg.id: (msg.posted_at, msg.external_message_id)
         for msg in new_messages
     }
+    max_msg_key = max(msg_order.values(), default=(date.min, ""))
     ordered_candidates = [
         candidate
         for _, candidate in sorted(
             enumerate(candidates),
             key=lambda pair: (
-                msg_order[pair[1].source_message_id][0],
-                msg_order[pair[1].source_message_id][1],
+                msg_order.get(pair[1].source_message_id, max_msg_key)[0],
+                msg_order.get(pair[1].source_message_id, max_msg_key)[1],
                 pair[0],
             ),
         )
     ]
 
-    vectors = _embed_candidates(ordered_candidates, settings=settings, http_client=http_client)
+    vectors = embed_claims(
+        [candidate.claim for candidate in ordered_candidates],
+        settings=settings,
+        http_client=http_client,
+        embed_fn=embed_fn,
+    )
     for candidate, vec in zip(ordered_candidates, vectors, strict=True):
         _embedding_cache.set(_cache_key(card_id, candidate.claim, settings), vec)
+
+    judge_accepts_api_url = _accepts_kwarg(judge_fn, "api_url")
+    judge_accepts_client = _accepts_kwarg(judge_fn, "client")
+    judge_accepts_usage = usage_out is not None and _accepts_kwarg(judge_fn, "usage_out")
 
     proposals: list[dict[str, Any]] = []
     batch_overlay: list[_BatchEntry] = []
     batch_by_id: dict[str, _BatchEntry] = {}
     killed_db_ids: set[str] = set()
+    promoted_db_ids: set[str] = set()
 
     for candidate, vec in zip(ordered_candidates, vectors, strict=True):
-        if conn_factory is not None:
+        if find_neighbors is not None:
+            db_neighbors = find_neighbors(vec)
+        elif conn_factory is not None:
             with conn_factory() as read_conn:
                 db_neighbors = find_candidate_facts(
                     read_conn,
                     card_id=str(card_id),
                     embedding=vec,
+                    top_k=top_k,
+                    min_similarity=min_similarity,
                 )
         elif conn is not None:
             db_neighbors = find_candidate_facts(
                 conn,
                 card_id=str(card_id),
                 embedding=vec,
+                top_k=top_k,
+                min_similarity=min_similarity,
             )
         else:
             db_neighbors = []
@@ -262,17 +374,32 @@ def build_proposals(
             batch_overlay,
             vec,
             killed_db_ids=killed_db_ids,
+            promoted_db_ids=promoted_db_ids,
+            top_k=top_k,
+            min_similarity=min_similarity,
         )
-        judgment = judge_fact(
-            claim=candidate.claim,
-            author=candidate.author,
-            date=candidate.date,
-            candidates=neighbors,
-            api_key=settings.chat_api_key,
-            model=settings.judgment_model,
-            api_url=settings.chat_api_url,
-            client=http_client,
-        )
+        if neighbors:
+            _pace_chat()
+        judge_kwargs: dict[str, Any] = {
+            "claim": candidate.claim,
+            "author": candidate.author,
+            "date": candidate.date,
+            "candidates": neighbors,
+            "api_key": settings.chat_api_key,
+            "model": settings.judgment_model,
+        }
+        if judge_accepts_api_url:
+            judge_kwargs["api_url"] = settings.chat_api_url
+        if judge_accepts_client:
+            judge_kwargs["client"] = http_client
+        judge_usage: dict[str, int] = {}
+        if judge_accepts_usage:
+            judge_kwargs["usage_out"] = judge_usage
+        try:
+            judgment = judge_fn(**judge_kwargs)
+        finally:
+            if usage_out is not None:
+                accumulate_usage(usage_out, judge_usage)
 
         target_neighbor = next(
             (n for n in neighbors if n.id == judgment.target_fact_id),
@@ -320,9 +447,24 @@ def build_proposals(
                     target_batch.status = "dead"
                     target_batch.conflict_group_id = None
                     if old_group is not None:
-                        _promote_orphan_in_overlay(batch_overlay, old_group)
+                        _promote_orphan_in_state(
+                            batch_overlay,
+                            db_neighbors,
+                            old_group,
+                            killed_db_ids=killed_db_ids,
+                            promoted_db_ids=promoted_db_ids,
+                        )
                 else:
+                    old_group = target_neighbor.conflict_group_id
                     killed_db_ids.add(target_neighbor.id)
+                    if old_group is not None:
+                        _promote_orphan_in_state(
+                            batch_overlay,
+                            db_neighbors,
+                            old_group,
+                            killed_db_ids=killed_db_ids,
+                            promoted_db_ids=promoted_db_ids,
+                        )
             elif judgment.judgment == "conflict":
                 entry_status = "conflict"
                 if target_batch is not None:
@@ -381,6 +523,7 @@ def commit_accepted_proposals(
     settings: Settings,
     http_client: httpx.Client | None = None,
     precomputed_embeddings: list[list[float]] | None = None,
+    rejected_proposal_ids: set[str] | None = None,
 ) -> None:
     """Persist accepted proposals with server-side verbatim span verification.
 
@@ -390,13 +533,11 @@ def commit_accepted_proposals(
         raise ValueError("precomputed_embeddings length must match proposals length")
 
     proposal_id_to_fact_id: dict[str, UUID] = {}
+    rejected_ids = rejected_proposal_ids or set()
 
     with conn.cursor() as cur:
         for idx, proposal in enumerate(proposals):
-            source_id = parse_uuid(proposal.sourceId)
-            message_id = parse_uuid(proposal.sourceMessageId)
-            if source_id is None or message_id is None:
-                raise ValueError("Invalid sourceId or sourceMessageId")
+            source_id, message_id, fact_date, claim, lane, author = validate_proposal_basics(proposal)
 
             cur.execute(
                 """
@@ -414,40 +555,34 @@ def commit_accepted_proposals(
                 raise ValueError("sourceMessageId does not belong to this source and card")
 
             ev_start, ev_end, ev_verified = verify_evidence_span(msg_row[0], proposal.evidenceQuote)
-            try:
-                fact_date = date.fromisoformat(proposal.date.strip())
-            except ValueError as exc:
-                raise ValueError(f"Invalid ISO date: {proposal.date}") from exc
-
-            claim = proposal.claim.strip()
-            lane = proposal.lane.strip().lower()
-            author = proposal.author.strip()
-            if not claim or not lane or not author:
-                raise ValueError("claim, lane, and author are required")
 
             target_uuid: UUID | None = None
             target_conflict_group: UUID | None = None
             if proposal.judgment in ("kill", "conflict") and proposal.targetFactId:
-                if proposal.targetFactId in proposal_id_to_fact_id:
-                    parsed_target: UUID | None = proposal_id_to_fact_id[proposal.targetFactId]
+                if proposal.targetFactId in rejected_ids:
+                    target_uuid = None
+                    target_conflict_group = None
                 else:
-                    parsed_target = parse_uuid(proposal.targetFactId)
-                if parsed_target is None:
-                    raise ValueError("Invalid targetFactId")
-                cur.execute(
-                    """
-                    SELECT id, conflict_group_id
-                    FROM facts
-                    WHERE id = %s
-                      AND card_id = %s
-                    """,
-                    (parsed_target, card_id),
-                )
-                target_row = cur.fetchone()
-                if target_row is None:
-                    raise ValueError("targetFactId does not belong to this card")
-                target_uuid = target_row[0]
-                target_conflict_group = target_row[1]
+                    if proposal.targetFactId in proposal_id_to_fact_id:
+                        parsed_target: UUID | None = proposal_id_to_fact_id[proposal.targetFactId]
+                    else:
+                        parsed_target = parse_uuid(proposal.targetFactId)
+                    if parsed_target is None:
+                        raise ValueError("Invalid targetFactId")
+                    cur.execute(
+                        """
+                        SELECT id, conflict_group_id
+                        FROM facts
+                        WHERE id = %s
+                          AND card_id = %s
+                        """,
+                        (parsed_target, card_id),
+                    )
+                    target_row = cur.fetchone()
+                    if target_row is None:
+                        raise ValueError("targetFactId does not belong to this card")
+                    target_uuid = target_row[0]
+                    target_conflict_group = target_row[1]
 
             if precomputed_embeddings is not None:
                 vec = precomputed_embeddings[idx]

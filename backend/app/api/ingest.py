@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+import inspect
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from typing import Any, Literal
@@ -20,7 +21,14 @@ from app.ingest.service import (
     prepare_github_ingest,
     prepare_raw_text_ingest,
 )
-from app.ingest.workflow import build_proposals, commit_accepted_proposals, get_or_embed_claim
+from app.ingest.workflow import (
+    _cache_key,
+    _embedding_cache,
+    build_proposals,
+    commit_accepted_proposals,
+    embed_claims,
+    validate_proposal_basics,
+)
 
 router = APIRouter()
 
@@ -32,21 +40,38 @@ def get_http_client() -> httpx.Client | None:
 @contextmanager
 def _db_connection(request: Request) -> Iterator[psycopg.Connection]:
     override = request.app.dependency_overrides.get(get_db)
-    gen = override() if override is not None else get_db(request)
-    try:
-        conn = next(gen)
-        yield conn
-    except BaseException as exc:
-        try:
-            gen.throw(exc)
-        except StopIteration:
-            pass
-        raise
+    if override is None:
+        result: Any = get_db(request)
     else:
+        sig = inspect.signature(override)
+        accepts_arg = any(
+            param.kind
+            in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.VAR_POSITIONAL,
+            )
+            for param in sig.parameters.values()
+        )
+        result = override(request) if accepts_arg else override()
+
+    if isinstance(result, Generator):
         try:
-            next(gen)
-        except StopIteration:
-            pass
+            conn = next(result)
+            yield conn
+        except BaseException as exc:
+            try:
+                result.throw(exc)
+            except StopIteration:
+                pass
+            raise
+        else:
+            try:
+                next(result)
+            except StopIteration:
+                pass
+    else:
+        yield result
 
 
 class IngestRequest(BaseModel):
@@ -103,17 +128,6 @@ def _require_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, A
     if detail is None:
         raise HTTPException(status_code=500, detail="Card could not be loaded")
     return detail
-
-
-def _validate_proposal_basics(proposal: CommitProposal) -> None:
-    if parse_uuid(proposal.sourceId) is None or parse_uuid(proposal.sourceMessageId) is None:
-        raise ValueError("Invalid sourceId or sourceMessageId")
-    try:
-        date.fromisoformat(proposal.date.strip())
-    except ValueError as exc:
-        raise ValueError(f"Invalid ISO date: {proposal.date}") from exc
-    if not proposal.claim.strip() or not proposal.lane.strip() or not proposal.author.strip():
-        raise ValueError("claim, lane, and author are required")
 
 
 @router.post("/cards/{card_id}/ingest")
@@ -230,23 +244,40 @@ def commit_proposals(
         if not _card_exists(conn, parsed_card_id):
             raise HTTPException(status_code=404, detail="Card not found")
 
-        accepted = [p for p in body.proposals if p.accepted]
-        if not accepted:
+    accepted = [p for p in body.proposals if p.accepted]
+    rejected_proposal_ids = {p.id for p in body.proposals if not p.accepted and p.id}
+    if not accepted:
+        with _db_connection(request) as conn:
             return _require_card_detail(conn, parsed_card_id)
 
     settings = request.app.state.settings
     try:
         for proposal in accepted:
-            _validate_proposal_basics(proposal)
-        precomputed_embeddings = [
-            get_or_embed_claim(
-                card_id=parsed_card_id,
-                claim=proposal.claim,
+            validate_proposal_basics(proposal)
+
+        precomputed_embeddings: list[list[float]] = [[] for _ in accepted]
+        missing_indices: dict[tuple[str, str, str, int], list[int]] = {}
+        missing_claims: dict[tuple[str, str, str, int], str] = {}
+        for idx, proposal in enumerate(accepted):
+            key = _cache_key(parsed_card_id, proposal.claim, settings)
+            cached = _embedding_cache.get(key)
+            if cached is not None:
+                precomputed_embeddings[idx] = cached
+            else:
+                missing_indices.setdefault(key, []).append(idx)
+                missing_claims[key] = proposal.claim.strip()
+
+        if missing_claims:
+            keys = list(missing_claims.keys())
+            vectors = embed_claims(
+                [missing_claims[k] for k in keys],
                 settings=settings,
                 http_client=http_client,
             )
-            for proposal in accepted
-        ]
+            for key, vec in zip(keys, vectors, strict=True):
+                _embedding_cache.set(key, vec)
+                for idx in missing_indices[key]:
+                    precomputed_embeddings[idx] = vec
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -259,6 +290,7 @@ def commit_proposals(
                 settings=settings,
                 http_client=http_client,
                 precomputed_embeddings=precomputed_embeddings,
+                rejected_proposal_ids=rejected_proposal_ids,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

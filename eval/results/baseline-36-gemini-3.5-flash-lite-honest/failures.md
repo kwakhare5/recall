@@ -1,6 +1,6 @@
 # Eval Failure Log
 
-## cheap (387 issue(s))
+## cheap (385 issue(s))
 
 - **[unverified_evidence]** `astral-sh__uv__issue-17441` (`comment:7847923554`)
   - pred: The issue regarding using local file for highest resolution and package index for lowest-direct was addressed in PR #14910.
@@ -272,9 +272,6 @@
 - **[missed_live]** `fastapi__fastapi__pr-12529` (`comment:6316923040`)
   - gold: So, for now, I'll pass on this one, thanks!
   - detail: No matching predicted fact found for gold live fact.
-- **[unverified_evidence]** `fastapi__fastapi__pr-14582` (`comment:3683765000`)
-  - pred: Close PR #14582 without merging, as the issue should be fixed on the Cadwyn side and Pydantic v1 support is being dropped entirely soon.
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: "I understand that there's no need to go forward with this PR. I'll see if I can help fixing this in Cadwyn."
 - **[extra_fact]** `fastapi__fastapi__pr-14582` (`comment:3683765000`)
   - pred: Close PR #14582 without merging, as the issue should be fixed on the Cadwyn side and Pydantic v1 support is being dropped entirely soon.
   - detail: Predicted fact did not match any gold fact.
@@ -771,9 +768,6 @@
 - **[missed_live]** `pydantic__pydantic__issue-11455` (`comment:2669252428`)
   - gold: The current issue is being closed.
   - detail: No matching predicted fact found for gold live fact.
-- **[unverified_evidence]** `pydantic__pydantic__issue-2255` (`comment:1971669989`)
-  - pred: Marking this as complete via https://github.com/pydantic/pydantic/pull/8237. This will be one of our highlight features for 2.7.0
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: 'Marking this as complete via https://github.com/pydantic/pydantic/pull/8237.\n\nThanks for the awesome work, @Viicos!!! This will be one of our highlight features for 2.7.0 🚀 !!'
 - **[missed_live]** `pydantic__pydantic__issue-2255` (`issue:783094776`)
   - gold: Pydantic Fields should have a boolean option `deprecated` (default False) to mark deprecated fields.
   - detail: No matching predicted fact found for gold live fact.
@@ -1168,7 +1162,7 @@
   - gold: Fixed the remaining issue with node-html-parser bundle
   - detail: No matching predicted fact found for gold live fact.
 
-## recall (413 issue(s))
+## recall (405 issue(s))
 
 - **[extra_fact]** `astral-sh__uv__issue-17441` (`comment:3746605672`)
   - pred: suggests using --no-sources for the lowest-direct case and a path or workspace dependency otherwise
@@ -1221,8 +1215,6 @@
 - **[missed_live]** `astral-sh__uv__issue-4466` (`comment:5511035234`)
   - gold: the option should not become the default
   - detail: No matching predicted fact found for gold live fact.
-- **[failed_thread]** `astral-sh__uv__issue-7186` (``)
-  - detail: Chat API returned invalid fact JSON
 - **[extra_fact]** `astral-sh__uv__pr-15343` (`review_comment:2283103765`)
   - pred: Invalid extra name and Invalid group name are more intuitive for CLI users than Not a valid package or extra name
   - detail: Predicted fact did not match any gold fact.
@@ -1551,12 +1543,6 @@
 - **[unverified_evidence]** `langchain-ai__langchain__issue-30667` (`comment:4663686346`)
   - pred: @lru_cache(maxsize=256) on get_function_nonlocals holds strong references to Callable keys including bound methods, causing a memory leak.
   - detail: [altered] Evidence quote could not be verified verbatim: '@lru_cache(maxsize=256) on get_function_nonlocals in libs/core/langchain_core/runnables/utils.py holds strong references to Callable keys, including bound methods.'
-- **[unverified_evidence]** `langchain-ai__langchain__issue-30667` (`comment:5355790866`)
-  - pred: wrapping a bound method and then touching anything that consumes .deps still leaks due to lru_cache in get_function_nonlocals
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: 'What remains is narrower: wrapping a **bound method** and then touching anything that consumes `.deps`.'
-- **[unverified_evidence]** `langchain-ai__langchain__issue-30667` (`comment:5355790866`)
-  - pred: PR #35296 splits the function into a public dispatcher that skips the cache for inspect.ismethod and a private cached path for plain functions
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: 'It splits the function into a public dispatcher that skips the cache for `inspect.ismethod(func)` and a private cached path for plain functions.'
 - **[extra_fact]** `langchain-ai__langchain__issue-30667` (`issue:2972305194`)
   - pred: A memory leak occurs when a RunnableSequence includes an object method that invokes a Runnable followed by another Runnable like RunnablePassthrough.
   - detail: Predicted fact did not match any gold fact.
@@ -1646,12 +1632,6 @@
   - gold: replace the @lru_cache with a weakref-based cache that doesn't prevent GC | Removed the @lru_cache decorator. | The fix caches only when inspect.isfunction(func) | Proposed fix: keep caching the slow part but key it on func.__code__ instead of the function
   - pred: The plan is to replace @lru_cache with a weakref-based cache that does not prevent garbage collection. | <missing> | NAVEENKUMARKR777's fix approach is to only cache when inspect.isfunction(func) is true. | Proposed fix is to cache the slow part using func.__code__ as the key instead of the function
   - detail: Conflict group 'cache-fix-strategy' was not caught as conflict (conflict, missing, conflict, conflict).
-- **[unverified_evidence]** `langchain-ai__langchain__issue-36957` (`comment:4381370473`)
-  - pred: A local fix has been confirmed on the reproducer and full agents unit suite with 741 passed and 0 regressions.
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: 'Confirmed on the reproducer and full agents unit suite (741 passed, 0 regressions).'
-- **[unverified_evidence]** `langchain-ai__langchain__issue-36957` (`comment:4381370473`)
-  - pred: The fix writes structured_response=None unconditionally when response_format is configured.
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: 'The fix writes `structured_response=None` unconditionally when `response_format` is configured.'
 - **[unverified_evidence]** `langchain-ai__langchain__issue-36957` (`comment:4527378592`)
   - pred: Introduce a StateSanitizer step after checkpoint restoration and before new turn logic to clear transient state keys based on lifetime metadata.
   - detail: [altered] Evidence quote could not be verified verbatim: '引入一个 StateSanitizer 步骤。它会依据一个明确的 lifetime 元数据（例如 "turn"、"session"）来清理或重置那些不应跨回合保留的瞬态状态键（如 structured_response）。'
@@ -2153,9 +2133,6 @@
   - gold: the team will postpone considering built‑in support for deprecation warnings until after v2 is released
   - pred: Built-in deprecation support in pydantic will not be addressed until after v2 is released.
   - detail: Gold dead fact remained live in prediction.
-- **[unverified_evidence]** `pydantic__pydantic__issue-6830` (`comment:1685412924`)
-  - pred: The author experienced the same output using pydantic 2.2.1 and pydantic-core 2.6.1
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: 'I have got the same output for:\n```\n             pydantic version: 2.2.1\n        pydantic-core version: 2.6.1'
 - **[unverified_evidence]** `pydantic__pydantic__issue-6830` (`comment:2141504909`)
   - pred: In a Union with multiple PlainSerializers, the serializer for one type is called on another type and fails, and Pydantic stops on the first failure instead of trying the next serializer.
   - detail: [altered] Evidence quote could not be verified verbatim: 'the serialize_int is called on the Decimal type if it set and fails... would be good if Pydantic then went on to try the next serializer but it seems to stop on the first failure.'
@@ -2271,9 +2248,6 @@
 - **[missed_live]** `pydantic__pydantic__pr-11898` (`review_comment:2418264128`)
   - gold: Issue 12374 was created to gather feedback on the approach and metaclass usage.
   - detail: No matching predicted fact found for gold live fact.
-- **[unverified_evidence]** `vercel__next.js__issue-45184` (`comment:1988319088`)
-  - pred: Created a custom Image component wrapper around next/image to omit style props and handle style overrides.
-  - detail: [whitespace_only] Evidence quote could not be verified verbatim: 'export default function Image(props: ComponentProps<typeof NextImage>) {\n  const { props: nextProps } = getImageProps({\n    ...props,\n  });\n\n  const { style: _omit, ...delegated } = nextProps;\n\n  return <img {...delegated} />;\n}'
 - **[extra_fact]** `vercel__next.js__issue-45184` (`comment:1500823574`)
   - pred: Static file images in the /public folder trigger a CSP error due to style="color:transparent" added by next/image.
   - detail: Predicted fact did not match any gold fact.
@@ -2351,8 +2325,6 @@
   - gold: The issue was fixed by PR #98964, which shipped in Next.js 16.4.0 and moves parameter rejection outside the response cache.
   - pred: The issue was fixed by pull request #98964 which shipped in Next.js 16.4.0.
   - detail: Gold live fact was flagged as conflict. Reason: The new fact discusses a fix shipped in version 16.4.0, whereas the existing candidates discuss issues or older PRs in version 16.3.8 and earlier.
-- **[failed_thread]** `vercel__next.js__issue-96259` (``)
-  - detail: Chat API returned invalid fact JSON
 - **[unverified_evidence]** `vercel__next.js__issue-97898` (`issue:5250008886`)
   - pred: clicking a <Link> to a route that calls redirect() never navigates when that route builds as ƒ (Dynamic) under cacheComponents
   - detail: [altered] Evidence quote could not be verified verbatim: 'clicking a <Link> to a route that calls redirect() never navigates when that route builds as ƒ (Dynamic). The URL does not change and the page does not update.'

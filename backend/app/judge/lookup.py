@@ -55,10 +55,10 @@ def find_candidate_facts(
               AND status IN ('live', 'conflict')
               AND embedding IS NOT NULL
               AND (1 - (embedding <=> %s::vector)) >= %s
-            ORDER BY similarity DESC
+            ORDER BY (embedding <=> %s::vector) ASC
             LIMIT %s
             """,
-            (vec_literal, card_id, vec_literal, min_similarity, top_k),
+            (vec_literal, card_id, vec_literal, min_similarity, vec_literal, top_k),
         )
         rows = cur.fetchall()
 

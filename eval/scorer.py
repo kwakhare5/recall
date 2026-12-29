@@ -21,7 +21,7 @@ from app.extract.verify import verify_evidence_span
 ClaimMatcher = Callable[[str, str], bool]
 EmbedTextFn = Callable[[str], list[float]]
 
-EVIDENCE_FAILURE_REASONS = ("empty", "whitespace_only", "wrong_message", "altered")
+EVIDENCE_FAILURE_REASONS = ("empty", "wrong_message", "altered")
 
 _STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is",
@@ -46,8 +46,6 @@ def classify_evidence_failure(
     if not quote or not quote.strip():
         return "empty"
     norm_quote = _collapse_whitespace(quote)
-    if body and norm_quote in _collapse_whitespace(body):
-        return "whitespace_only"
     for other_id, other_body in messages_by_id.items():
         if other_id == source_message_id or not other_body:
             continue
@@ -511,12 +509,12 @@ def format_summary_markdown(scores: list[SetupScore]) -> str:
         "",
         "## Extraction, Evidence & Efficiency",
         "",
-        "| Setup | Matched | Missed | Extra facts | Unverified evidence | Evidence failures (empty / ws / wrong msg / altered) | Avg latency (s) | Tokens (in / out) |",
+        "| Setup | Matched | Missed | Extra facts | Unverified evidence | Evidence failures (empty / wrong msg / altered) | Avg latency (s) | Tokens (in / out) |",
         "|---|---:|---:|---:|---:|---|---:|---:|",
     ])
     for s in scores:
         ef = s.evidence_failure_counts
-        breakdown = f"{ef.get('empty', 0)} / {ef.get('whitespace_only', 0)} / {ef.get('wrong_message', 0)} / {ef.get('altered', 0)}"
+        breakdown = f"{ef.get('empty', 0)} / {ef.get('wrong_message', 0)} / {ef.get('altered', 0)}"
         lines.append(
             f"| {s.setup} | {s.gold_claims_matched}/{s.gold_total} ({s.extraction_recall:.0%}) "
             f"| {s.missed_extractions} | {s.extra_predicted_facts} "

@@ -37,8 +37,12 @@ def create_app(
     db_ping: Callable[[], None] | None = None,
 ) -> FastAPI:
     resolved = settings if settings is not None else load_settings()
-    pool = create_pool(resolved.database_url)
-    ping = db_ping if db_ping is not None else (lambda: _ping_database(pool))
+    if db_ping is None:
+        pool: ConnectionPool | None = create_pool(resolved.database_url)
+        ping = lambda: _ping_database(pool)  # noqa: E731
+    else:
+        pool = None
+        ping = db_ping
 
     app = FastAPI(title="Recall Backend", version="0.1.0", lifespan=_lifespan)
     app.state.settings = resolved

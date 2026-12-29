@@ -452,7 +452,6 @@ def test_evidence_failure_reason_classification_and_baseline_verification() -> N
     assert score.unverified_evidence_count == 3
     assert score.evidence_failure_counts == {
         "empty": 1,
-        "whitespace_only": 0,
         "wrong_message": 1,
         "altered": 1,
     }
@@ -694,4 +693,53 @@ def test_in_memory_store_promotes_orphan_conflict_on_kill() -> None:
     p2 = store.get("p2")
     assert p1 is not None and p1.status == "dead" and p1.conflict_group_id is None
     assert p2 is not None and p2.status == "live" and p2.conflict_group_id is None
+
+
+def test_run_baseline_single_shot_captures_http_and_json_errors() -> None:
+    import httpx
+
+    fixture = _sample_fixture()
+
+    def http_error_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": {"message": "server down"}})
+
+    with httpx.Client(transport=httpx.MockTransport(http_error_handler)) as client:
+        pred_http = run_baseline_single_shot(
+            fixture,
+            setup_name="frontier",
+            api_key="test-key",
+            model="test-model",
+            client=client,
+        )
+    assert pred_http.error is not None
+    assert "HTTPStatusError" in pred_http.error
+    assert pred_http.facts == []
+
+    def bad_json_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "not valid json"}}]},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(bad_json_handler)) as client:
+        pred_json = run_baseline_single_shot(
+            fixture,
+            setup_name="frontier",
+            api_key="test-key",
+            model="test-model",
+            client=client,
+        )
+    assert pred_json.error is not None
+    assert "JSONDecodeError" in pred_json.error
+    assert pred_json.facts == []
+
+
+def test_scorer_evidence_failure_reasons_exclude_whitespace_only() -> None:
+    from eval.scorer import EVIDENCE_FAILURE_REASONS, format_summary_markdown, score_setup
+
+    assert EVIDENCE_FAILURE_REASONS == ("empty", "wrong_message", "altered")
+    score = score_setup("recall", [], [])
+    md = format_summary_markdown([score])
+    assert "(empty / wrong msg / altered)" in md
+    assert "whitespace_only" not in md
 

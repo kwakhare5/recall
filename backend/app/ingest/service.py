@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 
-from app.ingest.github import GitHubThread, IngestedMessage, fetch_github_thread
+from app.ingest.github import GitHubThread, fetch_github_thread
 
 RawSourceKind = Literal["call_note", "slack", "email"]
 
@@ -279,43 +279,6 @@ def ingest_raw_text(
     )
 
 
-def _insert_new_messages(
-    conn: psycopg.Connection,
-    source_id: str,
-    messages: list[IngestedMessage],
-) -> tuple[list[StoredMessage], int]:
-    new_messages: list[StoredMessage] = []
-    skipped = 0
-
-    with conn.cursor() as cur:
-        for msg in messages:
-            cur.execute(
-                """
-                INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
-                VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (source_id, external_message_id) DO NOTHING
-                RETURNING id, source_id, external_message_id, author, posted_at, body
-                """,
-                (source_id, msg.external_message_id, msg.author, msg.posted_at, msg.body),
-            )
-            row = cur.fetchone()
-            if row is None:
-                skipped += 1
-            else:
-                new_messages.append(
-                    StoredMessage(
-                        id=str(row[0]),
-                        source_id=str(row[1]),
-                        external_message_id=row[2],
-                        author=row[3],
-                        posted_at=row[4],
-                        body=row[5],
-                    )
-                )
-
-    return new_messages, skipped
-
-
 def ingest_github_url(
     conn: psycopg.Connection,
     *,
@@ -326,44 +289,36 @@ def ingest_github_url(
 ) -> IngestResult:
     """Fetch a GitHub issue/PR and append only unseen messages under (card_id, url)."""
     thread = fetch_github_thread(url, github_token=github_token, client=client)
-
-    with conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT id FROM sources
-            WHERE card_id = %s AND url = %s
-            """,
-            (card_id, thread.url),
+    existing_source_id, existing_title, seen_ids = get_existing_source_messages(
+        conn,
+        card_id=card_id,
+        url=thread.url,
+    )
+    prepared = prepare_github_ingest(
+        thread,
+        existing_source_id=existing_source_id,
+        existing_title=existing_title,
+        seen_external_ids=seen_ids,
+    )
+    actual_source_id, id_map = persist_prepared_ingest(
+        conn,
+        card_id=card_id,
+        prepared=prepared,
+    )
+    stored = [
+        StoredMessage(
+            id=id_map[msg.external_message_id],
+            source_id=actual_source_id,
+            external_message_id=msg.external_message_id,
+            author=msg.author,
+            posted_at=msg.posted_at,
+            body=msg.body,
         )
-        existing = cur.fetchone()
-
-        if existing is not None:
-            source_id = str(existing[0])
-            reused_source = True
-        else:
-            cur.execute(
-                """
-                INSERT INTO sources (card_id, kind, title, author, date, url, body)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                RETURNING id
-                """,
-                (
-                    card_id,
-                    thread.kind,
-                    thread.title,
-                    thread.author,
-                    thread.date,
-                    thread.url,
-                    thread.body,
-                ),
-            )
-            source_id = str(cur.fetchone()[0])
-            reused_source = False
-
-    new_messages, skipped_count = _insert_new_messages(conn, source_id, thread.messages)
+        for msg in prepared.new_messages
+    ]
     return IngestResult(
-        source_id=source_id,
-        reused_source=reused_source,
-        new_messages=new_messages,
-        skipped_count=skipped_count,
+        source_id=actual_source_id,
+        reused_source=prepared.reused_source,
+        new_messages=stored,
+        skipped_count=prepared.skipped_count,
     )

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.extract.verify import verify_evidence_span
 from app.groq import GROQ_CHAT_URL, accumulate_usage, groq_chat_json
+from app.http_retry import parse_with_single_retry
 from app.ingest.service import StoredMessage
 
 SYSTEM_PROMPT = """You extract atomic project decisions (Facts) from thread messages.
@@ -112,8 +113,7 @@ def extract_facts(
     messages_by_id = {msg.id: msg for msg in messages}
     user_prompt = _build_user_prompt(messages)
 
-    parsed: _RawFactBatch | None = None
-    for attempt in range(2):
+    def _call() -> str:
         content, usage = groq_chat_json(
             api_key=api_key,
             model=model,
@@ -125,14 +125,13 @@ def extract_facts(
             client=client,
         )
         accumulate_usage(usage_out, usage)
-        try:
-            parsed = _RawFactBatch.model_validate_json(content)
-            break
-        except (ValueError, TypeError) as exc:
-            if attempt == 1:
-                raise ValueError("Chat API returned invalid fact JSON") from exc
+        return content
 
-    assert parsed is not None
+    parsed = parse_with_single_retry(
+        _call,
+        _RawFactBatch.model_validate_json,
+        "Chat API returned invalid fact JSON",
+    )
 
     results: list[CandidateFact] = []
     for raw in parsed.facts:
