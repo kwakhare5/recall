@@ -902,3 +902,199 @@ def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
         assert db.facts[fb_id]["conflict_group_id"] is None
     finally:
         mock_http.close()
+
+
+def test_build_proposals_embeds_concurrently_and_preserves_chronological_order() -> None:
+    import threading
+    from datetime import datetime, timezone
+
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import _embedding_cache, build_proposals
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id=f"m{i}",
+            source_id=source_id,
+            external_message_id=f"comment:{i}",
+            author="@dev",
+            posted_at=datetime(2026, 2, i, 10, 0, tzinfo=timezone.utc),
+            body=f"Decision {i}.",
+        )
+        for i in range(1, 6)
+    ]
+    vec_by_claim = {f"Claim {i}": _basis_vec(i) for i in range(1, 6)}
+    # Make Claim 1 and Claim 5 share vector 0 so Claim 5 judges against Claim 1.
+    vec_by_claim["Claim 1"] = _basis_vec(0)
+    vec_by_claim["Claim 5"] = _basis_vec(0)
+
+    lock = threading.Lock()
+    in_flight = 0
+    max_in_flight = 0
+    second_arrived = threading.Event()
+    judge_targets: list[list[str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal in_flight, max_in_flight
+        if "generativelanguage.googleapis.com" in str(request.url):
+            req_body = json.loads(request.content.decode("utf-8"))
+            text = req_body["content"]["parts"][0]["text"]
+            with lock:
+                in_flight += 1
+                if in_flight > max_in_flight:
+                    max_in_flight = in_flight
+                if in_flight >= 2:
+                    second_arrived.set()
+            try:
+                second_arrived.wait(timeout=2.0)
+                return httpx.Response(200, json={"embedding": {"values": vec_by_claim[text]}})
+            finally:
+                with lock:
+                    in_flight -= 1
+
+        body = json.loads(request.content.decode("utf-8"))
+        system_msg = body["messages"][0]["content"]
+        user_payload = json.loads(body["messages"][1]["content"])
+        if "extract atomic project decisions" in system_msg.lower():
+            # Return candidates out of chronological order.
+            reversed_facts = [
+                {
+                    "source_message_id": f"m{i}",
+                    "claim": f"Claim {i}",
+                    "lane": "general",
+                    "author": "@dev",
+                    "date": f"2026-02-0{i}",
+                    "evidence_quote": f"Decision {i}.",
+                }
+                for i in (5, 3, 1, 4, 2)
+            ]
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": json.dumps({"facts": reversed_facts})}}]},
+            )
+        candidates = user_payload["existing_candidates"]
+        judge_targets.append([c["claim"] for c in candidates])
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "judgment": "kill",
+                                    "target_fact_id": candidates[0]["id"],
+                                    "reason": "Replaces Claim 1.",
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as mock_http:
+        run_1 = build_proposals(
+            None,
+            card_id=card_id,
+            source_id=source_id,
+            source_label="Thread",
+            new_messages=messages,
+            settings=settings,
+            http_client=mock_http,
+        )
+        run_2 = build_proposals(
+            None,
+            card_id=card_id,
+            source_id=source_id,
+            source_label="Thread",
+            new_messages=messages,
+            settings=settings,
+            http_client=mock_http,
+        )
+
+    assert 2 <= max_in_flight <= 4
+    assert [p["claim"] for p in run_1] == [f"Claim {i}" for i in range(1, 6)]
+    assert [p["claim"] for p in run_2] == [f"Claim {i}" for i in range(1, 6)]
+    assert run_1[4]["judgment"] == "kill"
+    assert run_1[4]["targetFactId"] == run_1[0]["id"]
+    assert run_2[4]["judgment"] == "kill"
+    assert run_2[4]["targetFactId"] == run_2[0]["id"]
+    assert judge_targets == [["Claim 1"], ["Claim 1"]]
+    for claim, expected_vec in vec_by_claim.items():
+        cached = _embedding_cache.get((str(card_id), claim, settings.embedding_model, settings.embedding_dim))
+        assert cached == expected_vec
+
+
+def test_build_proposals_propagates_embedding_error() -> None:
+    from datetime import datetime, timezone
+
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import build_proposals
+
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id=f"m{i}",
+            source_id=source_id,
+            external_message_id=f"comment:{i}",
+            author="@dev",
+            posted_at=datetime(2026, 2, i, 10, 0, tzinfo=timezone.utc),
+            body=f"Decision {i}.",
+        )
+        for i in (1, 2, 3)
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "generativelanguage.googleapis.com" in str(request.url):
+            req_body = json.loads(request.content.decode("utf-8"))
+            if req_body["content"]["parts"][0]["text"] == "Claim 2":
+                return httpx.Response(500, json={"error": {"message": "embed failed"}})
+            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+        facts = [
+            {
+                "source_message_id": f"m{i}",
+                "claim": f"Claim {i}",
+                "lane": "general",
+                "author": "@dev",
+                "date": f"2026-02-0{i}",
+                "evidence_quote": f"Decision {i}.",
+            }
+            for i in (1, 2, 3)
+        ]
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": json.dumps({"facts": facts})}}]},
+        )
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as mock_http:
+        with pytest.raises(httpx.HTTPStatusError):
+            build_proposals(
+                None,
+                card_id=uuid4(),
+                source_id=source_id,
+                source_label="Thread",
+                new_messages=messages,
+                settings=settings,
+                http_client=mock_http,
+            )
