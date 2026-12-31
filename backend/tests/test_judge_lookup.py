@@ -13,9 +13,18 @@ from dotenv import load_dotenv
 
 from app.config import load_settings
 from app.db import connect
-from app.judge import embed_texts as reexported_embed_texts
+from app.judge import (
+    DEFAULT_SIMILARITY_THRESHOLD as REEXPORTED_DEFAULT_SIMILARITY_THRESHOLD,
+    derive_message_kind as reexported_derive_message_kind,
+    embed_texts as reexported_embed_texts,
+)
 from app.judge.embeddings import embed_text, embed_texts, format_vector
-from app.judge.lookup import find_candidate_facts
+from app.judge.lookup import (
+    DEFAULT_SIMILARITY_THRESHOLD,
+    NeighborFact,
+    derive_message_kind,
+    find_candidate_facts,
+)
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
@@ -407,9 +416,67 @@ def test_find_candidate_facts_orders_by_cosine_distance_for_hnsw() -> None:
     find_candidate_facts(_FakeConn(), card_id="card-1", embedding=[1.0, 0.0], top_k=5, min_similarity=0.35)  # type: ignore[arg-type]
 
     sql = str(captured["sql"])
+    assert "LEFT JOIN source_messages sm ON sm.id = f.source_message_id" in sql
+    assert "sm.external_message_id" in sql
     assert "ORDER BY (embedding <=> %s::vector) ASC" in sql
     assert "ORDER BY similarity DESC" not in sql
     assert len(captured["params"]) == 6  # type: ignore[arg-type]
+
+
+def test_default_similarity_threshold_is_065() -> None:
+    assert DEFAULT_SIMILARITY_THRESHOLD == 0.65
+    assert REEXPORTED_DEFAULT_SIMILARITY_THRESHOLD == 0.65
+
+
+@pytest.mark.parametrize(
+    ("external_message_id", "expected"),
+    [
+        ("issue:42", "issue"),
+        ("comment:99", "comment"),
+        ("review:101", "review"),
+        ("review_comment:202", "review_comment"),
+        ("raw", "raw"),
+        ("other:7", "raw"),
+        ("", "raw"),
+        (None, "raw"),
+    ],
+)
+def test_derive_message_kind(external_message_id: str | None, expected: str) -> None:
+    assert reexported_derive_message_kind is derive_message_kind
+    assert derive_message_kind(external_message_id) == expected
+
+
+def test_find_candidate_facts_populates_message_kind_from_left_join() -> None:
+    rows = [
+        ("f-1", "Use cookies", "auth", "@maya", date(2026, 1, 10), "live", "switch to cookies", None, 0.9, "review_comment:55"),
+        ("f-2", "Keep JWTs", "auth", "@sam", date(2026, 1, 9), "live", "keep JWTs", None, 0.7, None),
+    ]
+
+    class _FakeCursor:
+        def __enter__(self) -> _FakeCursor:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: tuple[object, ...]) -> None:
+            self.sql = sql
+            self.params = params
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return rows
+
+    class _FakeConn:
+        def cursor(self) -> _FakeCursor:
+            return _FakeCursor()
+
+    results = find_candidate_facts(_FakeConn(), card_id="card-1", embedding=[1.0, 0.0])  # type: ignore[arg-type]
+    assert [r.message_kind for r in results] == ["review_comment", "raw"]
+
+    positional = NeighborFact(
+        "f-3", "Claim", "lane", "@dev", date(2026, 1, 8), "live", "quote", None, 0.8
+    )
+    assert positional.message_kind == "raw"
 
 
 def test_find_candidate_facts_scopes_card_status_threshold_and_ignores_lane() -> None:

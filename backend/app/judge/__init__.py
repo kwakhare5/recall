@@ -4,6 +4,7 @@ from app.judge.lookup import (
     DEFAULT_SIMILARITY_THRESHOLD,
     DEFAULT_TOP_K,
     NeighborFact,
+    derive_message_kind,
     find_candidate_facts,
 )
 
@@ -13,6 +14,7 @@ __all__ = [
     "JudgmentKind",
     "JudgmentResult",
     "NeighborFact",
+    "derive_message_kind",
     "embed_text",
     "embed_texts",
     "find_candidate_facts",

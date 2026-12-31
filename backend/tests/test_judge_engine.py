@@ -246,3 +246,120 @@ def test_judge_fact_retries_once_on_schema_mismatch_and_accumulates_usage() -> N
     assert result.judgment == "conflict"
     assert result.target_fact_id == "fact-1"
     assert usage_total == {"prompt_tokens": 60, "completion_tokens": 20, "total_tokens": 80}
+
+
+def test_judge_fact_includes_evidence_quote_and_message_kind_in_prompt() -> None:
+    captured_body: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_body.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "judgment": "conflict",
+                                    "target_fact_id": "fact-1",
+                                    "reason": "Different scope in review comment.",
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    neighbor = NeighborFact(
+        id="fact-1",
+        claim="Use JWTs for auth",
+        lane="auth",
+        author="@dev",
+        date=date(2026, 1, 3),
+        status="live",
+        evidence_quote="Keep JWTs for mobile clients.",
+        conflict_group_id=None,
+        similarity=0.85,
+        message_kind="issue",
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        judge_fact(
+            claim="Auth uses session cookies",
+            author="@maya",
+            date="2026-01-14",
+            evidence_quote="Web app uses session cookies only.",
+            message_kind="review_comment",
+            candidates=[neighbor],
+            api_key="groq-key",
+            model="test-model",
+            client=client,
+        )
+
+    messages = captured_body["messages"]
+    assert isinstance(messages, list)
+    system_prompt = messages[0]["content"]
+    assert "evidence_quote" in system_prompt
+    assert "message_kind" in system_prompt
+
+    prompt_payload = json.loads(messages[1]["content"])
+    assert prompt_payload["new_fact"]["message_kind"] == "review_comment"
+    assert prompt_payload["new_fact"]["evidence_quote"] == "Web app uses session cookies only."
+    assert prompt_payload["existing_candidates"][0]["message_kind"] == "issue"
+    assert prompt_payload["existing_candidates"][0]["evidence_quote"] == "Keep JWTs for mobile clients."
+
+
+def test_judge_fact_omits_empty_quote_and_defaults_message_kind() -> None:
+    captured_body: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_body.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "judgment": "unrelated",
+                                    "target_fact_id": None,
+                                    "reason": "Different topic.",
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    neighbor = NeighborFact(
+        id="fact-1",
+        claim="Use JWTs for auth",
+        lane="auth",
+        author="@dev",
+        date=date(2026, 1, 3),
+        status="live",
+        evidence_quote="",
+        conflict_group_id=None,
+        similarity=0.85,
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        judge_fact(
+            claim="Use Figtree font",
+            author="@maya",
+            date="2026-01-14",
+            candidates=[neighbor],
+            api_key="groq-key",
+            model="test-model",
+            client=client,
+        )
+
+    messages = captured_body["messages"]
+    assert isinstance(messages, list)
+    prompt_payload = json.loads(messages[1]["content"])
+    assert prompt_payload["new_fact"]["message_kind"] == "raw"
+    assert "evidence_quote" not in prompt_payload["new_fact"]
+    assert prompt_payload["existing_candidates"][0]["message_kind"] == "raw"
+    assert "evidence_quote" not in prompt_payload["existing_candidates"][0]

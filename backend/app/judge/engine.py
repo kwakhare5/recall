@@ -21,6 +21,7 @@ Choose exactly one judgment:
 - "unrelated": The new Fact is about a different decision or topic despite similar wording.
 
 Rules:
+- Check evidence_quote and message_kind for scope or authority differences before flagging a "kill" or "conflict".
 - When judgment is "kill", "confirm", or "conflict", target_fact_id MUST be copied verbatim from the provided candidate fact ids.
 - When judgment is "unrelated", target_fact_id MUST be null.
 - Keep reason short and plain (one sentence).
@@ -62,25 +63,37 @@ def _build_user_prompt(
     author: str,
     date: str,
     candidates: list[NeighborFact],
+    evidence_quote: str = "",
+    message_kind: str = "raw",
 ) -> str:
+    new_fact: dict[str, Any] = {
+        "claim": claim,
+        "author": author,
+        "date": date,
+        "message_kind": message_kind,
+    }
+    if evidence_quote.strip():
+        new_fact["evidence_quote"] = evidence_quote
+
+    existing_candidates: list[dict[str, Any]] = []
+    for c in candidates:
+        item: dict[str, Any] = {
+            "id": c.id,
+            "claim": c.claim,
+            "lane": c.lane,
+            "author": c.author,
+            "date": c.date.isoformat(),
+            "status": c.status,
+            "message_kind": c.message_kind,
+            "similarity": round(c.similarity, 4),
+        }
+        if c.evidence_quote and c.evidence_quote.strip():
+            item["evidence_quote"] = c.evidence_quote
+        existing_candidates.append(item)
+
     payload = {
-        "new_fact": {
-            "claim": claim,
-            "author": author,
-            "date": date,
-        },
-        "existing_candidates": [
-            {
-                "id": c.id,
-                "claim": c.claim,
-                "lane": c.lane,
-                "author": c.author,
-                "date": c.date.isoformat(),
-                "status": c.status,
-                "similarity": round(c.similarity, 4),
-            }
-            for c in candidates
-        ],
+        "new_fact": new_fact,
+        "existing_candidates": existing_candidates,
     }
     return json.dumps(payload, ensure_ascii=False)
 
@@ -93,6 +106,8 @@ def judge_fact(
     candidates: list[NeighborFact],
     api_key: str,
     model: str | None,
+    evidence_quote: str = "",
+    message_kind: str = "raw",
     api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
     usage_out: dict[str, int] | None = None,
@@ -116,6 +131,8 @@ def judge_fact(
         author=author,
         date=date,
         candidates=candidates,
+        evidence_quote=evidence_quote,
+        message_kind=message_kind,
     )
 
     def _call() -> str:
