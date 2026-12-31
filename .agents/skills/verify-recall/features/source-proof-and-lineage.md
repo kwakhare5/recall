@@ -4,10 +4,11 @@ Inside a card, users switch between `card` and `lineage` views, resolve conflict
 
 ## Sub-features
 
-- `card-lineage-view` renders dynamic month ticks derived from fact dates and highlights hovered lanes.
-- `conflict-resolve-human` resolves a conflict via `POST /conflicts/{groupId}/resolve`, marking the winner `live`, the loser `dead`, and `resolvedBy = human`.
-- `source-proof-verbatim` highlights the exact verbatim substring (`body.indexOf(quote)`) and flags mismatches as `unverified`.
-- `timeline-chain` renders a lane's facts oldest-first with dead/live/conflict states.
+- `card-lineage-view` renders dynamic month ticks derived from fact dates, highlights hovered lanes, and syncs tab state to `?card=<id>&view=lineage`.
+- `conflict-resolve-human` resolves a conflict via `POST /conflicts/{groupId}/resolve`, marking the winner `live`, the loser `dead`, and `resolvedBy = human` (`picked by you`).
+- `fact-post-commit-controls` supports manual retraction (`POST /facts/{id}/kill`, `retracted by you`), append-only edit (`POST /facts/{id}/edit`, `edited by you` + linked replacement), and server-gated AI undo (`POST /facts/{id}/undo`, shown only when `canUndo === true`, `undone by you`) on both card/conflict rows and source proof.
+- `source-proof-verbatim` highlights the exact verbatim substring using verified server offsets (or `body.indexOf(quote)` fallback) and flags mismatches as `unverified`.
+- `timeline-chain` renders a lane's facts oldest-first with dead/live/conflict states synced to `?card=<id>&view=timeline&fact=<id>`.
 
 ## How to get to it (user POV)
 

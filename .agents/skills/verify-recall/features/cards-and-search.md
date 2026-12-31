@@ -4,10 +4,10 @@ The `/app` home view lists recent cards, filters them by search query, supports 
 
 ## Sub-features
 
-- `cards-list` loads existing cards from `GET /cards` and displays empty-state form when none exist.
-- `cards-search` filters cards by name, subtitle, or summary and opens the first match on `Enter`.
+- `cards-list` loads existing cards from `GET /cards` (cached with TanStack Query) and displays empty-state form when none exist.
+- `cards-search` filters cards locally and searches facts across all cards via `GET /search?q=...` (zero-cost FTS by default; opt-in `?semantic=true` hybrid RRF), showing a `matching facts` list that opens source proof directly.
 - `cards-shortcut` focuses the search input on `Cmd+K` / `Ctrl+K`.
-- `cards-create` creates a new card via `POST /cards` and opens its card view.
+- `cards-create` creates a new card via `POST /cards` and syncs the URL (`?card=<id>&view=card`).
 
 ## How to get to it (user POV)
 
@@ -31,5 +31,6 @@ Preconditions:
 
 ## Gotchas
 
-- Recall has no delete-card endpoint yet. Avoid creating many junk cards on a production database; reuse one card or run destructive checks via `backend/tests/test_api_cards.py`.
+- Recall has no delete-card endpoint yet. Avoid creating many junk cards on a production database; reuse one card or run destructive checks via `backend/tests/test_api_cards.py` or `npm run test:e2e` (which rolls back automatically).
+- Browser calls go through the server-side proxy `/api/recall/[...path]`; when `RECALL_API_KEY` is set, the proxy attaches it without exposing secrets in client bundles.
 - Error banners use amber styling (`bg-amber-bg`, `text-amber-text`) per `DESIGN.md` — look for amber alerts when diagnosing failed fetches.

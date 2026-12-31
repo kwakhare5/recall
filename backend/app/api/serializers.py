@@ -6,7 +6,6 @@ from uuid import UUID
 
 import psycopg
 
-from app.db import has_v3_schema
 from app.formatting import format_date_label, parse_uuid
 
 __all__ = [
@@ -208,29 +207,24 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
                 sm.body,
                 sm.author,
                 sm.posted_at,
-                sm.external_message_id
+                sm.external_message_id,
+                la.event_type,
+                la.actor
             FROM facts f
             LEFT JOIN source_messages sm ON sm.id = f.source_message_id
+            LEFT JOIN LATERAL (
+                SELECT fa.event_type, fa.actor
+                FROM facts_audit fa
+                WHERE fa.fact_id = f.id
+                ORDER BY fa.created_at DESC, fa.id DESC
+                LIMIT 1
+            ) la ON true
             WHERE f.card_id = %s
             ORDER BY f.date DESC, f.created_at DESC
             """,
             (card_id,),
         )
         fact_rows = cur.fetchall()
-
-        latest_audit_by_fact: dict[UUID, tuple[str, str]] = {}
-        if fact_rows and has_v3_schema(conn):
-            cur.execute(
-                """
-                SELECT DISTINCT ON (fact_id) fact_id, event_type, actor
-                FROM facts_audit
-                WHERE card_id = %s
-                ORDER BY fact_id, created_at DESC, id DESC
-                """,
-                (card_id,),
-            )
-            for audit_fact_id, event_type, actor in cur.fetchall():
-                latest_audit_by_fact[audit_fact_id] = (str(event_type), str(actor))
 
     replaced_fact_ids: set[UUID] = {
         row[10] for row in fact_rows if row[10] is not None
@@ -315,10 +309,9 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
         message_url = _derive_github_message_url(source_urls.get(row[2]), row[22])
         if message_url is not None:
             item["messageUrl"] = message_url
-        latest_audit = latest_audit_by_fact.get(row[0])
         can_undo = False
-        if latest_audit is not None:
-            event_type, actor = latest_audit
+        if len(row) > 24 and row[23] is not None and row[24] is not None:
+            event_type, actor = str(row[23]), str(row[24])
             if actor == "ai" and event_type == "killed" and row[7] == "dead":
                 can_undo = True
             elif (

@@ -4,11 +4,11 @@ From a card, a user can add a pasted note or a public GitHub issue/PR URL, extra
 
 ## Sub-features
 
-- `ingest-note` posts pasted raw text to `POST /cards/{id}/ingest` and renders proposal rows.
-- `ingest-github-idempotent` re-importing a GitHub URL skips already-seen messages and returns `0` new proposals when nothing changed.
+- `ingest-note` streams pasted raw text through `POST /cards/{id}/ingest/stream` (keeping `POST /cards/{id}/ingest` intact for REST/MCP) with live lowercase stage progress (`fetching` → `extracting` → `embedding` → `judging` → `done` plus `event: timing`) and renders proposal rows.
+- `ingest-github-idempotent` re-importing a GitHub URL skips already-seen messages (using conditional `If-None-Match`/`304`/`since` and content hashes) and returns `0` new proposals when nothing changed.
 - `proposal-edit` lets the user edit a proposed claim inline (`fix` → `done`) or toggle `accept` / `accepted`.
 - `proposal-keep-both` lets the user override an AI `kill` replacement via `keep both`.
-- `commit-persist` commits accepted proposals via `POST /cards/{id}/commit` with server-side verbatim span verification.
+- `commit-persist` commits accepted proposals via `POST /cards/{id}/commit` with server-side verbatim span verification (and HMAC-SHA256 `proposalToken` verification when `PROPOSAL_SIGNING_SECRET` is set).
 
 ## How to get to it (user POV)
 
