@@ -5,7 +5,12 @@ from typing import Any
 
 import httpx
 
-from app.http_retry import RETRYABLE_ERRORS, RETRYABLE_STATUS_CODES, retry_delay_seconds
+from app.http_retry import (
+    RETRYABLE_ERRORS,
+    RETRYABLE_STATUS_CODES,
+    UpstreamResponseError,
+    retry_delay_seconds,
+)
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 _BASE_BACKOFF_SECONDS = 2.0
@@ -146,7 +151,7 @@ def groq_chat_json(
             try:
                 content = data["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError) as exc:
-                raise ValueError("Unexpected chat API response shape") from exc
+                raise UpstreamResponseError("Unexpected chat API response shape") from exc
             if isinstance(content, str) and (not using_json_schema or content.lstrip().startswith("```")):
                 content = strip_json_fences(content)
             usage = data.get("usage")

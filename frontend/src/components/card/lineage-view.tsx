@@ -141,23 +141,21 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
         {lanes.map(({ lane, facts: laneFacts }, laneIndex) => {
           const dimmed = hoveredLane !== null && hoveredLane !== lane;
           const conflicts = laneFacts.filter((f) => f.status === "conflict");
-          const nonConflicts = laneFacts.filter((f) => f.status !== "conflict");
-          const factById = new Map(laneFacts.map((f) => [f.id, f]));
-          const positions = computePositions(nonConflicts, minTime, maxTime);
+          const hasFork = conflicts.length >= 2;
+          const rowFacts = hasFork ? laneFacts.filter((f) => f.status !== "conflict") : laneFacts;
+          const rowIds = new Set(rowFacts.map((f) => f.id));
+          const positions = computePositions(rowFacts, minTime, maxTime);
 
-          const killLinks = nonConflicts
-            .filter((f) => f.status === "dead" && f.killedByFactId && factById.has(f.killedByFactId))
+          const killLinks = rowFacts
+            .filter((f) => f.status === "dead" && f.killedByFactId && rowIds.has(f.killedByFactId))
             .map((deadFact, idx) => ({
               key: `${deadFact.id}-${deadFact.killedByFactId}`,
               markerId: `arrow-${instanceId}-${laneIndex}-${idx}`,
               startX: positions.get(deadFact.id) ?? dateToPercent(deadFact.date, minTime, maxTime),
-              endX:
-                positions.get(deadFact.killedByFactId!) ??
-                dateToPercent(factById.get(deadFact.killedByFactId!)!.date, minTime, maxTime),
+              endX: positions.get(deadFact.killedByFactId!) ?? dateToPercent(deadFact.date, minTime, maxTime),
               curveDepth: 22 + (idx % 3) * 8,
             }));
 
-          const hasFork = conflicts.length >= 2;
           const forkX = hasFork
             ? Math.min(68, dateToPercent(conflicts[conflicts.length - 1].date, minTime, maxTime))
             : 0;
@@ -177,7 +175,7 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
               </div>
 
               <div className="relative flex-1 min-h-[104px] space-y-2">
-                {nonConflicts.length > 0 && (
+                {rowFacts.length > 0 && (
                   <div className="relative min-h-[104px]">
                     <div className="absolute left-0 right-0 top-[56px] h-[1px] bg-line-subtle" />
 
@@ -187,24 +185,46 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
                         viewBox="0 0 100 40"
                         preserveAspectRatio="none"
                       >
+                        <defs>
+                          {killLinks.map((link) => (
+                            <marker
+                              key={link.markerId}
+                              id={link.markerId}
+                              viewBox="0 0 8 8"
+                              refX="6"
+                              refY="4"
+                              markerWidth="6"
+                              markerHeight="6"
+                              markerUnits="userSpaceOnUse"
+                              orient="auto"
+                            >
+                              <path
+                                d="M1,1 L6,4 L1,7"
+                                fill="none"
+                                stroke="#bdb8ac"
+                                strokeWidth="1.25"
+                              />
+                            </marker>
+                          ))}
+                        </defs>
                         {killLinks.map((link) => (
-                          <g key={link.key}>
-                            <path
-                              d={`M ${link.startX} 0 Q ${(link.startX + link.endX) / 2} ${link.curveDepth} ${link.endX} 2`}
-                              fill="none"
-                              stroke="#bdb8ac"
-                              strokeWidth="1.25"
-                              vectorEffect="non-scaling-stroke"
-                            />
-                            <circle cx={link.endX} cy="2" r="1.4" fill="#bdb8ac" vectorEffect="non-scaling-stroke" />
-                          </g>
+                          <path
+                            key={link.key}
+                            d={`M ${link.startX} 0 Q ${(link.startX + link.endX) / 2} ${link.curveDepth} ${link.endX} 2`}
+                            fill="none"
+                            stroke="#bdb8ac"
+                            strokeWidth="1.25"
+                            vectorEffect="non-scaling-stroke"
+                            markerEnd={`url(#${link.markerId})`}
+                          />
                         ))}
                       </svg>
                     )}
 
-                    {nonConflicts.map((fact) => {
+                    {rowFacts.map((fact) => {
                       const x = positions.get(fact.id) ?? dateToPercent(fact.date, minTime, maxTime);
                       const isDead = fact.status === "dead";
+                      const isConflict = fact.status === "conflict";
                       return (
                         <div key={fact.id} className="absolute top-0" style={{ left: `${x}%` }}>
                           <button
@@ -224,12 +244,15 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
                               </span>
                               <span className="block text-[12px] text-ink-muted mt-0.5">
                                 {getSourceShort(fact)}
+                                {isConflict ? " · conflict" : ""}
                               </span>
                             </span>
                             <span
                               className={`w-2 h-2 rounded-full transition-transform group-hover:scale-125 ${
                                 isDead
                                   ? "bg-surface border-[1.5px] border-line-inactive"
+                                  : isConflict
+                                  ? "bg-amber-line"
                                   : "bg-ink"
                               }`}
                             />

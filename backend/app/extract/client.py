@@ -169,10 +169,9 @@ def extract_facts(
         return []
 
     ordered_messages = sorted(messages, key=lambda msg: (msg.posted_at, msg.external_message_id))
-    effective_max_messages = batch_size if max_chunk_chars is None else max(batch_size, 6)
     chunks = _chunk_messages(
         ordered_messages,
-        max_messages=effective_max_messages,
+        max_messages=batch_size,
         max_chars=max_chunk_chars,
     )
     pace_lock = threading.Lock()

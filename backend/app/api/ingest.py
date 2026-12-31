@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.api.cards import get_db
 from app.api.serializers import fetch_card_detail, parse_uuid
+from app.http_retry import UpstreamResponseError
 from app.ingest.github import fetch_github_thread
 from app.ingest.service import (
     get_existing_source_messages,
@@ -250,7 +251,7 @@ def ingest_source(
             http_client=http_client,
             conn_factory=lambda: open_db(request),
         )
-    except (httpx.HTTPStatusError, httpx.RequestError, ValueError) as exc:
+    except (httpx.HTTPStatusError, httpx.RequestError, UpstreamResponseError) as exc:
         raise _upstream_http_error(exc, service="AI provider") from exc
 
     temp_to_external = {msg.id: msg.external_message_id for msg in prepared.new_messages}

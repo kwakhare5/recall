@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import math
-import time
 
 import httpx
 
-from app.http_retry import RETRYABLE_ERRORS, RETRYABLE_STATUS_CODES, retry_delay_seconds
+from app.http_retry import request_with_retry
 
 GEMINI_BATCH_EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
 _MAX_BATCH_SIZE = 100
@@ -46,34 +45,14 @@ def _post_with_retry(
     headers: dict[str, str],
     json_body: dict[str, object],
 ) -> httpx.Response:
-    for attempt in range(_MAX_RETRIES + 1):
-        try:
-            response = http_client.post(url, headers=headers, json=json_body)
-        except RETRYABLE_ERRORS:
-            if attempt >= _MAX_RETRIES:
-                raise
-            time.sleep(
-                retry_delay_seconds(
-                    None,
-                    attempt,
-                    base_seconds=_BASE_BACKOFF_SECONDS,
-                    max_seconds=_MAX_BACKOFF_SECONDS,
-                )
-            )
-            continue
-        if response.status_code in RETRYABLE_STATUS_CODES and attempt < _MAX_RETRIES:
-            time.sleep(
-                retry_delay_seconds(
-                    response,
-                    attempt,
-                    base_seconds=_BASE_BACKOFF_SECONDS,
-                    max_seconds=_MAX_BACKOFF_SECONDS,
-                )
-            )
-            continue
-        response.raise_for_status()
-        return response
-    raise RuntimeError("Unreachable retry loop exit")  # pragma: no cover
+    response = request_with_retry(
+        lambda: http_client.post(url, headers=headers, json=json_body),
+        max_retries=_MAX_RETRIES,
+        base_seconds=_BASE_BACKOFF_SECONDS,
+        max_seconds=_MAX_BACKOFF_SECONDS,
+    )
+    response.raise_for_status()
+    return response
 
 
 def _validate_and_normalize_embedding(

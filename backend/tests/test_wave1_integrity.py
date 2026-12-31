@@ -121,6 +121,12 @@ def test_fetch_card_detail_uses_two_sql_queries() -> None:
                     None,
                     None,
                     None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
                 )
             ]
 
@@ -238,6 +244,8 @@ def test_commit_raises_stale_target_error_when_target_is_dead() -> None:
         def fetchall(self) -> list[tuple[object, ...]]:
             if "FROM source_messages" in self._last_sql:
                 return [(src_id, msg_id, "Use cookies")]
+            if "LOWER(TRIM(claim))" in self._last_sql:
+                return []
             return [(target_id, None, "dead")]
 
     class _Conn:

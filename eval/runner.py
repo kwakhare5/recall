@@ -270,19 +270,18 @@ def replay_thread_recall(
                     judgment_reason=proposal["reason"],
                 )
                 if use_default_embedder:
-                    cached_vec = embedding_cache.get(
-                        cache_key(proposal["claim"], settings)
-                    )
-                    vec = (
-                        cached_vec
-                        if cached_vec is not None
-                        else embed_fn(
+                    ck = cache_key(proposal["claim"], settings)
+                    cached_vec = embedding_cache.get(ck)
+                    if cached_vec is not None:
+                        vec = cached_vec
+                    else:
+                        vec = embed_fn(
                             proposal["claim"],
                             api_key=settings.gemini_api_key,
                             model=settings.embedding_model,
                             output_dimensionality=settings.embedding_dim,
                         )
-                    )
+                        embedding_cache.set(ck, vec)
                 else:
                     with vec_lock:
                         vec = vec_by_claim.get(proposal["claim"], [])

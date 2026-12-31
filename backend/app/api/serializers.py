@@ -279,21 +279,20 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
             item["killedReason"] = row[15]
         if row[16] is not None:
             item["killedOnDate"] = row[16].isoformat()
-        if len(row) > 17 and row[17] is not None:
+        if row[17] is not None:
             item["evidenceStart"] = int(row[17])
-        if len(row) > 18 and row[18] is not None:
+        if row[18] is not None:
             item["evidenceEnd"] = int(row[18])
-        if len(row) > 19 and row[19] is not None:
+        if row[19] is not None:
             item["messageBody"] = row[19]
-        if len(row) > 20 and row[20] is not None:
+        if row[20] is not None:
             item["messageAuthor"] = row[20]
-        if len(row) > 21 and row[21] is not None:
+        if row[21] is not None:
             item["messageDate"] = row[21].date().isoformat()
             item["messageDateLabel"] = format_date_label(row[21])
-        if len(row) > 22:
-            message_url = _derive_github_message_url(source_urls.get(row[2]), row[22])
-            if message_url is not None:
-                item["messageUrl"] = message_url
+        message_url = _derive_github_message_url(source_urls.get(row[2]), row[22])
+        if message_url is not None:
+            item["messageUrl"] = message_url
         facts.append(item)
 
     return {

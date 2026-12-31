@@ -14,6 +14,10 @@ RETRYABLE_ERRORS = (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError)
 _T = TypeVar("_T")
 
 
+class UpstreamResponseError(ValueError):
+    """Raised when an external HTTP/LLM provider returns malformed or unexpected output."""
+
+
 def retry_delay_seconds(
     response: httpx.Response | None,
     attempt: int,
@@ -95,5 +99,5 @@ def parse_with_single_retry(
             return parse(content)
         except (ValueError, TypeError) as exc:
             if attempt == 1:
-                raise ValueError(error_message) from exc
+                raise UpstreamResponseError(error_message) from exc
     raise RuntimeError("Unreachable retry loop exit")  # pragma: no cover

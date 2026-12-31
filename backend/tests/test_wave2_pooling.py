@@ -191,6 +191,12 @@ def test_card_read_endpoints_support_etag_and_304() -> None:
                     None,
                     None,
                     None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
                 )
             ]
 

@@ -204,7 +204,7 @@ def test_chunk_messages_packs_short_messages_and_isolates_oversized_body() -> No
             client=client,
         )
 
-    assert seen_chunks == [["1", "2", "3"], ["4"], ["5", "6"]]
+    assert seen_chunks == [["1", "2"], ["3"], ["4"], ["5", "6"]]
 
 
 def test_parallel_extraction_preserves_order_and_guards_before_call_with_lock() -> None:

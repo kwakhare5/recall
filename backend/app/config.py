@@ -41,6 +41,19 @@ def _parse_cors_origins(raw: str | None) -> tuple[str, ...]:
     return origins or ("http://localhost:3000",)
 
 
+def _parse_positive_int(name: str, default: str | None = None) -> int | None:
+    raw = os.getenv(name, "" if default is None else default).strip()
+    if not raw and default is None:
+        return None
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be an integer") from exc
+    if value <= 0:
+        raise RuntimeError(f"{name} must be positive")
+    return value
+
+
 def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     """Load runtime configuration and fail loudly if required secrets are missing."""
     if env_file is not None and env_file.exists():
@@ -64,39 +77,11 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     if missing:
         raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
 
-    raw_dim = os.getenv("EMBEDDING_DIM", "1536").strip()
-    try:
-        embedding_dim = int(raw_dim)
-    except ValueError as exc:
-        raise RuntimeError("EMBEDDING_DIM must be an integer") from exc
-    if embedding_dim <= 0:
-        raise RuntimeError("EMBEDDING_DIM must be positive")
-
-    raw_extract_batch_size = os.getenv("EXTRACTION_BATCH_SIZE", "2").strip()
-    try:
-        extract_batch_size = int(raw_extract_batch_size)
-    except ValueError as exc:
-        raise RuntimeError("EXTRACTION_BATCH_SIZE must be an integer") from exc
-    if extract_batch_size <= 0:
-        raise RuntimeError("EXTRACTION_BATCH_SIZE must be positive")
-
-    raw_extract_max_chunk_chars = os.getenv("EXTRACT_MAX_CHUNK_CHARS", "8000").strip()
-    try:
-        extract_max_chunk_chars = int(raw_extract_max_chunk_chars)
-    except ValueError as exc:
-        raise RuntimeError("EXTRACT_MAX_CHUNK_CHARS must be an integer") from exc
-    if extract_max_chunk_chars <= 0:
-        raise RuntimeError("EXTRACT_MAX_CHUNK_CHARS must be positive")
-
-    raw_chat_max_tokens = os.getenv("CHAT_MAX_TOKENS", "").strip()
-    chat_max_tokens: int | None = None
-    if raw_chat_max_tokens:
-        try:
-            chat_max_tokens = int(raw_chat_max_tokens)
-        except ValueError as exc:
-            raise RuntimeError("CHAT_MAX_TOKENS must be an integer") from exc
-        if chat_max_tokens <= 0:
-            raise RuntimeError("CHAT_MAX_TOKENS must be positive")
+    embedding_dim = _parse_positive_int("EMBEDDING_DIM", "1536")
+    extract_batch_size = _parse_positive_int("EXTRACTION_BATCH_SIZE", "2")
+    extract_max_chunk_chars = _parse_positive_int("EXTRACT_MAX_CHUNK_CHARS", "8000")
+    chat_max_tokens = _parse_positive_int("CHAT_MAX_TOKENS")
+    assert embedding_dim is not None and extract_batch_size is not None and extract_max_chunk_chars is not None
 
     chat_reasoning_effort = os.getenv("CHAT_REASONING_EFFORT", "").strip() or None
 

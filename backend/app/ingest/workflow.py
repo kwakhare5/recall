@@ -18,7 +18,6 @@ from app.formatting import format_date_label, parse_uuid
 from app.groq import accumulate_usage
 from app.ingest.commit import (
     StaleTargetError,
-    _promote_orphan_conflict_member,
     commit_accepted_proposals,
     validate_proposal_basics,
 )
@@ -340,6 +339,11 @@ def build_proposals(
         batch_by_id: dict[str, _BatchEntry] = {}
         killed_db_ids: set[str] = set()
         promoted_db_ids: set[str] = set()
+        comp_db_by_id: dict[str, NeighborFact] = {}
+        for comp_i in comp_indices:
+            for neighbor in db_neighbors_by_idx[comp_i]:
+                comp_db_by_id.setdefault(neighbor.id, neighbor)
+        component_db_neighbors = list(comp_db_by_id.values())
 
         for idx in comp_indices:
             candidate = ordered_candidates[idx]
@@ -411,7 +415,7 @@ def build_proposals(
                         if old_group is not None:
                             _promote_orphan_in_state(
                                 batch_overlay,
-                                db_neighbors,
+                                component_db_neighbors,
                                 old_group,
                                 killed_db_ids=killed_db_ids,
                                 promoted_db_ids=promoted_db_ids,
@@ -423,7 +427,7 @@ def build_proposals(
                         if old_group is not None:
                             _promote_orphan_in_state(
                                 batch_overlay,
-                                db_neighbors,
+                                component_db_neighbors,
                                 old_group,
                                 killed_db_ids=killed_db_ids,
                                 promoted_db_ids=promoted_db_ids,
@@ -470,6 +474,7 @@ def build_proposals(
             for idx in batch_indices
         ]
         batch_usage: dict[str, int] = {}
+        _pace_chat()
         try:
             judgments = judge_facts_batch(
                 batch_items,
@@ -496,7 +501,7 @@ def build_proposals(
 
     components = _partition_components(vectors, min_similarity, db_neighbors_by_idx)
     proposals_by_idx: dict[int, dict[str, Any]] = {}
-    if judge_fn is judge_fact and min_chat_interval_s <= 0.0:
+    if judge_fn is judge_fact:
         single_with_neighbors: list[int] = []
         multi_comps: list[list[int]] = []
         for comp in components:
@@ -520,14 +525,14 @@ def build_proposals(
             for start in range(0, len(single_with_neighbors), _MAX_JUDGE_BATCH_SIZE)
         ]
         total_tasks = len(single_chunks) + len(multi_comps)
-        if total_tasks == 1:
-            if single_chunks:
-                for idx, item in _judge_single_batch(single_chunks[0]):
+        if min_chat_interval_s > 0.0 or total_tasks <= 1:
+            for chunk in single_chunks:
+                for idx, item in _judge_single_batch(chunk):
                     proposals_by_idx[idx] = item
-            elif multi_comps:
-                for idx, item in _judge_component(multi_comps[0]):
+            for comp in multi_comps:
+                for idx, item in _judge_component(comp):
                     proposals_by_idx[idx] = item
-        elif total_tasks > 1:
+        else:
             with ThreadPoolExecutor(max_workers=min(_MAX_JUDGE_WORKERS, total_tasks)) as executor:
                 futures = [executor.submit(_judge_single_batch, chunk) for chunk in single_chunks]
                 futures.extend(executor.submit(_judge_component, comp) for comp in multi_comps)
@@ -556,7 +561,6 @@ __all__ = [
     "_embedding_cache",
     "_merge_neighbors",
     "_partition_components",
-    "_promote_orphan_conflict_member",
     "_promote_orphan_in_state",
     "build_proposals",
     "cache_key",

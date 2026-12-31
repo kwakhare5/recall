@@ -23,7 +23,6 @@ _MESSAGE_KIND_PREFIXES: tuple[tuple[str, str], ...] = (
 
 _PGVECTOR_VERSION_CACHE: dict[str, tuple[int, ...] | None] = {}
 _PGVECTOR_CACHE_LOCK = threading.Lock()
-_FAKE_DB_GUARD_ERRORS = (AttributeError, AssertionError, KeyError, NotImplementedError, TypeError)
 
 
 def reset_hnsw_guard_cache() -> None:
@@ -62,7 +61,6 @@ def _apply_hnsw_guard(conn: psycopg.Connection) -> None:
     if info is not None and getattr(info, "transaction_status", None) == TransactionStatus.INERROR:
         return
 
-    is_real_conn = isinstance(conn, psycopg.Connection)
     cache_key = _connection_cache_key(conn)
     version: tuple[int, ...] | None = None
     cached = False
@@ -74,18 +72,10 @@ def _apply_hnsw_guard(conn: psycopg.Connection) -> None:
                 cached = True
 
     if not cached:
-        try:
-            with conn.cursor() as cur:
-                fetchone = getattr(cur, "fetchone", None)
-                if fetchone is None:
-                    return
-                cur.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
-                row = fetchone()
-            version = _parse_pgvector_version(row[0]) if row else None
-        except _FAKE_DB_GUARD_ERRORS:
-            if is_real_conn:
-                raise
-            return
+        with conn.cursor() as cur:
+            cur.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+            row = cur.fetchone()
+        version = _parse_pgvector_version(row[0]) if row else None
 
         if cache_key is not None:
             with _PGVECTOR_CACHE_LOCK:
@@ -94,16 +84,11 @@ def _apply_hnsw_guard(conn: psycopg.Connection) -> None:
     if version is None:
         return
 
-    try:
-        with conn.cursor() as cur:
-            if version >= (0, 8):
-                cur.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
-            else:
-                cur.execute("SET LOCAL hnsw.ef_search = 100")
-    except _FAKE_DB_GUARD_ERRORS:
-        if is_real_conn:
-            raise
-        return
+    with conn.cursor() as cur:
+        if version >= (0, 8):
+            cur.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
+        else:
+            cur.execute("SET LOCAL hnsw.ef_search = 100")
 
 
 def derive_message_kind(external_message_id: str | None) -> str:

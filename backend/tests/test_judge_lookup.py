@@ -134,7 +134,7 @@ def test_embed_text_task_type_inclusion_and_omission() -> None:
 
 def test_embed_text_retries_429_503_and_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     sleeps: list[float] = []
-    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+    monkeypatch.setattr("app.http_retry.time.sleep", sleeps.append)
 
     calls = 0
 
@@ -159,7 +159,7 @@ def test_embed_text_retries_429_503_and_timeout(monkeypatch: pytest.MonkeyPatch)
 
 def test_embed_text_raises_after_bounded_429_retries(monkeypatch: pytest.MonkeyPatch) -> None:
     sleeps: list[float] = []
-    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+    monkeypatch.setattr("app.http_retry.time.sleep", sleeps.append)
 
     calls = 0
 
@@ -179,7 +179,7 @@ def test_embed_text_raises_after_bounded_429_retries(monkeypatch: pytest.MonkeyP
 
 def test_embed_text_does_not_retry_non_transient_4xx(monkeypatch: pytest.MonkeyPatch) -> None:
     sleeps: list[float] = []
-    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+    monkeypatch.setattr("app.http_retry.time.sleep", sleeps.append)
 
     calls = 0
 
@@ -367,7 +367,7 @@ def test_embed_texts_validation_and_bad_response_shapes() -> None:
 
 def test_embed_texts_retries_429_and_timeout_per_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
     sleeps: list[float] = []
-    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+    monkeypatch.setattr("app.http_retry.time.sleep", sleeps.append)
 
     calls = 0
 
@@ -402,9 +402,14 @@ def test_find_candidate_facts_orders_by_cosine_distance_for_hnsw() -> None:
         def __exit__(self, *_: object) -> None:
             return None
 
-        def execute(self, sql: str, params: tuple[object, ...]) -> None:
+        def execute(self, sql: str, params: tuple[object, ...] = ()) -> None:
+            if "pg_extension" in sql or sql.startswith("SET LOCAL "):
+                return
             captured["sql"] = sql
             captured["params"] = params
+
+        def fetchone(self) -> tuple[object, ...] | None:
+            return ("0.8.0",)
 
         def fetchall(self) -> list[tuple[object, ...]]:
             return []
@@ -460,9 +465,17 @@ def test_find_candidate_facts_populates_message_kind_from_left_join() -> None:
         def __exit__(self, *_: object) -> None:
             return None
 
-        def execute(self, sql: str, params: tuple[object, ...]) -> None:
+        def execute(self, sql: str, params: tuple[object, ...] = ()) -> None:
+            if "pg_extension" in sql or sql.startswith("SET LOCAL "):
+                return
             self.sql = sql
             self.params = params
+
+        def fetchone(self) -> tuple[object, ...] | None:
+            return ("0.8.0",)
+
+        def fetchone(self) -> tuple[object, ...] | None:
+            return ("0.8.0",)
 
         def fetchall(self) -> list[tuple[object, ...]]:
             return rows

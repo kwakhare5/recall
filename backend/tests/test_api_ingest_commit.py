@@ -382,7 +382,24 @@ class _FakeCursor:
         self._rows = []
         self.rowcount = 0
 
+        if norm.startswith("SELECT extversion FROM pg_extension"):
+            self._rows = [("0.8.0",)]
+            return
+
+        if norm.startswith("SET LOCAL "):
+            return
+
         if norm.startswith("SELECT pg_advisory_xact_lock"):
+            return
+
+        if norm.startswith("SELECT source_message_id, LOWER(TRIM(claim)) FROM facts"):
+            cid, mids = params
+            mid_set = set(mids)
+            self._rows = [
+                (f["source_message_id"], f["claim"].strip().lower())
+                for f in self._db.facts.values()
+                if str(f["card_id"]) == str(cid) and f["source_message_id"] in mid_set
+            ]
             return
 
         if norm.startswith("SELECT c.id, c.name, c.subtitle, c.created_at, s.id, s.card_id, s.kind"):
@@ -1054,7 +1071,7 @@ def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
 
         kill_a = {
             **p,
-            "claim": "Use Redis for cache",
+            "claim": "Replace Option A with Redis",
             "date": "2026-02-10",
             "judgment": "kill",
             "targetFactId": str(fa_id),

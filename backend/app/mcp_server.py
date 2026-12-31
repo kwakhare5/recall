@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import atexit
 import os
+import weakref
 from typing import Any
 
 import httpx
@@ -71,8 +71,6 @@ def create_mcp_server(
         if client is not None
         else httpx.Client(timeout=DEFAULT_TIMEOUT_SECONDS, transport=transport)
     )
-    if owns_client:
-        atexit.register(shared_client.close)
 
     server = MCPServer(
         name="recall",
@@ -82,6 +80,8 @@ def create_mcp_server(
             "(and see active conflicts), and get_card for full sources and facts."
         ),
     )
+    if owns_client:
+        weakref.finalize(server, shared_client.close)
 
     @server.tool()
     def list_cards() -> list[dict[str, Any]]:

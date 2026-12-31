@@ -36,30 +36,11 @@ def validate_proposal_basics(proposal: Any) -> tuple[UUID, UUID, date, str, str,
     return source_id, message_id, fact_date, claim, lane, author
 
 
-def _promote_orphan_conflict_member(cur: psycopg.Cursor[Any], group_id: UUID) -> UUID | None:
-    cur.execute(
-        """
-        SELECT id
-        FROM facts
-        WHERE conflict_group_id = %s
-          AND status <> 'dead'
-        """,
-        (group_id,),
+def _rollback_stale(conn: psycopg.Connection) -> None:
+    conn.rollback()
+    raise StaleTargetError(
+        "A target fact was already changed or killed. Refresh the card and try again."
     )
-    survivors = cur.fetchall()
-    if len(survivors) == 1:
-        survivor_id: UUID = survivors[0][0]
-        cur.execute(
-            """
-            UPDATE facts
-            SET status = 'live',
-                conflict_group_id = NULL
-            WHERE id = %s
-            """,
-            (survivor_id,),
-        )
-        return survivor_id
-    return None
 
 
 def commit_accepted_proposals(
@@ -107,6 +88,12 @@ def commit_accepted_proposals(
     proposal_id_to_fact_id: dict[str, UUID] = {}
 
     with conn.cursor() as cur:
+        for src_id_lock in sorted({v[0] for v in validated}, key=str):
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+                (str(card_id), str(src_id_lock)),
+            )
+
         msg_bodies: dict[tuple[UUID, UUID], str] = {}
         if message_ids:
             cur.execute(
@@ -121,6 +108,20 @@ def commit_accepted_proposals(
             )
             for src_id, msg_id, body in cur.fetchall():
                 msg_bodies[(src_id, msg_id)] = body
+
+        existing_claims: set[tuple[UUID, str]] = set()
+        if message_ids:
+            cur.execute(
+                """
+                SELECT source_message_id, LOWER(TRIM(claim))
+                FROM facts
+                WHERE card_id = %s
+                  AND source_message_id = ANY(%s)
+                """,
+                (card_id, list(message_ids)),
+            )
+            for existing_msg_id, norm_claim in cur.fetchall():
+                existing_claims.add((existing_msg_id, norm_claim))
 
         target_groups: dict[UUID, UUID | None] = {}
         target_statuses: dict[UUID, str] = {}
@@ -160,6 +161,7 @@ def commit_accepted_proposals(
                     FROM facts
                     WHERE conflict_group_id = ANY(%s)
                       AND status <> 'dead'
+                    FOR UPDATE
                     """,
                     (list(kill_group_ids),),
                 )
@@ -217,6 +219,10 @@ def commit_accepted_proposals(
                     http_client=http_client,
                 )
 
+            if (message_id, claim.lower()) in existing_claims:
+                continue
+            existing_claims.add((message_id, claim.lower()))
+
             fact_status = "live"
             replaces_fact_id: UUID | None = None
             conflict_group_id: UUID | None = None
@@ -224,18 +230,12 @@ def commit_accepted_proposals(
 
             if proposal.judgment == "kill" and not proposal.keepBoth and target_uuid is not None:
                 if target_statuses.get(target_uuid) not in ("live", "conflict"):
-                    conn.rollback()
-                    raise StaleTargetError(
-                        "A target fact was already changed or killed. Refresh the card and try again."
-                    )
+                    _rollback_stale(conn)
                 replaces_fact_id = target_uuid
                 kill_target = True
             elif proposal.judgment == "conflict" and target_uuid is not None:
                 if target_statuses.get(target_uuid) not in ("live", "conflict"):
-                    conn.rollback()
-                    raise StaleTargetError(
-                        "A target fact was already changed or killed. Refresh the card and try again."
-                    )
+                    _rollback_stale(conn)
                 fact_status = "conflict"
                 conflict_group_id = target_conflict_group or uuid4()
 
@@ -404,10 +404,7 @@ def commit_accepted_proposals(
                     (ref_uuid, reason, killed_on_date, target_uuid),
                 )
                 if cur.rowcount == 0:
-                    conn.rollback()
-                    raise StaleTargetError(
-                        "A target fact was already changed or killed. Refresh the card and try again."
-                    )
+                    _rollback_stale(conn)
             elif op == "promote":
                 cur.execute(
                     """
@@ -415,6 +412,7 @@ def commit_accepted_proposals(
                     SET status = 'live',
                         conflict_group_id = NULL
                     WHERE id = %s
+                      AND status = 'conflict'
                     """,
                     (target_uuid,),
                 )
@@ -430,9 +428,6 @@ def commit_accepted_proposals(
                     (ref_uuid, target_uuid),
                 )
                 if cur.rowcount == 0:
-                    conn.rollback()
-                    raise StaleTargetError(
-                        "A target fact was already changed or killed. Refresh the card and try again."
-                    )
+                    _rollback_stale(conn)
 
     conn.commit()

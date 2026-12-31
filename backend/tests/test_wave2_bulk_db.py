@@ -110,7 +110,7 @@ def test_apply_hnsw_guard_version_selection_and_caching() -> None:
     assert sql_08.count("SELECT extversion FROM pg_extension WHERE extname = 'vector'") == 2
 
 
-def test_apply_hnsw_guard_fails_safely_on_unmocked_fake_conn() -> None:
+def test_apply_hnsw_guard_does_not_swallow_db_errors() -> None:
     reset_hnsw_guard_cache()
 
     class _RaisingCur:
@@ -127,7 +127,8 @@ def test_apply_hnsw_guard_fails_safely_on_unmocked_fake_conn() -> None:
             return None
 
     fake_conn = SimpleNamespace(cursor=lambda: _RaisingCur())
-    _apply_hnsw_guard(fake_conn)  # type: ignore[arg-type]
+    with pytest.raises(AssertionError, match="pg_extension"):
+        _apply_hnsw_guard(fake_conn)  # type: ignore[arg-type]
 
 
 def test_find_candidate_facts_binds_vector_once_via_cte() -> None:
@@ -320,7 +321,12 @@ def test_commit_accepted_proposals_bulk_insert_and_intra_batch_semantics() -> No
             executed.append((norm, params))
             self._rows = []
             self.rowcount = 0
-            if "FROM source_messages sm JOIN sources s" in norm:
+            if norm.startswith("SELECT pg_advisory_xact_lock"):
+                return
+            elif "LOWER(TRIM(claim))" in norm:
+                self._rows = []
+                return
+            elif "FROM source_messages sm JOIN sources s" in norm:
                 self._rows = [(src_id, msg_id, "Drop A. Use B. Challenge Drop A. Kept live.")]
             elif "SELECT id, conflict_group_id, status FROM facts" in norm:
                 for fid in params[0]:
@@ -498,7 +504,12 @@ def test_commit_accepted_proposals_bulk_insert_and_intra_batch_semantics() -> No
     class _Cur2(_Cur):
         def execute(self, sql: str, params: tuple[object, ...] = ()) -> None:
             norm = " ".join(sql.split())
-            if "FROM source_messages sm JOIN sources s" in norm:
+            if norm.startswith("SELECT pg_advisory_xact_lock"):
+                return
+            elif "LOWER(TRIM(claim))" in norm:
+                self._rows = []
+                return
+            elif "FROM source_messages sm JOIN sources s" in norm:
                 self._rows = [(src_id, msg_id, "Kill 1. Kill 2.")]
                 return
             if "SELECT id, conflict_group_id, status FROM facts" in norm:

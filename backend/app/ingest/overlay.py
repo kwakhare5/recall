@@ -79,6 +79,14 @@ def _promote_orphan_in_state(
     overlay_survivors = [
         e for e in batch_overlay if e.conflict_group_id == group_id and e.status != "dead"
     ]
+    db_survivors = [
+        n
+        for n in db_neighbors
+        if n.conflict_group_id == group_id
+        and n.id not in killed_db_ids
+        and n.id not in promoted_db_ids
+        and n.status != "dead"
+    ]
     if db_group_member_counts is not None and group_id in db_group_member_counts:
         killed_in_group = sum(
             1
@@ -93,35 +101,14 @@ def _promote_orphan_in_state(
         remaining_db = max(
             0, db_group_member_counts[group_id] - killed_in_group - promoted_in_group
         )
-        if len(overlay_survivors) + remaining_db == 1:
-            if overlay_survivors:
-                overlay_survivors[0].status = "live"
-                overlay_survivors[0].conflict_group_id = None
-            else:
-                for n in db_neighbors:
-                    if (
-                        n.conflict_group_id == group_id
-                        and n.id not in killed_db_ids
-                        and n.id not in promoted_db_ids
-                        and n.status != "dead"
-                    ):
-                        promoted_db_ids.add(n.id)
-                        break
-        return
+    else:
+        remaining_db = len(db_survivors)
 
-    db_survivors = [
-        n
-        for n in db_neighbors
-        if n.conflict_group_id == group_id
-        and n.id not in killed_db_ids
-        and n.id not in promoted_db_ids
-        and n.status != "dead"
-    ]
-    if len(overlay_survivors) + len(db_survivors) == 1:
+    if len(overlay_survivors) + remaining_db == 1:
         if overlay_survivors:
             overlay_survivors[0].status = "live"
             overlay_survivors[0].conflict_group_id = None
-        else:
+        elif db_survivors:
             promoted_db_ids.add(db_survivors[0].id)
 
 
