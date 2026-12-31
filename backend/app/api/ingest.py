@@ -240,15 +240,17 @@ def commit_proposals(
     if parsed_card_id is None:
         raise HTTPException(status_code=404, detail="Card not found")
 
-    with _db_connection(request) as conn:
-        if not _card_exists(conn, parsed_card_id):
-            raise HTTPException(status_code=404, detail="Card not found")
-
     accepted = [p for p in body.proposals if p.accepted]
     rejected_proposal_ids = {p.id for p in body.proposals if not p.accepted and p.id}
     if not accepted:
         with _db_connection(request) as conn:
+            if not _card_exists(conn, parsed_card_id):
+                raise HTTPException(status_code=404, detail="Card not found")
             return _require_card_detail(conn, parsed_card_id)
+
+    with _db_connection(request) as conn:
+        if not _card_exists(conn, parsed_card_id):
+            raise HTTPException(status_code=404, detail="Card not found")
 
     settings = request.app.state.settings
     try:
