@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 
-from app.ingest.github import GitHubThread, fetch_github_thread
+from app.ingest.github import GitHubThread, IngestedMessage, fetch_github_thread
 
 RawSourceKind = Literal["call_note", "slack", "email"]
 
@@ -77,6 +77,22 @@ def get_existing_source_messages(
         )
         seen_ids = {row[0] for row in cur.fetchall()}
     return source_id, title, seen_ids
+
+
+def detect_edited_messages(
+    messages: list[IngestedMessage],
+    existing_hashes: dict[str, str],
+) -> tuple[list[IngestedMessage], list[IngestedMessage]]:
+    """Split fetched GitHub messages into (unseen, edited) using stored content hashes."""
+    unseen: list[IngestedMessage] = []
+    edited: list[IngestedMessage] = []
+    for msg in messages:
+        prev_hash = existing_hashes.get(msg.external_message_id)
+        if prev_hash is None:
+            unseen.append(msg)
+        elif msg.content_hash is not None and prev_hash != msg.content_hash:
+            edited.append(msg)
+    return unseen, edited
 
 
 def prepare_github_ingest(

@@ -91,7 +91,7 @@ def test_fetch_github_thread_sends_auth_header_on_shared_client_skips_empty_body
             client=shared_client,
         )
 
-    assert len(auth_headers) == 4
+    assert len(auth_headers) == 5
     assert all(header == "Bearer ghp_secret" for header in auth_headers)
     assert [m.external_message_id for m in thread.messages] == ["review_comment:51"]
     assert thread.messages[0].path == "app/auth.py"

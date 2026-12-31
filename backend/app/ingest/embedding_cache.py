@@ -1,15 +1,67 @@
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 from collections import OrderedDict
 
 import httpx
+import psycopg
 
 from app.config import Settings
-from app.judge import embed_text
+from app.judge import embed_text, format_vector
 
 EmbeddingCacheKey = tuple[str, str, int]
+
+
+def text_hash(normalized_claim: str) -> str:
+    """Return a stable SHA-256 hex digest for a normalized claim string."""
+    return hashlib.sha256(normalized_claim.encode("utf-8")).hexdigest()
+
+
+def load_embedding_from_db(
+    conn: psycopg.Connection,
+    key: EmbeddingCacheKey,
+) -> list[float] | None:
+    """Read a cached vector from Postgres embedding_cache (requires migration 0003)."""
+    normalized, model, dim = key
+    digest = text_hash(normalized)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT embedding::text
+            FROM embedding_cache
+            WHERE text_hash = %s AND model = %s AND dim = %s
+            """,
+            (digest, model, dim),
+        )
+        row = cur.fetchone()
+    if row is None or not row[0]:
+        return None
+    raw = str(row[0]).strip().strip("[]")
+    if not raw:
+        return None
+    return [float(part) for part in raw.split(",")]
+
+
+def save_embedding_to_db(
+    conn: psycopg.Connection,
+    key: EmbeddingCacheKey,
+    vec: list[float],
+) -> None:
+    """Upsert a computed vector into Postgres embedding_cache (requires migration 0003)."""
+    normalized, model, dim = key
+    digest = text_hash(normalized)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO embedding_cache (text_hash, model, dim, embedding, updated_at)
+            VALUES (%s, %s, %s, %s::vector, now())
+            ON CONFLICT (text_hash, model, dim)
+            DO UPDATE SET embedding = EXCLUDED.embedding, updated_at = now()
+            """,
+            (digest, model, dim, format_vector(vec)),
+        )
 
 
 class EmbeddingCache:
