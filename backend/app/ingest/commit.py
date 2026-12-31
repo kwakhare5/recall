@@ -13,7 +13,13 @@ from app.config import Settings
 from app.db import has_v3_schema
 from app.extract.verify import verify_evidence_span
 from app.formatting import parse_uuid
-from app.ingest.embedding_cache import get_or_embed_claim
+from app.ingest.embedding_cache import (
+    cache_key,
+    embedding_cache,
+    get_or_embed_claim,
+    load_embedding_from_db,
+    save_embedding_to_db,
+)
 from app.judge import format_vector
 
 
@@ -220,11 +226,22 @@ def commit_accepted_proposals(
             if precomputed_embeddings is not None:
                 vec = precomputed_embeddings[idx]
             else:
-                vec = get_or_embed_claim(
-                    claim=claim,
-                    settings=settings,
-                    http_client=http_client,
-                )
+                emb_key = cache_key(claim, settings)
+                cached_vec = embedding_cache.get(emb_key)
+                if cached_vec is None and v3:
+                    cached_vec = load_embedding_from_db(conn, emb_key)
+                    if cached_vec is not None:
+                        embedding_cache.set(emb_key, cached_vec)
+                if cached_vec is not None:
+                    vec = cached_vec
+                else:
+                    vec = get_or_embed_claim(
+                        claim=claim,
+                        settings=settings,
+                        http_client=http_client,
+                    )
+                    if v3:
+                        save_embedding_to_db(conn, emb_key, vec)
 
             if (message_id, claim.lower()) in existing_claims:
                 continue

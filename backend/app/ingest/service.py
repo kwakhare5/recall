@@ -50,11 +50,140 @@ class PreparedIngest:
     body: str
     new_messages: list[StoredMessage]
     skipped_count: int
+    edited_count: int = 0
     etag: str | None = None
     pr_merged: bool | None = None
     pr_draft: bool | None = None
     merged_by: str | None = None
     closed_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class ExistingSourceState:
+    source_id: str | None
+    title: str | None
+    etag: str | None
+    since_iso: str | None
+    seen_external_ids: set[str]
+    content_hashes: dict[str, str]
+
+
+def get_existing_source_state(
+    conn: psycopg.Connection,
+    *,
+    card_id: str,
+    url: str,
+) -> ExistingSourceState:
+    """Load existing source metadata, seen message IDs, content hashes, and latest timestamp."""
+    v3 = has_v3_schema(conn)
+    with conn.cursor() as cur:
+        if v3:
+            cur.execute(
+                """
+                SELECT id, title, external_etag
+                FROM sources
+                WHERE card_id = %s AND url = %s
+                """,
+                (card_id, url),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT id, title, NULL
+                FROM sources
+                WHERE card_id = %s AND url = %s
+                """,
+                (card_id, url),
+            )
+        existing = cur.fetchone()
+        if existing is None:
+            return ExistingSourceState(
+                source_id=None,
+                title=None,
+                etag=None,
+                since_iso=None,
+                seen_external_ids=set(),
+                content_hashes={},
+            )
+
+        source_uuid = existing[0]
+        source_id = str(source_uuid)
+        title = existing[1]
+        etag = existing[2]
+
+        if v3:
+            cur.execute(
+                """
+                SELECT external_message_id, content_hash, posted_at
+                FROM source_messages
+                WHERE source_id = %s
+                """,
+                (source_uuid,),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT external_message_id, NULL, posted_at
+                FROM source_messages
+                WHERE source_id = %s
+                """,
+                (source_uuid,),
+            )
+
+        seen_ids: set[str] = set()
+        content_hashes: dict[str, str] = {}
+        latest_posted: datetime | None = None
+        for ext_id, content_hash, posted_at in cur.fetchall():
+            seen_ids.add(ext_id)
+            if content_hash is not None:
+                content_hashes[ext_id] = content_hash
+            if posted_at is not None and (latest_posted is None or posted_at > latest_posted):
+                latest_posted = posted_at
+
+    return ExistingSourceState(
+        source_id=source_id,
+        title=title,
+        etag=etag,
+        since_iso=latest_posted.isoformat().replace("+00:00", "Z") if latest_posted is not None else None,
+        seen_external_ids=seen_ids,
+        content_hashes=content_hashes,
+    )
+
+
+def load_recent_source_messages(
+    conn: psycopg.Connection,
+    *,
+    source_id: str,
+    limit: int,
+) -> list[StoredMessage]:
+    """Return the most recent stored messages for a source in chronological order."""
+    if limit <= 0:
+        return []
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, source_id, external_message_id, author, posted_at, body
+            FROM source_messages
+            WHERE source_id = %s
+            ORDER BY posted_at DESC, external_message_id DESC
+            LIMIT %s
+            """,
+            (source_id, limit),
+        )
+        rows = cur.fetchall()
+    messages = [
+        StoredMessage(
+            id=str(row[0]),
+            source_id=str(row[1]),
+            external_message_id=row[2],
+            author=row[3],
+            posted_at=row[4],
+            body=row[5],
+        )
+        for row in rows
+    ]
+    messages.reverse()
+    return messages
 
 
 def get_existing_source_messages(
@@ -113,8 +242,13 @@ def prepare_github_ingest(
     existing_source_id: str | None,
     existing_title: str | None,
     seen_external_ids: set[str],
+    existing_hashes: dict[str, str] | None = None,
 ) -> PreparedIngest:
-    """Build transient StoredMessage objects for unseen GitHub messages without writing to DB."""
+    """Build transient StoredMessage objects for unseen or edited GitHub messages without writing to DB.
+
+    Edited messages keep their original row untouched and append a versioned
+    '<external_message_id>:edit:<hash8>' row so existing Fact offsets stay valid.
+    """
     reused_source = existing_source_id is not None
     source_id = existing_source_id if existing_source_id is not None else str(uuid4())
     title = existing_title if existing_title else thread.title
@@ -122,8 +256,45 @@ def prepare_github_ingest(
     sorted_messages = sorted(thread.messages, key=lambda m: (m.posted_at, m.external_message_id))
     new_messages: list[StoredMessage] = []
     skipped = 0
+    edited_count = 0
+
+    if existing_hashes:
+        unseen_list, edited_list = detect_edited_messages(sorted_messages, existing_hashes)
+        unseen_ids = {m.external_message_id for m in unseen_list}
+        edited_by_id = {m.external_message_id: m for m in edited_list}
+    else:
+        unseen_ids = {m.external_message_id for m in sorted_messages if m.external_message_id not in seen_external_ids}
+        edited_by_id = {}
+
     for msg in sorted_messages:
         if msg.external_message_id in seen_external_ids:
+            edited_msg = edited_by_id.get(msg.external_message_id)
+            if edited_msg is not None and edited_msg.content_hash:
+                edit_ext_id = f"{edited_msg.external_message_id}:edit:{edited_msg.content_hash[:8]}"
+                if edit_ext_id in seen_external_ids:
+                    skipped += 1
+                    continue
+                edited_count += 1
+                new_messages.append(
+                    StoredMessage(
+                        id=str(uuid4()),
+                        source_id=source_id,
+                        external_message_id=edit_ext_id,
+                        author=edited_msg.author,
+                        posted_at=edited_msg.posted_at,
+                        body=edited_msg.body,
+                        path=edited_msg.path,
+                        diff_hunk=edited_msg.diff_hunk,
+                        html_url=edited_msg.html_url,
+                        author_association=edited_msg.author_association,
+                        review_state=edited_msg.review_state,
+                        content_hash=edited_msg.content_hash,
+                    )
+                )
+                continue
+            skipped += 1
+            continue
+        if msg.external_message_id not in unseen_ids and existing_hashes:
             skipped += 1
             continue
         new_messages.append(
@@ -154,6 +325,7 @@ def prepare_github_ingest(
         body=thread.body,
         new_messages=new_messages,
         skipped_count=skipped,
+        edited_count=edited_count,
         etag=thread.etag,
         pr_merged=thread.pr_merged,
         pr_draft=thread.pr_draft,
