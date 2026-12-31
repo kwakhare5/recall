@@ -4,6 +4,7 @@ import json
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -41,6 +42,7 @@ from app.ingest.embedding_cache import (
     save_embedding_to_db,
 )
 from app.ingest.workflow import build_proposals, embed_claims
+from app.observability import record_ingest_run, record_timing_span
 from app.security import (
     ProposalTokenInvalidError,
     ProposalTokenMissingError,
@@ -274,6 +276,7 @@ def _execute_ingest(
 ) -> dict[str, Any]:
     parsed_card_id = validated.card_id
     settings = request.app.state.settings
+    ingest_started = time.perf_counter()
     if validated.github_url:
         assert validated.canonical_github_url is not None
         _emit_stage(on_stage, "fetching", "fetching thread...")
@@ -361,6 +364,8 @@ def _execute_ingest(
     stage_callback = (
         (lambda stage: _emit_stage(on_stage, stage)) if on_stage is not None else None
     )
+    usage_out: dict[str, int] = {}
+    llm_started = time.perf_counter()
     try:
         proposals = build_proposals(
             None,
@@ -371,19 +376,38 @@ def _execute_ingest(
             settings=settings,
             http_client=http_client,
             conn_factory=lambda: open_db(request),
+            usage_out=usage_out,
             source_pr_merged=prepared.pr_merged,
             reused_source=prepared.reused_source,
             on_stage=stage_callback,
         )
     except (httpx.HTTPStatusError, httpx.RequestError, UpstreamResponseError) as exc:
         raise _upstream_http_error(exc, service="AI provider") from exc
+    finally:
+        record_timing_span("llm", (time.perf_counter() - llm_started) * 1000.0)
 
     temp_to_external = {msg.id: msg.external_message_id for msg in prepared.new_messages}
+    duration_ms = int((time.perf_counter() - ingest_started) * 1000.0)
+    models_used = [
+        m for m in (settings.extraction_model, settings.judgment_model) if m
+    ]
+    facts_verified = sum(1 for item in proposals if item.get("evidenceVerified"))
     with open_db(request) as conn:
         actual_source_id, external_to_actual_id = persist_prepared_ingest(
             conn,
             card_id=str(parsed_card_id),
             prepared=prepared,
+        )
+        record_ingest_run(
+            conn,
+            card_id=parsed_card_id,
+            source_id=actual_source_id,
+            models=models_used,
+            prompt_tokens=usage_out.get("prompt_tokens", 0),
+            completion_tokens=usage_out.get("completion_tokens", 0),
+            duration_ms=duration_ms,
+            facts_extracted=len(proposals),
+            facts_verified=facts_verified,
         )
         conn.commit()
 

@@ -10,9 +10,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool
 
-from app.api import cards_router, ingest_router
+from app.api import cards_router, facts_router, ingest_router, search_router
 from app.config import Settings, load_settings
 from app.db import create_pool
+from app.observability import register_observability_middleware
 from app.security import (
     SlidingWindowRateLimiter,
     build_rate_limited_response,
@@ -82,6 +83,7 @@ def create_app(
                 return build_rate_limited_response(retry_after)
         return await call_next(request)
 
+    register_observability_middleware(app)
     app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(
         CORSMiddleware,
@@ -92,7 +94,9 @@ def create_app(
     )
 
     app.include_router(cards_router)
+    app.include_router(facts_router)
     app.include_router(ingest_router)
+    app.include_router(search_router)
 
     @app.get("/health")
     def health() -> JSONResponse:

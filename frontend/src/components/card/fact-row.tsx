@@ -10,8 +10,8 @@ interface LiveFactRowProps {
   replaced?: Fact;
   onOpenSource: (fact: Fact) => void;
   onOpenTimeline: (fact: Fact) => void;
-  onKillFact: (factId: string, reason?: string) => Promise<void>;
-  onEditFact: (factId: string, claim: string, lane?: string) => Promise<void>;
+  onKillFact?: (factId: string, reason?: string) => Promise<void>;
+  onEditFact?: (factId: string, claim: string, lane?: string) => Promise<void>;
 }
 
 export function LiveFactRow({
@@ -55,6 +55,7 @@ export function LiveFactRow({
       setActionError("claim cannot be empty");
       return;
     }
+    if (!onEditFact) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -69,6 +70,7 @@ export function LiveFactRow({
 
   const submitRetract = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!onKillFact) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -118,22 +120,26 @@ export function LiveFactRow({
             </button>
           )}
           <span className="text-[12px] text-ink-muted">· {fact.lane}</span>
-          {mode === "idle" && (
+          {mode === "idle" && (onEditFact || onKillFact) && (
             <span className="inline-flex items-center gap-2 ml-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-              <button
-                type="button"
-                onClick={openEdit}
-                className="text-[12px] text-ink-muted hover:text-ink cursor-pointer"
-              >
-                edit
-              </button>
-              <button
-                type="button"
-                onClick={openRetract}
-                className="text-[12px] text-ink-muted hover:text-ink cursor-pointer"
-              >
-                retract
-              </button>
+              {onEditFact && (
+                <button
+                  type="button"
+                  onClick={openEdit}
+                  className="text-[12px] text-ink-muted hover:text-ink cursor-pointer"
+                >
+                  edit
+                </button>
+              )}
+              {onKillFact && (
+                <button
+                  type="button"
+                  onClick={openRetract}
+                  className="text-[12px] text-ink-muted hover:text-ink cursor-pointer"
+                >
+                  retract
+                </button>
+              )}
             </span>
           )}
         </div>
@@ -232,7 +238,7 @@ interface DeadFactRowProps {
   killer?: Fact;
   onOpenSource: (fact: Fact) => void;
   onOpenTimeline: (fact: Fact) => void;
-  onUndoFact: (factId: string) => Promise<void>;
+  onUndoFact?: (factId: string) => Promise<void>;
 }
 
 export function DeadFactRow({
@@ -247,6 +253,7 @@ export function DeadFactRow({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const handleUndo = async () => {
+    if (!onUndoFact) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -287,7 +294,7 @@ export function DeadFactRow({
             )}
             {fact.resolvedBy === "human" && " · picked by you"}
           </span>
-          {fact.resolvedBy !== "human" && (
+          {fact.resolvedBy !== "human" && onUndoFact && (
             <button
               type="button"
               disabled={busy}

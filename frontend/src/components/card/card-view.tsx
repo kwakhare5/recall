@@ -14,9 +14,9 @@ interface CardViewProps {
   onOpenSource: (fact: Fact) => void;
   onOpenTimeline: (fact: Fact) => void;
   onResolveConflict: (winnerId: string, conflictGroupId: string) => void;
-  onKillFact: (factId: string, reason?: string) => Promise<void>;
-  onEditFact: (factId: string, claim: string, lane?: string) => Promise<void>;
-  onUndoFact: (factId: string) => Promise<void>;
+  onKillFact?: (factId: string, reason?: string) => Promise<void>;
+  onEditFact?: (factId: string, claim: string, lane?: string) => Promise<void>;
+  onUndoFact?: (factId: string) => Promise<void>;
 }
 
 export function CardView({

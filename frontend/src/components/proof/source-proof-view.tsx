@@ -11,9 +11,9 @@ interface SourceProofViewProps {
   source: Source;
   replacedFact?: Fact;
   onBack: () => void;
-  onKillFact: (factId: string, reason?: string) => Promise<void>;
-  onEditFact: (factId: string, claim: string, lane?: string) => Promise<void>;
-  onUndoFact: (factId: string) => Promise<void>;
+  onKillFact?: (factId: string, reason?: string) => Promise<void>;
+  onEditFact?: (factId: string, claim: string, lane?: string) => Promise<void>;
+  onUndoFact?: (factId: string) => Promise<void>;
 }
 
 function renderHighlightedBody(
@@ -76,8 +76,9 @@ export function SourceProofView({
 
   const proofBody = fact.messageBody ?? source.body;
   const proofUrl = fact.messageUrl ?? source.url;
-  const canEditOrRetract = fact.status === "live" || fact.status === "conflict";
-  const canUndo = fact.resolvedBy !== "human";
+  const canEdit = Boolean(onEditFact) && (fact.status === "live" || fact.status === "conflict");
+  const canRetract = Boolean(onKillFact) && (fact.status === "live" || fact.status === "conflict");
+  const canUndo = Boolean(onUndoFact) && fact.resolvedBy !== "human";
 
   const openEdit = () => {
     setDraftClaim(fact.claim);
@@ -104,6 +105,7 @@ export function SourceProofView({
       setActionError("claim cannot be empty");
       return;
     }
+    if (!onEditFact) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -118,6 +120,7 @@ export function SourceProofView({
 
   const submitRetract = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!onKillFact) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -131,6 +134,7 @@ export function SourceProofView({
   };
 
   const handleUndo = async () => {
+    if (!onUndoFact) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -185,27 +189,27 @@ export function SourceProofView({
             </p>
           )}
 
-          {(canEditOrRetract || canUndo) && mode === "idle" && (
+          {(canEdit || canRetract || canUndo) && mode === "idle" && (
             <div className="mt-4 flex items-center flex-wrap gap-2">
-              {canEditOrRetract && (
-                <>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={openEdit}
-                    className="h-8 px-3 rounded-[8px] bg-surface border border-line text-[12.5px] font-medium text-ink hover:border-ink-muted disabled:opacity-60 transition-colors cursor-pointer"
-                  >
-                    edit
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={openRetract}
-                    className="h-8 px-3 rounded-[8px] bg-surface border border-line text-[12.5px] font-medium text-ink-secondary hover:text-ink hover:border-ink-muted disabled:opacity-60 transition-colors cursor-pointer"
-                  >
-                    retract
-                  </button>
-                </>
+              {canEdit && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={openEdit}
+                  className="h-8 px-3 rounded-[8px] bg-surface border border-line text-[12.5px] font-medium text-ink hover:border-ink-muted disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  edit
+                </button>
+              )}
+              {canRetract && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={openRetract}
+                  className="h-8 px-3 rounded-[8px] bg-surface border border-line text-[12.5px] font-medium text-ink-secondary hover:text-ink hover:border-ink-muted disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  retract
+                </button>
               )}
               {canUndo && (
                 <button
