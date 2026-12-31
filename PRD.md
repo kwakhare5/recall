@@ -167,5 +167,5 @@ Out:
 1. **Phase 1 — Frontend & docs *(done)*:** Landing page (`/`), interactive `/app` UI, `GLOSSARY.md`, `DESIGN.md`, and ADRs.
 2. **Phase 2 — Backend core *(done)*:** FastAPI service (`backend/`), Neon Postgres + `pgvector` schema, idempotent GitHub REST fetcher, and Groq / Gemini extraction with verbatim **Evidence Span** verification.
 3. **Phase 3 — Judgment & wiring *(done)*:** Kill / Confirm / Conflict judgment and `/app` wired to the real backend API.
-4. **Phase 4 — Public GitHub eval *(in progress)*:** Frozen 36-thread dataset (`20` verified + `16` drafts), baseline comparison (`23/36` scored), and failure logging.
-5. **Phase 5 — Agent API & polish *(in progress)*:** Read-only `GET /cards/{id}/live` and stdio MCP live; publish final eval numbers on `/` pending.
+4. **Phase 4 — Public GitHub eval *(in progress — Gemini-quota runs left)*:** `v1` `46` verified threads + `v2` `24` draft threads (`531/531` verbatim-verified facts) and `7` multi-thread **Card** cases (`11` verified `cross_thread_links`); Ticket `08` (`train` ablations) and Ticket `13` (`held_out` + frontier ceiling) wait on Gemini quota reset.
+5. **Phase 5 — Agent API & hardening *(done)*:** Read-only `GET /cards/{id}/live`, stdio MCP, and Waves 1–4 shipped (Next.js `/api/recall` proxy, `RECALL_API_KEY` + `AUTH_REQUIRED_FOR_READS=true`, rate limiting, HMAC `proposalToken`, `GET /search`, manual kill/edit/undo, SSE ingest stream, `Server-Timing` + `ingest_runs` ledger, Playwright E2E, `177/177` backend tests). Publish final eval numbers on `/` after Ticket `13`.
