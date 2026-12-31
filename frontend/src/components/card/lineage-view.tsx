@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { Fact, Source } from "@/lib/types";
 import { sourceShortLabel } from "@/components/brand/source-icon";
 
@@ -44,12 +44,42 @@ function buildAxisTicks(minTime: number, maxTime: number): string[] {
 
 function dateToPercent(isoDate: string, minTime: number, maxTime: number): number {
   const t = new Date(isoDate).getTime();
-  if (maxTime <= minTime) return 50;
+  if (maxTime <= minTime) return 45;
   const raw = ((t - minTime) / (maxTime - minTime)) * 100;
-  return Math.max(4, Math.min(82, raw));
+  return Math.max(4, Math.min(78, raw));
+}
+
+function computePositions(
+  facts: Fact[],
+  minTime: number,
+  maxTime: number
+): Map<string, number> {
+  const positions = new Map<string, number>();
+  const buckets = new Map<string, Fact[]>();
+  for (const fact of facts) {
+    const list = buckets.get(fact.date) ?? [];
+    list.push(fact);
+    buckets.set(fact.date, list);
+  }
+  for (const [isoDate, group] of buckets.entries()) {
+    const base = dateToPercent(isoDate, minTime, maxTime);
+    if (group.length === 1) {
+      positions.set(group[0].id, base);
+      continue;
+    }
+    const spread = 8;
+    const startOffset = -((group.length - 1) * spread) / 2;
+    group.forEach((fact, idx) => {
+      const shifted = Math.max(4, Math.min(78, base + startOffset + idx * spread));
+      positions.set(fact.id, shifted);
+    });
+  }
+  return positions;
 }
 
 export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) {
+  const rawInstanceId = useId();
+  const instanceId = rawInstanceId.replace(/[^a-zA-Z0-9_-]/g, "");
   const [hoveredLane, setHoveredLane] = useState<string | null>(null);
 
   const sourceMap = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
@@ -109,21 +139,29 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
     <div className="pt-2">
       <div className="space-y-6">
         {lanes.map(({ lane, facts: laneFacts }, laneIndex) => {
-          const arrowId = `arrow-${laneIndex}`;
           const dimmed = hoveredLane !== null && hoveredLane !== lane;
           const conflicts = laneFacts.filter((f) => f.status === "conflict");
           const nonConflicts = laneFacts.filter((f) => f.status !== "conflict");
-          const deadFact = nonConflicts.find((f) => f.status === "dead" && f.killedByFactId);
-          const killerFact = deadFact
-            ? nonConflicts.find((f) => f.id === deadFact.killedByFactId)
-            : undefined;
+          const factById = new Map(laneFacts.map((f) => [f.id, f]));
+          const positions = computePositions(nonConflicts, minTime, maxTime);
 
-          const startX = deadFact ? dateToPercent(deadFact.date, minTime, maxTime) : 0;
-          const endX = killerFact ? dateToPercent(killerFact.date, minTime, maxTime) : 0;
-          const forkX =
-            conflicts.length >= 2
-              ? Math.min(72, dateToPercent(conflicts[conflicts.length - 1].date, minTime, maxTime))
-              : 0;
+          const killLinks = nonConflicts
+            .filter((f) => f.status === "dead" && f.killedByFactId && factById.has(f.killedByFactId))
+            .map((deadFact, idx) => ({
+              key: `${deadFact.id}-${deadFact.killedByFactId}`,
+              markerId: `arrow-${instanceId}-${laneIndex}-${idx}`,
+              startX: positions.get(deadFact.id) ?? dateToPercent(deadFact.date, minTime, maxTime),
+              endX:
+                positions.get(deadFact.killedByFactId!) ??
+                dateToPercent(factById.get(deadFact.killedByFactId!)!.date, minTime, maxTime),
+              curveDepth: 22 + (idx % 3) * 8,
+            }));
+
+          const hasFork = conflicts.length >= 2;
+          const forkX = hasFork
+            ? Math.min(68, dateToPercent(conflicts[conflicts.length - 1].date, minTime, maxTime))
+            : 0;
+          const conflictHeight = hasFork ? Math.max(112, conflicts.length * 56) : 0;
 
           return (
             <div
@@ -138,42 +176,79 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
                 {lane}
               </div>
 
-              <div className="relative flex-1 min-h-[104px]">
-                <div className="absolute left-0 right-0 top-[56px] h-[1px] bg-line-subtle" />
+              <div className="relative flex-1 min-h-[104px] space-y-2">
+                {nonConflicts.length > 0 && (
+                  <div className="relative min-h-[104px]">
+                    <div className="absolute left-0 right-0 top-[56px] h-[1px] bg-line-subtle" />
 
-                {deadFact && killerFact && (
-                  <svg
-                    className="absolute left-0 right-0 top-[56px] w-full h-10 overflow-visible pointer-events-none"
-                    viewBox="0 0 100 32"
-                    preserveAspectRatio="none"
-                  >
-                    <defs>
-                      <marker
-                        id={arrowId}
-                        markerWidth="5"
-                        markerHeight="5"
-                        refX="4"
-                        refY="2.5"
-                        orient="auto"
+                    {killLinks.length > 0 && (
+                      <svg
+                        className="absolute left-0 right-0 top-[56px] w-full h-12 overflow-visible pointer-events-none"
+                        viewBox="0 0 100 40"
+                        preserveAspectRatio="none"
                       >
-                        <path d="M0,0 L5,2.5 L0,5" fill="none" stroke="#bdb8ac" strokeWidth="1" />
-                      </marker>
-                    </defs>
-                    <path
-                      d={`M ${startX} 0 Q ${(startX + endX) / 2} 26 ${endX - 0.8} 2`}
-                      fill="none"
-                      stroke="#bdb8ac"
-                      strokeWidth="0.4"
-                      markerEnd={`url(#${arrowId})`}
-                    />
-                  </svg>
+                        {killLinks.map((link) => (
+                          <g key={link.key}>
+                            <path
+                              d={`M ${link.startX} 0 Q ${(link.startX + link.endX) / 2} ${link.curveDepth} ${link.endX} 2`}
+                              fill="none"
+                              stroke="#bdb8ac"
+                              strokeWidth="1.25"
+                              vectorEffect="non-scaling-stroke"
+                            />
+                            <circle cx={link.endX} cy="2" r="1.4" fill="#bdb8ac" vectorEffect="non-scaling-stroke" />
+                          </g>
+                        ))}
+                      </svg>
+                    )}
+
+                    {nonConflicts.map((fact) => {
+                      const x = positions.get(fact.id) ?? dateToPercent(fact.date, minTime, maxTime);
+                      const isDead = fact.status === "dead";
+                      return (
+                        <div key={fact.id} className="absolute top-0" style={{ left: `${x}%` }}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectFact(fact)}
+                            className="group text-left cursor-pointer flex flex-col items-start -ml-1"
+                          >
+                            <span className="mb-3 max-w-[210px] pl-1">
+                              <span
+                                className={`block text-[13.5px] leading-[1.3] ${
+                                  isDead
+                                    ? "text-ink-muted line-through font-normal"
+                                    : "text-ink font-medium group-hover:underline"
+                                }`}
+                              >
+                                {fact.claim}
+                              </span>
+                              <span className="block text-[12px] text-ink-muted mt-0.5">
+                                {getSourceShort(fact)}
+                              </span>
+                            </span>
+                            <span
+                              className={`w-2 h-2 rounded-full transition-transform group-hover:scale-125 ${
+                                isDead
+                                  ? "bg-surface border-[1.5px] border-line-inactive"
+                                  : "bg-ink"
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
 
-                {conflicts.length >= 2 ? (
-                  <div className="relative h-[112px]">
+                {hasFork && (
+                  <div className="relative" style={{ height: `${conflictHeight}px` }}>
+                    <div
+                      className="absolute left-0 right-0 h-[1px] bg-line-subtle"
+                      style={{ top: `${conflictHeight / 2}px` }}
+                    />
                     <span
-                      className="absolute top-[28px] -translate-x-full pr-2 pointer-events-none"
-                      style={{ left: `${forkX}%` }}
+                      className="absolute -translate-x-full -translate-y-1/2 pr-2 pointer-events-none"
+                      style={{ left: `${forkX}%`, top: `${conflictHeight / 2 - 18}px` }}
                     >
                       <span className="inline-block px-2 py-0.5 rounded-[6px] bg-amber-bg text-amber-text text-[11.5px] font-medium whitespace-nowrap">
                         needs you
@@ -181,87 +256,53 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
                     </span>
 
                     <span
-                      className="absolute top-[53.5px] -translate-x-1/2 w-[5px] h-[5px] rounded-full bg-amber-line"
-                      style={{ left: `${forkX}%` }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 w-[5px] h-[5px] rounded-full bg-amber-line"
+                      style={{ left: `${forkX}%`, top: `${conflictHeight / 2}px` }}
                     />
 
                     <svg
                       className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
-                      viewBox="0 0 100 112"
+                      viewBox={`0 0 100 ${conflictHeight}`}
                       preserveAspectRatio="none"
                     >
-                      <path
-                        d={`M ${forkX} 56 Q ${forkX + 4} 28 ${forkX + 7} 26`}
-                        fill="none"
-                        stroke="#c79a3f"
-                        strokeWidth="1.25"
-                        vectorEffect="non-scaling-stroke"
-                      />
-                      <path
-                        d={`M ${forkX} 56 Q ${forkX + 4} 84 ${forkX + 7} 86`}
-                        fill="none"
-                        stroke="#c79a3f"
-                        strokeWidth="1.25"
-                        vectorEffect="non-scaling-stroke"
-                      />
+                      {conflicts.map((cf, i) => {
+                        const targetY = ((i + 0.5) * conflictHeight) / conflicts.length;
+                        return (
+                          <path
+                            key={cf.id}
+                            d={`M ${forkX} ${conflictHeight / 2} Q ${forkX + 4} ${targetY} ${forkX + 7} ${targetY}`}
+                            fill="none"
+                            stroke="#c79a3f"
+                            strokeWidth="1.25"
+                            vectorEffect="non-scaling-stroke"
+                          />
+                        );
+                      })}
                     </svg>
 
-                    {conflicts.slice(0, 2).map((cf, i) => (
-                      <button
-                        key={cf.id}
-                        type="button"
-                        onClick={() => onSelectFact(cf)}
-                        className="absolute text-left cursor-pointer group flex items-start gap-2.5 max-w-[230px]"
-                        style={{ left: `${forkX + 7}%`, top: `${i === 0 ? 22 : 82}px` }}
-                      >
-                        <span className="mt-[2px] -ml-1 w-2 h-2 rounded-full bg-ink shrink-0 ring-4 ring-surface group-hover:scale-125 transition-transform" />
-                        <span className="min-w-0 -mt-2">
-                          <span className="block text-[13.5px] font-medium leading-[1.3] text-ink group-hover:underline">
-                            {cf.claim}
-                          </span>
-                          <span className="block text-[12px] text-ink-muted mt-0.5">
-                            {getSourceShort(cf)}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  nonConflicts.map((fact) => {
-                    const x = dateToPercent(fact.date, minTime, maxTime);
-                    const isDead = fact.status === "dead";
-                    return (
-                      <div key={fact.id} className="absolute top-0" style={{ left: `${x}%` }}>
+                    {conflicts.map((cf, i) => {
+                      const targetY = ((i + 0.5) * conflictHeight) / conflicts.length;
+                      return (
                         <button
+                          key={cf.id}
                           type="button"
-                          onClick={() => onSelectFact(fact)}
-                          className="group text-left cursor-pointer flex flex-col items-start -ml-1"
+                          onClick={() => onSelectFact(cf)}
+                          className="absolute text-left cursor-pointer group flex items-start gap-2.5 max-w-[240px] -translate-y-1/2"
+                          style={{ left: `${forkX + 7}%`, top: `${targetY}px` }}
                         >
-                          <span className="mb-3 max-w-[210px] pl-1">
-                            <span
-                              className={`block text-[13.5px] leading-[1.3] ${
-                                isDead
-                                  ? "text-ink-muted line-through font-normal"
-                                  : "text-ink font-medium group-hover:underline"
-                              }`}
-                            >
-                              {fact.claim}
+                          <span className="mt-[4px] -ml-1 w-2 h-2 rounded-full bg-ink shrink-0 ring-4 ring-surface group-hover:scale-125 transition-transform" />
+                          <span className="min-w-0">
+                            <span className="block text-[13.5px] font-medium leading-[1.3] text-ink group-hover:underline">
+                              {cf.claim}
                             </span>
                             <span className="block text-[12px] text-ink-muted mt-0.5">
-                              {getSourceShort(fact)}
+                              {getSourceShort(cf)}
                             </span>
                           </span>
-                          <span
-                            className={`w-2 h-2 rounded-full transition-transform group-hover:scale-125 ${
-                              isDead
-                                ? "bg-surface border-[1.5px] border-line-inactive"
-                                : "bg-ink"
-                            }`}
-                          />
                         </button>
-                      </div>
-                    );
-                  })
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>
@@ -279,7 +320,7 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
 
       <p className="mt-6 text-center text-[12.5px] text-ink-muted">
         {hasConflict
-          ? "two live claims disagree. both are kept until you pick one."
+          ? "conflicting live claims are kept visible until you pick one."
           : "every dot opens the original message with the highlighted sentence."}
       </p>
     </div>

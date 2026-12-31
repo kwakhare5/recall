@@ -27,7 +27,14 @@ export interface Fact {
   dateLabel: string; // e.g. "14 jan"
   status: FactStatus;
   evidenceQuote: string;
+  evidenceStart?: number;
+  evidenceEnd?: number;
   evidenceVerified: boolean;
+  messageBody?: string;
+  messageAuthor?: string;
+  messageDate?: string;
+  messageDateLabel?: string;
+  messageUrl?: string;
   replacesFactId?: string;
   killedByFactId?: string;
   killedDateLabel?: string;

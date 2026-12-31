@@ -27,8 +27,36 @@ export function resolveConflictFacts(
 }
 
 export function getClaimChain(facts: Fact[], focusFact: Fact): Fact[] {
-  return facts
-    .filter((f) => f.cardId === focusFact.cardId && f.lane === focusFact.lane)
+  const byId = new Map(facts.map((f) => [f.id, f]));
+  const neighbors = new Map<string, Set<string>>();
+
+  const link = (a: string, b: string) => {
+    if (!byId.has(a) || !byId.has(b) || a === b) return;
+    if (!neighbors.has(a)) neighbors.set(a, new Set());
+    if (!neighbors.has(b)) neighbors.set(b, new Set());
+    neighbors.get(a)!.add(b);
+    neighbors.get(b)!.add(a);
+  };
+
+  for (const fact of facts) {
+    if (fact.replacesFactId) link(fact.id, fact.replacesFactId);
+    if (fact.killedByFactId) link(fact.id, fact.killedByFactId);
+  }
+
+  const visited = new Set<string>([focusFact.id]);
+  const queue: string[] = [focusFact.id];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const next of neighbors.get(current) ?? []) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+
+  return Array.from(visited)
+    .map((id) => byId.get(id)!)
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 }
 

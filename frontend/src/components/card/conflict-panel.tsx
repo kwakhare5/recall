@@ -36,7 +36,9 @@ export function ConflictPanel({
             className="rounded-[12px] bg-highlight border border-[#efe2be] border-l-[3px] border-l-amber-line p-4 space-y-3"
           >
             <p className="text-[12.5px] text-amber-text font-medium">
-              these two live claims clash. pick the one that holds true:
+              {items.length === 2
+                ? "these two live claims clash. pick the one that holds true:"
+                : `these ${items.length} live claims clash. pick the one that holds true:`}
             </p>
             <div className="divide-y divide-[#efe2be]">
               {items.map((fact) => {

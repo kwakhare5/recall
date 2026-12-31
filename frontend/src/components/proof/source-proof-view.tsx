@@ -12,18 +12,43 @@ interface SourceProofViewProps {
   onBack: () => void;
 }
 
-function renderHighlightedBody(body: string, quote: string, verified: boolean) {
-  if (!verified || !quote) return <span>{body}</span>;
-  const idx = body.indexOf(quote);
-  if (idx === -1) return <span>{body}</span>;
+function renderHighlightedBody(
+  body: string,
+  quote: string,
+  verified: boolean,
+  start?: number,
+  end?: number
+) {
+  if (!verified) return <span>{body}</span>;
+
+  let sliceStart = -1;
+  let sliceEnd = -1;
+  if (
+    typeof start === "number" &&
+    typeof end === "number" &&
+    start >= 0 &&
+    end >= start &&
+    end <= body.length
+  ) {
+    sliceStart = start;
+    sliceEnd = end;
+  } else if (quote) {
+    const idx = body.indexOf(quote);
+    if (idx !== -1) {
+      sliceStart = idx;
+      sliceEnd = idx + quote.length;
+    }
+  }
+
+  if (sliceStart === -1 || sliceEnd <= sliceStart) return <span>{body}</span>;
 
   return (
     <>
-      {body.slice(0, idx)}
+      {body.slice(0, sliceStart)}
       <mark className="bg-amber-bg text-ink rounded-[4px] px-1 py-0.5">
-        {body.slice(idx, idx + quote.length)}
+        {body.slice(sliceStart, sliceEnd)}
       </mark>
-      {body.slice(idx + quote.length)}
+      {body.slice(sliceEnd)}
     </>
   );
 }
@@ -35,6 +60,9 @@ export function SourceProofView({
   replacedFact,
   onBack,
 }: SourceProofViewProps) {
+  const proofBody = fact.messageBody ?? source.body;
+  const proofUrl = fact.messageUrl ?? source.url;
+
   return (
     <div className="w-full max-w-[720px] mx-auto px-6 pb-20">
       <button
@@ -80,9 +108,9 @@ export function SourceProofView({
               {sourceKindLabel(source.kind)}
             </span>
           </div>
-          {source.url ? (
+          {proofUrl ? (
             <a
-              href={source.url}
+              href={proofUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-ink-muted hover:text-ink"
@@ -96,8 +124,20 @@ export function SourceProofView({
         </div>
 
         <div className="px-7 py-7">
-          <p className="text-[15.5px] leading-[1.7] text-ink">
-            {renderHighlightedBody(source.body, fact.evidenceQuote, fact.evidenceVerified)}
+          {fact.messageAuthor && (
+            <p className="mb-2 text-[12.5px] text-ink-muted">
+              {fact.messageAuthor}
+              {fact.messageDateLabel ? ` · ${fact.messageDateLabel}` : ""}
+            </p>
+          )}
+          <p className="text-[15.5px] leading-[1.7] text-ink whitespace-pre-wrap">
+            {renderHighlightedBody(
+              proofBody,
+              fact.evidenceQuote,
+              fact.evidenceVerified,
+              fact.evidenceStart,
+              fact.evidenceEnd
+            )}
           </p>
         </div>
 

@@ -60,8 +60,9 @@ export function CardView({
           {card.name}
         </h1>
         <p className="mt-1 text-[13px] text-ink-muted">
-          {card.subtitle} · {liveFacts.length + conflictCount} live · {deadFacts.length} dead · last
-          updated {card.lastUpdated}
+          {card.subtitle ? `${card.subtitle} · ` : ""}
+          {liveFacts.length + conflictCount} live · {deadFacts.length} dead · last updated{" "}
+          {card.lastUpdated}
         </p>
       </div>
 
@@ -69,28 +70,37 @@ export function CardView({
         <LineageView facts={facts} sources={sources} onSelectFact={onOpenSource} />
       ) : (
         <div className="pt-6 space-y-6">
-          <section>
-            <div className="flex items-center gap-2 mb-2">
-              <h2 className="text-[12px] font-medium text-ink-muted tracking-[0.01em]">
-                true now
-              </h2>
-              <span className="px-1.5 py-0.5 rounded-[5px] bg-subtle text-[11.5px] font-medium text-ink-secondary">
-                {liveFacts.length}
-              </span>
+          {liveFacts.length === 0 && conflictCount === 0 && deadFacts.length === 0 ? (
+            <div className="py-10 text-center">
+              <p className="text-[14.5px] text-ink-secondary">no facts yet.</p>
+              <p className="mt-1 text-[13px] text-ink-muted">
+                add a thread or note to start building this card.
+              </p>
             </div>
-            <div className="divide-y divide-line-subtle">
-              {liveFacts.map((fact) => (
-                <LiveFactRow
-                  key={fact.id}
-                  fact={fact}
-                  source={sourceMap.get(fact.sourceId)}
-                  replaced={fact.replacesFactId ? factMap.get(fact.replacesFactId) : undefined}
-                  onOpenSource={onOpenSource}
-                  onOpenTimeline={onOpenTimeline}
-                />
-              ))}
-            </div>
-          </section>
+          ) : (
+            <section>
+              <div className="flex items-center gap-2 mb-2">
+                <h2 className="text-[12px] font-medium text-ink-muted tracking-[0.01em]">
+                  true now
+                </h2>
+                <span className="px-1.5 py-0.5 rounded-[5px] bg-subtle text-[11.5px] font-medium text-ink-secondary">
+                  {liveFacts.length}
+                </span>
+              </div>
+              <div className="divide-y divide-line-subtle">
+                {liveFacts.map((fact) => (
+                  <LiveFactRow
+                    key={fact.id}
+                    fact={fact}
+                    source={sourceMap.get(fact.sourceId)}
+                    replaced={fact.replacesFactId ? factMap.get(fact.replacesFactId) : undefined}
+                    onOpenSource={onOpenSource}
+                    onOpenTimeline={onOpenTimeline}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
           <ConflictPanel
             groups={conflictGroups}
@@ -124,20 +134,22 @@ export function CardView({
             </section>
           )}
 
-          <section className="pt-1">
-            <h2 className="text-[12px] font-medium text-ink-muted tracking-[0.01em] mb-2.5">
-              last thing said
-            </h2>
-            <div className="rounded-[12px] bg-subtle border border-line-subtle px-5 py-4">
-              <p className="text-[16px] font-semibold tracking-[-0.01em] leading-[1.4] text-ink">
-                &ldquo;{card.lastQuote.text}&rdquo;
-              </p>
-              <p className="mt-1.5 text-[13px] text-ink-muted">
-                {card.lastQuote.author} · {card.lastQuote.sourceLabel} ·{" "}
-                {card.lastQuote.dateLabel}
-              </p>
-            </div>
-          </section>
+          {card.lastQuote.text && (
+            <section className="pt-1">
+              <h2 className="text-[12px] font-medium text-ink-muted tracking-[0.01em] mb-2.5">
+                last thing said
+              </h2>
+              <div className="rounded-[12px] bg-subtle border border-line-subtle px-5 py-4">
+                <p className="text-[16px] font-semibold tracking-[-0.01em] leading-[1.4] text-ink">
+                  &ldquo;{card.lastQuote.text}&rdquo;
+                </p>
+                <p className="mt-1.5 text-[13px] text-ink-muted">
+                  {card.lastQuote.author} · {card.lastQuote.sourceLabel} ·{" "}
+                  {card.lastQuote.dateLabel}
+                </p>
+              </div>
+            </section>
+          )}
 
           <p className="pt-2 text-center text-[12.5px] text-ink-muted">
             every line opens the original message with the highlighted sentence.

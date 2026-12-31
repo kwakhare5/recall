@@ -128,6 +128,24 @@ def fetch_card_summary(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any
     return _serialize_card_row(row)
 
 
+def _derive_github_message_url(source_url: str | None, external_message_id: str | None) -> str | None:
+    if not source_url or not external_message_id:
+        return None
+    base = source_url.rstrip("/")
+    if external_message_id.startswith("comment:"):
+        msg_id = external_message_id.split(":", 1)[1]
+        return f"{base}#issuecomment-{msg_id}" if msg_id else base
+    if external_message_id.startswith("review:"):
+        msg_id = external_message_id.split(":", 1)[1]
+        return f"{base}#pullrequestreview-{msg_id}" if msg_id else base
+    if external_message_id.startswith("review_comment:"):
+        msg_id = external_message_id.split(":", 1)[1]
+        return f"{base}#discussion_r{msg_id}" if msg_id else base
+    if external_message_id.startswith("issue:"):
+        return base
+    return None
+
+
 def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any] | None:
     with conn.cursor() as cur:
         cur.execute(
@@ -163,32 +181,40 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
         cur.execute(
             """
             SELECT
-                id,
-                card_id,
-                source_id,
-                claim,
-                lane,
-                author,
-                date,
-                status,
-                evidence_quote,
-                evidence_verified,
-                replaces_fact_id,
-                killed_by_fact_id,
-                killed_at,
-                resolved_by,
-                conflict_group_id,
-                killed_reason,
-                killed_on_date
-            FROM facts
-            WHERE card_id = %s
-            ORDER BY date DESC, created_at DESC
+                f.id,
+                f.card_id,
+                f.source_id,
+                f.claim,
+                f.lane,
+                f.author,
+                f.date,
+                f.status,
+                f.evidence_quote,
+                f.evidence_verified,
+                f.replaces_fact_id,
+                f.killed_by_fact_id,
+                f.killed_at,
+                f.resolved_by,
+                f.conflict_group_id,
+                f.killed_reason,
+                f.killed_on_date,
+                f.evidence_start,
+                f.evidence_end,
+                sm.body,
+                sm.author,
+                sm.posted_at,
+                sm.external_message_id
+            FROM facts f
+            LEFT JOIN source_messages sm ON sm.id = f.source_message_id
+            WHERE f.card_id = %s
+            ORDER BY f.date DESC, f.created_at DESC
             """,
             (card_id,),
         )
         fact_rows = cur.fetchall()
 
     source_titles = {row[0]: row[3] for row in source_rows}
+    source_urls = {row[0]: row[6] for row in source_rows}
     newest_fact = fact_rows[0] if fact_rows else None
     newest_src = source_rows[0] if source_rows else None
     summary_tuple: tuple[Any, ...] = (
@@ -253,6 +279,21 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
             item["killedReason"] = row[15]
         if row[16] is not None:
             item["killedOnDate"] = row[16].isoformat()
+        if len(row) > 17 and row[17] is not None:
+            item["evidenceStart"] = int(row[17])
+        if len(row) > 18 and row[18] is not None:
+            item["evidenceEnd"] = int(row[18])
+        if len(row) > 19 and row[19] is not None:
+            item["messageBody"] = row[19]
+        if len(row) > 20 and row[20] is not None:
+            item["messageAuthor"] = row[20]
+        if len(row) > 21 and row[21] is not None:
+            item["messageDate"] = row[21].date().isoformat()
+            item["messageDateLabel"] = format_date_label(row[21])
+        if len(row) > 22:
+            message_url = _derive_github_message_url(source_urls.get(row[2]), row[22])
+            if message_url is not None:
+                item["messageUrl"] = message_url
         facts.append(item)
 
     return {
