@@ -5,10 +5,7 @@ import type {
   ProposedFact,
 } from "./types";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
-  /\/+$/,
-  ""
-);
+const API_BASE = "/api/recall";
 
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {

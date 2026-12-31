@@ -35,6 +35,13 @@ class Settings:
     chat_max_tokens: int | None = None
     chat_reasoning_effort: str | None = None
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
+    recall_api_key: str | None = None
+    auth_required_for_reads: bool = False
+    proposal_signing_secret: str | None = None
+    proposal_token_ttl_seconds: int = 3600
+    rate_limit_ingest_per_min: int = 10
+    rate_limit_write_per_min: int = 60
+    rate_limit_read_per_min: int = 120
 
     @property
     def chat_api_key(self) -> str:
@@ -135,6 +142,19 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     assert embedding_dim is not None and extract_batch_size is not None and extract_max_chunk_chars is not None
 
     chat_reasoning_effort = os.getenv("CHAT_REASONING_EFFORT", "").strip() or None
+    recall_api_key = os.getenv("RECALL_API_KEY", "").strip() or None
+    auth_required_for_reads = _parse_bool("AUTH_REQUIRED_FOR_READS", False)
+    proposal_signing_secret = os.getenv("PROPOSAL_SIGNING_SECRET", "").strip() or None
+    proposal_token_ttl_seconds = _parse_positive_int("PROPOSAL_TOKEN_TTL_SECONDS", "3600")
+    rate_limit_ingest_per_min = _parse_positive_int("RATE_LIMIT_INGEST_PER_MIN", "10")
+    rate_limit_write_per_min = _parse_positive_int("RATE_LIMIT_WRITE_PER_MIN", "60")
+    rate_limit_read_per_min = _parse_positive_int("RATE_LIMIT_READ_PER_MIN", "120")
+    assert (
+        proposal_token_ttl_seconds is not None
+        and rate_limit_ingest_per_min is not None
+        and rate_limit_write_per_min is not None
+        and rate_limit_read_per_min is not None
+    )
 
     chat_api_url = os.getenv("CHAT_API_URL", "").strip() or GROQ_CHAT_URL
     github_token = os.getenv("GITHUB_TOKEN", "").strip() or None
@@ -164,4 +184,11 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         chat_max_tokens=chat_max_tokens,
         chat_reasoning_effort=chat_reasoning_effort,
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
+        recall_api_key=recall_api_key,
+        auth_required_for_reads=auth_required_for_reads,
+        proposal_signing_secret=proposal_signing_secret,
+        proposal_token_ttl_seconds=proposal_token_ttl_seconds,
+        rate_limit_ingest_per_min=rate_limit_ingest_per_min,
+        rate_limit_write_per_min=rate_limit_write_per_min,
+        rate_limit_read_per_min=rate_limit_read_per_min,
     )

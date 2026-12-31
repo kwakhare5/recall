@@ -35,6 +35,13 @@ from app.ingest.embedding_cache import (
     save_embedding_to_db,
 )
 from app.ingest.workflow import build_proposals, embed_claims
+from app.security import (
+    ProposalTokenInvalidError,
+    ProposalTokenMissingError,
+    build_proposal_token_claims,
+    sign_proposal_token,
+    verify_proposal_token,
+)
 
 router = APIRouter()
 
@@ -141,6 +148,7 @@ class CommitProposal(BaseModel):
     confidence: float | None = None
     accepted: bool = True
     keepBoth: bool = False
+    proposalToken: str | None = None
 
 
 class CommitRequest(BaseModel):
@@ -315,6 +323,21 @@ def ingest_source(
         ext_id = temp_to_external.get(item["sourceMessageId"])
         if ext_id is not None and ext_id in external_to_actual_id:
             item["sourceMessageId"] = external_to_actual_id[ext_id]
+        if settings.proposal_signing_secret:
+            claims = build_proposal_token_claims(
+                card_id=str(parsed_card_id),
+                source_id=item["sourceId"],
+                source_message_id=item["sourceMessageId"],
+                judgment=item["judgment"],
+                target_fact_id=item.get("targetFactId"),
+                fact_date=item["date"],
+                author=item["author"],
+            )
+            item["proposalToken"] = sign_proposal_token(
+                claims,
+                secret=settings.proposal_signing_secret,
+                ttl_seconds=settings.proposal_token_ttl_seconds,
+            )
 
     return {
         "sourceId": actual_source_id,
@@ -350,6 +373,28 @@ def commit_proposals(
             raise HTTPException(status_code=404, detail="Card not found")
 
     settings = request.app.state.settings
+    if settings.proposal_signing_secret:
+        for proposal in accepted:
+            claims = build_proposal_token_claims(
+                card_id=str(parsed_card_id),
+                source_id=proposal.sourceId,
+                source_message_id=proposal.sourceMessageId,
+                judgment=proposal.judgment,
+                target_fact_id=proposal.targetFactId,
+                fact_date=proposal.date,
+                author=proposal.author,
+            )
+            try:
+                verify_proposal_token(
+                    proposal.proposalToken,
+                    expected_claims=claims,
+                    secret=settings.proposal_signing_secret,
+                )
+            except ProposalTokenMissingError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            except ProposalTokenInvalidError as exc:
+                raise HTTPException(status_code=403, detail=str(exc)) from exc
+
     try:
         for proposal in accepted:
             validate_proposal_basics(proposal)

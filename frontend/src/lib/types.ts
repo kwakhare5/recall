@@ -80,6 +80,7 @@ export interface ProposedFact {
   targetDateLabel?: string;
   accepted: boolean;
   keepBoth: boolean;
+  proposalToken?: string;
 }
 
 export interface CardDetailResponse {
