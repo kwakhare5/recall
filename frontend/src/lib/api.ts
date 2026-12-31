@@ -86,3 +86,43 @@ export function resolveConflict(
     }
   );
 }
+
+export function killFact(
+  factId: string,
+  reason = ""
+): Promise<CardDetailResponse> {
+  return apiRequest<CardDetailResponse>(
+    `/facts/${encodeURIComponent(factId)}/kill`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }
+  );
+}
+
+export function editFact(
+  factId: string,
+  claim: string,
+  lane?: string
+): Promise<CardDetailResponse> {
+  const payload: { claim: string; lane?: string } = { claim };
+  if (lane !== undefined && lane.trim() !== "") {
+    payload.lane = lane;
+  }
+  return apiRequest<CardDetailResponse>(
+    `/facts/${encodeURIComponent(factId)}/edit`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function undoFact(factId: string): Promise<CardDetailResponse> {
+  return apiRequest<CardDetailResponse>(
+    `/facts/${encodeURIComponent(factId)}/undo`,
+    {
+      method: "POST",
+    }
+  );
+}
