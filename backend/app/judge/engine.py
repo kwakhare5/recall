@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -43,11 +44,75 @@ JUDGMENT_SCHEMA: dict[str, Any] = {
     },
 }
 
+BATCH_SYSTEM_PROMPT = """You compare multiple independent new atomic project decisions (Facts) against each item's existing Facts in the same Card.
+For every item in "items", choose exactly one judgment:
+- "kill": ONLY when the new Fact explicitly supersedes, replaces, or reverses one of that item's existing Facts with clear intent or authority.
+- "confirm": The new Fact agrees with or reinforces one of that item's existing Facts.
+- "conflict": The new Fact clashes with one of that item's existing Facts AND it is unclear which one wins, OR it is a close call, OR authority/scope is ambiguous. NEVER guess a kill.
+- "unrelated": The new Fact is about a different decision or topic despite similar wording.
+
+Rules:
+- Return exactly one judgment per input item, copying each item's "id" verbatim.
+- Check evidence_quote and message_kind for scope or authority differences before flagging a "kill" or "conflict".
+- When judgment is "kill", "confirm", or "conflict", target_fact_id MUST be copied verbatim from THAT item's existing_candidates ids.
+- When judgment is "unrelated", target_fact_id MUST be null.
+- Keep reason short and plain (one sentence).
+- Respond with strict JSON matching:
+  {"judgments": [{"id": "...", "judgment": "kill|confirm|conflict|unrelated", "target_fact_id": "<id or null>", "reason": "..."}]}
+"""
+
+BATCH_JUDGMENT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["judgments"],
+    "properties": {
+        "judgments": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["id", "judgment", "target_fact_id", "reason"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "judgment": {
+                        "type": "string",
+                        "enum": ["kill", "confirm", "conflict", "unrelated"],
+                    },
+                    "target_fact_id": {"type": ["string", "null"]},
+                    "reason": {"type": "string"},
+                },
+            },
+        }
+    },
+}
+
 
 class _RawJudgment(BaseModel):
     judgment: JudgmentKind
     target_fact_id: str | None = None
     reason: str = Field(min_length=1)
+
+
+class _RawBatchJudgmentItem(BaseModel):
+    id: str = Field(min_length=1)
+    judgment: JudgmentKind
+    target_fact_id: str | None = None
+    reason: str = Field(min_length=1)
+
+
+class _RawBatchJudgment(BaseModel):
+    judgments: list[_RawBatchJudgmentItem]
+
+
+@dataclass(frozen=True)
+class BatchJudgmentItem:
+    id: str
+    claim: str
+    author: str
+    date: str
+    candidates: list[NeighborFact]
+    evidence_quote: str = ""
+    message_kind: str = "raw"
 
 
 @dataclass(frozen=True)
@@ -57,7 +122,46 @@ class JudgmentResult:
     reason: str
 
 
-def _build_user_prompt(
+def _normalize_batch_item(item: BatchJudgmentItem | Mapping[str, Any]) -> BatchJudgmentItem:
+    if isinstance(item, BatchJudgmentItem):
+        return item
+    return BatchJudgmentItem(
+        id=str(item["id"]),
+        claim=str(item["claim"]),
+        author=str(item["author"]),
+        date=str(item["date"]),
+        candidates=list(item["candidates"]),
+        evidence_quote=str(item.get("evidence_quote", "")),
+        message_kind=str(item.get("message_kind", "raw")),
+    )
+
+
+def _finalize_judgment(
+    *,
+    judgment: JudgmentKind,
+    target_fact_id: str | None,
+    reason: str,
+    candidate_ids: set[str],
+) -> JudgmentResult:
+    clean_reason = reason.strip()
+    if judgment == "unrelated":
+        return JudgmentResult(judgment="unrelated", target_fact_id=None, reason=clean_reason)
+
+    if target_fact_id is None or target_fact_id not in candidate_ids:
+        return JudgmentResult(
+            judgment="unrelated",
+            target_fact_id=None,
+            reason=f"Model returned an unknown target fact; kept unrelated for safety. ({clean_reason})",
+        )
+
+    return JudgmentResult(
+        judgment=judgment,
+        target_fact_id=target_fact_id,
+        reason=clean_reason,
+    )
+
+
+def _build_item_payload(
     *,
     claim: str,
     author: str,
@@ -65,7 +169,7 @@ def _build_user_prompt(
     candidates: list[NeighborFact],
     evidence_quote: str = "",
     message_kind: str = "raw",
-) -> str:
+) -> dict[str, Any]:
     new_fact: dict[str, Any] = {
         "claim": claim,
         "author": author,
@@ -77,7 +181,7 @@ def _build_user_prompt(
 
     existing_candidates: list[dict[str, Any]] = []
     for c in candidates:
-        item: dict[str, Any] = {
+        entry: dict[str, Any] = {
             "id": c.id,
             "claim": c.claim,
             "lane": c.lane,
@@ -88,13 +192,32 @@ def _build_user_prompt(
             "similarity": round(c.similarity, 4),
         }
         if c.evidence_quote and c.evidence_quote.strip():
-            item["evidence_quote"] = c.evidence_quote
-        existing_candidates.append(item)
+            entry["evidence_quote"] = c.evidence_quote
+        existing_candidates.append(entry)
 
-    payload = {
+    return {
         "new_fact": new_fact,
         "existing_candidates": existing_candidates,
     }
+
+
+def _build_user_prompt(
+    *,
+    claim: str,
+    author: str,
+    date: str,
+    candidates: list[NeighborFact],
+    evidence_quote: str = "",
+    message_kind: str = "raw",
+) -> str:
+    payload = _build_item_payload(
+        claim=claim,
+        author=author,
+        date=date,
+        candidates=candidates,
+        evidence_quote=evidence_quote,
+        message_kind=message_kind,
+    )
     return json.dumps(payload, ensure_ascii=False)
 
 
@@ -111,6 +234,8 @@ def judge_fact(
     api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
     usage_out: dict[str, int] | None = None,
+    max_tokens: int | None = None,
+    reasoning_effort: str | None = None,
 ) -> JudgmentResult:
     """Judge one candidate Fact against its retrieved neighbors using conservative rules."""
     if not candidates:
@@ -142,6 +267,8 @@ def judge_fact(
             system_prompt=SYSTEM_PROMPT,
             user_prompt=user_prompt,
             api_url=api_url,
+            max_tokens=max_tokens,
+            reasoning_effort=reasoning_effort,
             json_schema=JUDGMENT_SCHEMA,
             schema_name="fact_judgment",
             client=client,
@@ -155,19 +282,136 @@ def judge_fact(
         "Chat API returned invalid judgment JSON",
     )
 
-    reason = parsed.reason.strip()
-    if parsed.judgment == "unrelated":
-        return JudgmentResult(judgment="unrelated", target_fact_id=None, reason=reason)
-
-    if parsed.target_fact_id is None or parsed.target_fact_id not in candidate_ids:
-        return JudgmentResult(
-            judgment="unrelated",
-            target_fact_id=None,
-            reason=f"Model returned an unknown target fact; kept unrelated for safety. ({reason})",
-        )
-
-    return JudgmentResult(
+    return _finalize_judgment(
         judgment=parsed.judgment,
         target_fact_id=parsed.target_fact_id,
-        reason=reason,
+        reason=parsed.reason,
+        candidate_ids=candidate_ids,
     )
+
+
+def judge_facts_batch(
+    items: Sequence[BatchJudgmentItem | Mapping[str, Any]],
+    *,
+    api_key: str,
+    model: str | None,
+    api_url: str = GROQ_CHAT_URL,
+    client: httpx.Client | None = None,
+    usage_out: dict[str, int] | None = None,
+    max_tokens: int | None = None,
+    reasoning_effort: str | None = None,
+) -> list[JudgmentResult]:
+    """Judge multiple independent candidate Facts in one call, falling back per-item on invalid batch output."""
+    if not items:
+        return []
+
+    normalized = [_normalize_batch_item(item) for item in items]
+    results: list[JudgmentResult | None] = [None] * len(normalized)
+    active_positions: list[int] = []
+
+    for idx, item in enumerate(normalized):
+        if not item.candidates:
+            results[idx] = JudgmentResult(
+                judgment="unrelated",
+                target_fact_id=None,
+                reason="No similar existing facts in this card.",
+            )
+        else:
+            active_positions.append(idx)
+
+    if not active_positions:
+        return [r for r in results if r is not None]
+
+    if not model or not model.strip():
+        raise RuntimeError("Missing required environment variable: JUDGMENT_MODEL")
+    if not api_key or not api_key.strip():
+        raise RuntimeError("Missing required environment variable: GEMINI_CHAT_API_KEY or GROQ_API_KEY")
+
+    if len(active_positions) == 1:
+        pos = active_positions[0]
+        item = normalized[pos]
+        results[pos] = judge_fact(
+            claim=item.claim,
+            author=item.author,
+            date=item.date,
+            candidates=item.candidates,
+            api_key=api_key,
+            model=model,
+            evidence_quote=item.evidence_quote,
+            message_kind=item.message_kind,
+            api_url=api_url,
+            client=client,
+            usage_out=usage_out,
+            max_tokens=max_tokens,
+            reasoning_effort=reasoning_effort,
+        )
+        return [r for r in results if r is not None]
+
+    active_items = [normalized[pos] for pos in active_positions]
+    expected_ids = [item.id for item in active_items]
+    batch_payload = {
+        "items": [
+            {
+                "id": item.id,
+                **_build_item_payload(
+                    claim=item.claim,
+                    author=item.author,
+                    date=item.date,
+                    candidates=item.candidates,
+                    evidence_quote=item.evidence_quote,
+                    message_kind=item.message_kind,
+                ),
+            }
+            for item in active_items
+        ]
+    }
+    user_prompt = json.dumps(batch_payload, ensure_ascii=False)
+
+    try:
+        content, usage = groq_chat_json(
+            api_key=api_key,
+            model=model,
+            system_prompt=BATCH_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            api_url=api_url,
+            max_tokens=max_tokens,
+            reasoning_effort=reasoning_effort,
+            json_schema=BATCH_JUDGMENT_SCHEMA,
+            schema_name="fact_judgment_batch",
+            client=client,
+        )
+        accumulate_usage(usage_out, usage)
+        parsed = _RawBatchJudgment.model_validate_json(content)
+        seen_ids = [j.id for j in parsed.judgments]
+        if len(seen_ids) != len(set(seen_ids)) or set(seen_ids) != set(expected_ids):
+            raise ValueError("Batch judgment IDs did not match input items")
+        by_id = {j.id: j for j in parsed.judgments}
+        for pos in active_positions:
+            item = normalized[pos]
+            raw = by_id[item.id]
+            results[pos] = _finalize_judgment(
+                judgment=raw.judgment,
+                target_fact_id=raw.target_fact_id,
+                reason=raw.reason,
+                candidate_ids={c.id for c in item.candidates},
+            )
+    except (ValueError, TypeError):
+        for pos in active_positions:
+            item = normalized[pos]
+            results[pos] = judge_fact(
+                claim=item.claim,
+                author=item.author,
+                date=item.date,
+                candidates=item.candidates,
+                api_key=api_key,
+                model=model,
+                evidence_quote=item.evidence_quote,
+                message_kind=item.message_kind,
+                api_url=api_url,
+                client=client,
+                usage_out=usage_out,
+                max_tokens=max_tokens,
+                reasoning_effort=reasoning_effort,
+            )
+
+    return [r for r in results if r is not None]

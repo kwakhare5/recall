@@ -463,6 +463,30 @@ class _FakeCursor:
             return
 
         if norm.startswith("INSERT INTO source_messages"):
+            if "UNNEST(" in norm:
+                sid, ext_ids, authors, posted_ats, bodies = params
+                rows: list[tuple[Any, Any]] = []
+                for ext_id, author, posted_at, body in zip(
+                    ext_ids, authors, posted_ats, bodies, strict=True
+                ):
+                    exists = any(
+                        str(m["source_id"]) == str(sid) and m["external_message_id"] == ext_id
+                        for m in self._db.messages.values()
+                    )
+                    if exists:
+                        continue
+                    mid = uuid4()
+                    self._db.messages[mid] = {
+                        "id": mid,
+                        "source_id": sid,
+                        "external_message_id": ext_id,
+                        "author": author,
+                        "posted_at": posted_at,
+                        "body": body,
+                    }
+                    rows.append((mid, ext_id))
+                self._rows = rows
+                return
             sid, ext_id, author, posted_at, body = params
             for m in self._db.messages.values():
                 if str(m["source_id"]) == str(sid) and m["external_message_id"] == ext_id:
@@ -477,6 +501,18 @@ class _FakeCursor:
                 "body": body,
             }
             self._rows = [(mid,)]
+            return
+
+        if norm.startswith(
+            "SELECT id, external_message_id FROM source_messages WHERE source_id = %s AND external_message_id = ANY(%s)"
+        ):
+            sid, ext_ids = params
+            ext_set = set(ext_ids)
+            self._rows = [
+                (m["id"], m["external_message_id"])
+                for m in self._db.messages.values()
+                if str(m["source_id"]) == str(sid) and m["external_message_id"] in ext_set
+            ]
             return
 
         if norm.startswith("SELECT id FROM source_messages WHERE source_id = %s AND external_message_id = %s"):
@@ -501,8 +537,17 @@ class _FakeCursor:
                     self._rows.append((s["id"], m["id"], m["body"]))
             return
 
-        if "1 - (embedding <=> %s::vector) AS similarity" in norm:
+        if "CROSS JOIN LATERAL" in norm or "WITH q AS (SELECT %s::vector AS emb)" in norm or "1 - (embedding <=> %s::vector) AS similarity" in norm:
             # Return no pre-existing DB rows in these focused unit tests.
+            return
+
+        if norm.startswith("SELECT id, conflict_group_id FROM facts WHERE conflict_group_id = ANY(%s) AND status <> 'dead'"):
+            gids = set(params[0])
+            self._rows = [
+                (f["id"], f["conflict_group_id"])
+                for f in self._db.facts.values()
+                if f["conflict_group_id"] in gids and f["status"] != "dead"
+            ]
             return
 
         if norm.startswith("SELECT id, conflict_group_id, status FROM facts WHERE id = ANY(%s) AND card_id = %s"):
@@ -514,6 +559,42 @@ class _FakeCursor:
             return
 
         if norm.startswith("INSERT INTO facts"):
+            if "UNNEST(" in norm:
+                (
+                    card_id, ids, source_ids, msg_ids, claims, lanes, authors, dates,
+                    statuses, quotes, starts, ends, verifieds, replaces_ids, group_ids,
+                    _embeddings,
+                ) = params
+                for row in zip(
+                    ids, source_ids, msg_ids, claims, lanes, authors, dates,
+                    statuses, quotes, starts, ends, verifieds, replaces_ids, group_ids,
+                    strict=True,
+                ):
+                    fid = row[0]
+                    self._db.facts[fid] = {
+                        "id": fid,
+                        "card_id": card_id,
+                        "source_id": row[1],
+                        "source_message_id": row[2],
+                        "claim": row[3],
+                        "lane": row[4],
+                        "author": row[5],
+                        "date": row[6],
+                        "status": row[7],
+                        "evidence_quote": row[8],
+                        "evidence_start": row[9],
+                        "evidence_end": row[10],
+                        "evidence_verified": row[11],
+                        "replaces_fact_id": row[12],
+                        "conflict_group_id": row[13],
+                        "killed_by_fact_id": None,
+                        "killed_at": None,
+                        "killed_reason": None,
+                        "killed_on_date": None,
+                        "resolved_by": None,
+                    }
+                self.rowcount = len(ids)
+                return
             fid = uuid4()
             self._db.facts[fid] = {
                 "id": fid,
@@ -1106,7 +1187,7 @@ def test_build_proposals_batches_embeddings_and_preserves_chronological_order() 
             http_client=mock_http,
         )
 
-    assert embed_batch_sizes == [5, 5]
+    assert embed_batch_sizes == [5]
     assert [p["claim"] for p in run_1] == [f"Claim {i}" for i in range(1, 6)]
     assert [p["claim"] for p in run_2] == [f"Claim {i}" for i in range(1, 6)]
     assert run_1[4]["judgment"] == "kill"
@@ -1123,7 +1204,9 @@ def test_build_proposals_propagates_embedding_error() -> None:
     from datetime import datetime, timezone
 
     from app.ingest.service import StoredMessage
-    from app.ingest.workflow import build_proposals
+    from app.ingest.workflow import _embedding_cache, build_proposals
+
+    _embedding_cache.clear()
 
     source_id = str(uuid4())
     messages = [

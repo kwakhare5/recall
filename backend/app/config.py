@@ -24,6 +24,9 @@ class Settings:
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 1536
     extract_batch_size: int = 2
+    extract_max_chunk_chars: int = 8000
+    chat_max_tokens: int | None = None
+    chat_reasoning_effort: str | None = None
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
 
     @property
@@ -77,6 +80,26 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     if extract_batch_size <= 0:
         raise RuntimeError("EXTRACTION_BATCH_SIZE must be positive")
 
+    raw_extract_max_chunk_chars = os.getenv("EXTRACT_MAX_CHUNK_CHARS", "8000").strip()
+    try:
+        extract_max_chunk_chars = int(raw_extract_max_chunk_chars)
+    except ValueError as exc:
+        raise RuntimeError("EXTRACT_MAX_CHUNK_CHARS must be an integer") from exc
+    if extract_max_chunk_chars <= 0:
+        raise RuntimeError("EXTRACT_MAX_CHUNK_CHARS must be positive")
+
+    raw_chat_max_tokens = os.getenv("CHAT_MAX_TOKENS", "").strip()
+    chat_max_tokens: int | None = None
+    if raw_chat_max_tokens:
+        try:
+            chat_max_tokens = int(raw_chat_max_tokens)
+        except ValueError as exc:
+            raise RuntimeError("CHAT_MAX_TOKENS must be an integer") from exc
+        if chat_max_tokens <= 0:
+            raise RuntimeError("CHAT_MAX_TOKENS must be positive")
+
+    chat_reasoning_effort = os.getenv("CHAT_REASONING_EFFORT", "").strip() or None
+
     chat_api_url = os.getenv("CHAT_API_URL", "").strip() or GROQ_CHAT_URL
     github_token = os.getenv("GITHUB_TOKEN", "").strip() or None
     judgment_model = os.getenv("JUDGMENT_MODEL", "").strip() or extraction_model
@@ -94,5 +117,8 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         embedding_model=embedding_model,
         embedding_dim=embedding_dim,
         extract_batch_size=extract_batch_size,
+        extract_max_chunk_chars=extract_max_chunk_chars,
+        chat_max_tokens=chat_max_tokens,
+        chat_reasoning_effort=chat_reasoning_effort,
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
     )

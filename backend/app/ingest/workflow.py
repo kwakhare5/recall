@@ -45,11 +45,14 @@ from app.judge import (
     embed_text,
     embed_texts,
     find_candidate_facts,
+    find_candidate_facts_batch,
     judge_fact,
 )
+from app.judge.engine import BatchJudgmentItem, judge_facts_batch
 
 _MAX_EMBED_WORKERS = 4
 _MAX_JUDGE_WORKERS = 4
+_MAX_JUDGE_BATCH_SIZE = 8
 
 # Backward-compat alias for callers/tests importing private names from app.ingest.workflow.
 _embedding_cache = embedding_cache
@@ -131,17 +134,19 @@ def build_proposals(
 ) -> list[dict[str, Any]]:
     """Extract candidate Facts in chronological order, compare against DB + same-batch overlay, and judge."""
     last_chat_at = 0.0
+    pace_lock = threading.Lock()
     usage_lock = threading.Lock()
 
     def _pace_chat() -> None:
         nonlocal last_chat_at
         if min_chat_interval_s <= 0.0:
             return
-        if last_chat_at > 0.0:
-            wait = min_chat_interval_s - (time.perf_counter() - last_chat_at)
-            if wait > 0:
-                time.sleep(wait)
-        last_chat_at = time.perf_counter()
+        with pace_lock:
+            if last_chat_at > 0.0:
+                wait = min_chat_interval_s - (time.perf_counter() - last_chat_at)
+                if wait > 0:
+                    time.sleep(wait)
+            last_chat_at = time.perf_counter()
 
     extract_usage: dict[str, int] = {}
     try:
@@ -152,6 +157,10 @@ def build_proposals(
                 model=settings.extraction_model,
                 api_url=settings.chat_api_url,
                 batch_size=settings.extract_batch_size,
+                max_chunk_chars=settings.extract_max_chunk_chars,
+                parallel=(min_chat_interval_s <= 0.0),
+                max_tokens=settings.chat_max_tokens,
+                reasoning_effort=settings.chat_reasoning_effort,
                 client=http_client,
                 usage_out=extract_usage if usage_out is not None else None,
                 before_call=_pace_chat,
@@ -196,14 +205,36 @@ def build_proposals(
     if not ordered_candidates:
         return []
 
-    vectors = embed_claims(
-        [candidate.claim for candidate in ordered_candidates],
-        settings=settings,
-        http_client=http_client,
-        embed_fn=embed_fn,
-    )
-    for candidate, vec in zip(ordered_candidates, vectors, strict=True):
-        embedding_cache.set(cache_key(candidate.claim, settings), vec)
+    vectors_opt: list[list[float] | None] = [None] * len(ordered_candidates)
+    missing_indices_by_key: dict[EmbeddingCacheKey, list[int]] = {}
+    missing_claims: list[str] = []
+    missing_keys: list[EmbeddingCacheKey] = []
+
+    for idx, candidate in enumerate(ordered_candidates):
+        key = cache_key(candidate.claim, settings)
+        cached_vec = embedding_cache.get(key)
+        if cached_vec is not None:
+            vectors_opt[idx] = cached_vec
+            continue
+        if key not in missing_indices_by_key:
+            missing_indices_by_key[key] = []
+            missing_claims.append(candidate.claim)
+            missing_keys.append(key)
+        missing_indices_by_key[key].append(idx)
+
+    if missing_claims:
+        computed_vectors = embed_claims(
+            missing_claims,
+            settings=settings,
+            http_client=http_client,
+            embed_fn=embed_fn,
+        )
+        for key, vec in zip(missing_keys, computed_vectors, strict=True):
+            embedding_cache.set(key, vec)
+            for idx in missing_indices_by_key[key]:
+                vectors_opt[idx] = vec
+
+    vectors = [vec for vec in vectors_opt if vec is not None]
 
     # Fetch DB neighbors and full conflict-group counts in one short DB scope before any judge LLM call.
     db_group_member_counts: dict[str, int] = {}
@@ -241,31 +272,67 @@ def build_proposals(
         db_neighbors_by_idx = [find_neighbors(vec) for vec in vectors]
     elif conn_factory is not None:
         with conn_factory() as read_conn:
-            db_neighbors_by_idx = [
-                find_candidate_facts(
-                    read_conn,
-                    card_id=str(card_id),
-                    embedding=vec,
-                    top_k=top_k,
-                    min_similarity=min_similarity,
-                )
-                for vec in vectors
-            ]
-            db_group_member_counts = _load_group_counts(read_conn)
-    elif conn is not None:
-        db_neighbors_by_idx = [
-            find_candidate_facts(
-                conn,
+            db_neighbors_by_idx = find_candidate_facts_batch(
+                read_conn,
                 card_id=str(card_id),
-                embedding=vec,
+                embeddings=vectors,
                 top_k=top_k,
                 min_similarity=min_similarity,
             )
-            for vec in vectors
-        ]
+            db_group_member_counts = _load_group_counts(read_conn)
+    elif conn is not None:
+        db_neighbors_by_idx = find_candidate_facts_batch(
+            conn,
+            card_id=str(card_id),
+            embeddings=vectors,
+            top_k=top_k,
+            min_similarity=min_similarity,
+        )
         db_group_member_counts = _load_group_counts(conn)
     else:
         db_neighbors_by_idx = [[] for _ in vectors]
+
+    def _build_proposal_item(
+        candidate: CandidateFact,
+        judgment: JudgmentResult,
+        neighbors: list[NeighborFact],
+    ) -> tuple[str, date, dict[str, Any], NeighborFact | None]:
+        target_neighbor = next(
+            (n for n in neighbors if n.id == judgment.target_fact_id),
+            None,
+        )
+        try:
+            parsed_date = date.fromisoformat(candidate.date)
+            date_label = format_date_label(parsed_date)
+        except ValueError:
+            parsed_date = _parse_fact_date(candidate.date)
+            date_label = candidate.date
+
+        proposal_id = str(uuid4())
+        item: dict[str, Any] = {
+            "id": proposal_id,
+            "sourceId": source_id,
+            "sourceMessageId": candidate.source_message_id,
+            "claim": candidate.claim,
+            "lane": candidate.lane,
+            "author": candidate.author,
+            "date": candidate.date,
+            "dateLabel": date_label,
+            "sourceLabel": source_label,
+            "evidenceQuote": candidate.evidence_quote,
+            "evidenceStart": candidate.evidence_start,
+            "evidenceEnd": candidate.evidence_end,
+            "evidenceVerified": candidate.evidence_verified,
+            "judgment": judgment.judgment,
+            "reason": judgment.reason,
+            "accepted": True,
+            "keepBoth": False,
+        }
+        if target_neighbor is not None:
+            item["targetFactId"] = target_neighbor.id
+            item["targetClaim"] = target_neighbor.claim
+            item["targetDateLabel"] = format_date_label(target_neighbor.date)
+        return proposal_id, parsed_date, item, target_neighbor
 
     def _judge_component(comp_indices: list[int]) -> list[tuple[int, dict[str, Any]]]:
         comp_results: list[tuple[int, dict[str, Any]]] = []
@@ -306,6 +373,8 @@ def build_proposals(
                         api_url=settings.chat_api_url,
                         client=http_client,
                         usage_out=judge_usage if usage_out is not None else None,
+                        max_tokens=settings.chat_max_tokens,
+                        reasoning_effort=settings.chat_reasoning_effort,
                     )
                 else:
                     judge_kwargs: dict[str, Any] = {
@@ -326,41 +395,9 @@ def build_proposals(
                     with usage_lock:
                         accumulate_usage(usage_out, judge_usage)
 
-            target_neighbor = next(
-                (n for n in neighbors if n.id == judgment.target_fact_id),
-                None,
+            proposal_id, parsed_date, item, target_neighbor = _build_proposal_item(
+                candidate, judgment, neighbors
             )
-            try:
-                parsed_date = date.fromisoformat(candidate.date)
-                date_label = format_date_label(parsed_date)
-            except ValueError:
-                parsed_date = _parse_fact_date(candidate.date)
-                date_label = candidate.date
-
-            proposal_id = str(uuid4())
-            item: dict[str, Any] = {
-                "id": proposal_id,
-                "sourceId": source_id,
-                "sourceMessageId": candidate.source_message_id,
-                "claim": candidate.claim,
-                "lane": candidate.lane,
-                "author": candidate.author,
-                "date": candidate.date,
-                "dateLabel": date_label,
-                "sourceLabel": source_label,
-                "evidenceQuote": candidate.evidence_quote,
-                "evidenceStart": candidate.evidence_start,
-                "evidenceEnd": candidate.evidence_end,
-                "evidenceVerified": candidate.evidence_verified,
-                "judgment": judgment.judgment,
-                "reason": judgment.reason,
-                "accepted": True,
-                "keepBoth": False,
-            }
-            if target_neighbor is not None:
-                item["targetFactId"] = target_neighbor.id
-                item["targetClaim"] = target_neighbor.claim
-                item["targetDateLabel"] = format_date_label(target_neighbor.date)
 
             entry_status = "live"
             entry_group: str | None = None
@@ -419,9 +456,85 @@ def build_proposals(
 
         return comp_results
 
+    def _judge_single_batch(batch_indices: list[int]) -> list[tuple[int, dict[str, Any]]]:
+        batch_items = [
+            BatchJudgmentItem(
+                id=str(idx),
+                claim=ordered_candidates[idx].claim,
+                author=ordered_candidates[idx].author,
+                date=ordered_candidates[idx].date,
+                candidates=db_neighbors_by_idx[idx],
+                evidence_quote=ordered_candidates[idx].evidence_quote,
+                message_kind=msg_kind_by_id.get(ordered_candidates[idx].source_message_id, "raw"),
+            )
+            for idx in batch_indices
+        ]
+        batch_usage: dict[str, int] = {}
+        try:
+            judgments = judge_facts_batch(
+                batch_items,
+                api_key=settings.chat_api_key,
+                model=settings.judgment_model,
+                api_url=settings.chat_api_url,
+                client=http_client,
+                usage_out=batch_usage if usage_out is not None else None,
+                max_tokens=settings.chat_max_tokens,
+                reasoning_effort=settings.chat_reasoning_effort,
+            )
+        finally:
+            if usage_out is not None:
+                with usage_lock:
+                    accumulate_usage(usage_out, batch_usage)
+
+        batch_results: list[tuple[int, dict[str, Any]]] = []
+        for idx, judgment in zip(batch_indices, judgments, strict=True):
+            _, _, item, _ = _build_proposal_item(
+                ordered_candidates[idx], judgment, db_neighbors_by_idx[idx]
+            )
+            batch_results.append((idx, item))
+        return batch_results
+
     components = _partition_components(vectors, min_similarity, db_neighbors_by_idx)
     proposals_by_idx: dict[int, dict[str, Any]] = {}
-    if min_chat_interval_s > 0.0 or len(components) <= 1:
+    if judge_fn is judge_fact and min_chat_interval_s <= 0.0:
+        single_with_neighbors: list[int] = []
+        multi_comps: list[list[int]] = []
+        for comp in components:
+            if len(comp) == 1:
+                idx = comp[0]
+                if not db_neighbors_by_idx[idx]:
+                    judgment = JudgmentResult(
+                        judgment="unrelated",
+                        target_fact_id=None,
+                        reason="No similar existing facts in this card.",
+                    )
+                    _, _, item, _ = _build_proposal_item(ordered_candidates[idx], judgment, [])
+                    proposals_by_idx[idx] = item
+                else:
+                    single_with_neighbors.append(idx)
+            else:
+                multi_comps.append(comp)
+
+        single_chunks = [
+            single_with_neighbors[start : start + _MAX_JUDGE_BATCH_SIZE]
+            for start in range(0, len(single_with_neighbors), _MAX_JUDGE_BATCH_SIZE)
+        ]
+        total_tasks = len(single_chunks) + len(multi_comps)
+        if total_tasks == 1:
+            if single_chunks:
+                for idx, item in _judge_single_batch(single_chunks[0]):
+                    proposals_by_idx[idx] = item
+            elif multi_comps:
+                for idx, item in _judge_component(multi_comps[0]):
+                    proposals_by_idx[idx] = item
+        elif total_tasks > 1:
+            with ThreadPoolExecutor(max_workers=min(_MAX_JUDGE_WORKERS, total_tasks)) as executor:
+                futures = [executor.submit(_judge_single_batch, chunk) for chunk in single_chunks]
+                futures.extend(executor.submit(_judge_component, comp) for comp in multi_comps)
+                for future in futures:
+                    for idx, item in future.result():
+                        proposals_by_idx[idx] = item
+    elif min_chat_interval_s > 0.0 or len(components) <= 1:
         for comp in components:
             for idx, item in _judge_component(comp):
                 proposals_by_idx[idx] = item

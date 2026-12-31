@@ -100,6 +100,9 @@ def test_freeze_threads_serializes_chronologically_and_skips_existing(tmp_path: 
 
 
 def test_validate_answer_key_catches_integrity_errors_and_gates_drafts(tmp_path: Path) -> None:
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
     bad_key = AnswerKey(
         slug=fixture.slug,
@@ -183,6 +186,9 @@ def test_in_memory_store_and_chronological_replay_kill() -> None:
     neighbors = store.find_candidates([0.9, 0.1], top_k=5, min_similarity=0.5)
     assert [n.id for n in neighbors] == ["p1"]
 
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
 
     def fake_extract(messages, **_):
@@ -512,6 +518,9 @@ def test_evidence_failure_reason_classification_and_baseline_verification() -> N
 def test_replay_thread_recall_accumulates_tokens_and_embeds_batch_in_order() -> None:
     import threading
 
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
     lock = threading.Lock()
     in_flight = 0
@@ -601,6 +610,9 @@ def test_replay_thread_recall_accumulates_tokens_and_embeds_batch_in_order() -> 
 
 
 def test_replay_thread_recall_supports_fakes_without_usage_out_and_records_errors() -> None:
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
 
     def minimal_extract(messages, *, api_key, model, usage_out=None):
@@ -724,6 +736,9 @@ def test_in_memory_store_promotes_orphan_conflict_on_kill() -> None:
 def test_run_baseline_single_shot_captures_http_and_json_errors() -> None:
     import httpx
 
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
 
     def http_error_handler(request: httpx.Request) -> httpx.Response:
@@ -878,7 +893,13 @@ def test_conflict_scoring_requires_shared_non_null_group_id() -> None:
 def test_replay_thread_recall_forwards_settings_and_uses_batch_embed(monkeypatch: pytest.MonkeyPatch) -> None:
     import app.ingest.workflow as workflow_mod
     import eval.runner as runner_mod
+    from app.ingest.embedding_cache import embedding_cache
 
+    embedding_cache.clear()
+
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
     captured: dict[str, object] = {}
     batch_sizes_seen: list[int] = []

@@ -12,6 +12,20 @@ _BASE_BACKOFF_SECONDS = 2.0
 _MAX_BACKOFF_SECONDS = 30.0
 
 
+def strip_json_fences(content: str) -> str:
+    """Strip leading/trailing markdown code fences (```json ... ``` or ``` ... ```)."""
+    text = content.strip()
+    if not text.startswith("```"):
+        return content
+    first_newline = text.find("\n")
+    if first_newline == -1:
+        return content
+    inner = text[first_newline + 1 :]
+    if inner.rstrip().endswith("```"):
+        inner = inner.rstrip()[:-3].rstrip()
+    return inner
+
+
 def _is_json_schema_rejection(response: httpx.Response) -> bool:
     if response.status_code != 400:
         return False
@@ -49,6 +63,8 @@ def groq_chat_json(
     timeout: float = 60.0,
     max_retries: int = 3,
     temperature: float = 0,
+    max_tokens: int | None = None,
+    reasoning_effort: str | None = None,
     json_schema: dict[str, Any] | None = None,
     schema_name: str = "response",
     client: httpx.Client | None = None,
@@ -75,6 +91,10 @@ def groq_chat_json(
             {"role": "user", "content": user_prompt},
         ],
     }
+    if max_tokens is not None:
+        request_body["max_tokens"] = max_tokens
+    if reasoning_effort is not None and reasoning_effort.strip():
+        request_body["reasoning_effort"] = reasoning_effort.strip()
     headers = {
         "Authorization": f"Bearer {api_key.strip()}",
         "Content-Type": "application/json",
@@ -127,6 +147,8 @@ def groq_chat_json(
                 content = data["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError) as exc:
                 raise ValueError("Unexpected chat API response shape") from exc
+            if isinstance(content, str) and (not using_json_schema or content.lstrip().startswith("```")):
+                content = strip_json_fences(content)
             usage = data.get("usage")
             return content, usage if isinstance(usage, dict) else {}
 
