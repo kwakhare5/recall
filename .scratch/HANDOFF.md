@@ -33,6 +33,8 @@
 - `DEFAULT_SIMILARITY_THRESHOLD = 0.65` + derived `message_kind` and `evidence_quote` sent to `judge_fact` (no DB migration) — **pending `held_out` verification**.
 - Dependency-aware parallel judging (disjoint cosine + DB neighbor + conflict-group components; paced serial when `min_chat_interval_s > 0`), single closed DB read before judge LLM calls, batched `commit_accepted_proposals` reads, and `_accepts_kwarg` removed.
 - Frontend trimmed dead `mock-data.ts` entries, dropped unread `reusedSource` state in `add-thread-view.tsx`, and skipped redundant `GET /cards/:id` after `createCard` / cross-card `commitProposals`.
+- Fixed review findings: per-chunk pacing via `before_call=_pace_chat` inside `extract_facts`, sanitized SVG marker IDs in `lineage-view.tsx`, and synced `ARCHITECTURE.md` Key flows.
+- Verification: `cd backend; uv run pytest -v` → `95 passed in 24.66s` (then `test_extract.py` + `test_api_ingest_commit.py`: `22 passed in 0.47s`, `17 passed` in earlier combined run); `pytest eval\tests -v` → `14 passed in 0.54s`; `cd frontend; npm run lint; npm run build` → passed with 0 errors.
 
 ## Resume after Gemini daily quota reset (in order)
 1. Finish last `7/23` threads of `ablation-train-j065-base`:
@@ -40,4 +42,4 @@
 2. Run **Lever A (`--use-context-judge`)** on the exact same cached `23` `train` candidates:
    `d:\recall\backend\.venv\Scripts\python.exe d:\recall\.scratch\run_ablations_cached.py --phase judge --split train --run-id ablation-train-j065-ctx --min-similarity 0.65 --use-context-judge --chat-interval 4.2`
 3. Extract `held_out` (`23` threads, once) and run the **winning** config on `held_out` (`--phase extract --split held_out`, then `--phase judge --split held_out`).
-4. Ticket `11`: Run `frontier` ceiling (`gemini-2.5-pro` / `gemini-3.1-pro-preview`) on same `46` threads (confirming `cheap` is already `46/46` done in `stage1-rebaseline-46`), evaluate multi-target gate on `held_out`, update `/` with final verified 3-setup table, and apply winning `DEFAULT_SIMILARITY_THRESHOLD=0.65` (+ `evidence_quote`/`message_kind` if Lever A wins on `held_out`).
+4. Ticket `11`: Run `frontier` ceiling (`gemini-2.5-pro` / `gemini-3.1-pro-preview`) on same `46` threads (confirming `cheap` is already `46/46` done in `stage1-rebaseline-46`), evaluate multi-target gate on `held_out`, update `/` with final verified 3-setup table, and verify/adjust the already-applied `DEFAULT_SIMILARITY_THRESHOLD=0.65`, `EXTRACTION_BATCH_SIZE=2`, and `evidence_quote`/`message_kind` judge context defaults on `held_out`.

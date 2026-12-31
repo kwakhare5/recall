@@ -14,8 +14,8 @@ The single source of truth for **how** Recall is built. Updated whenever modules
    ├── config.py             (env loader, fails loud on missing keys)
    ├── db.py + migrations/   (Neon Postgres + pgvector via psycopg v3)
    ├── ingest/               (raw text + idempotent GitHub REST fetcher)
-   ├── extract/              (Groq extraction + verbatim Evidence Span verifier)
-   ├── judge/                (pgvector lookup + Kill/Confirm/Conflict/Unrelated)
+   ├── extract/              (chunked chat extraction + verbatim Evidence Span verifier)
+   ├── judge/                (batched embeddings + pgvector + Kill/Confirm/Conflict/Unrelated)
    └── api/                  (REST endpoints matching frontend/src/lib/types.ts)
 
 [eval/ harness]   ──► reuses ingest/ + extract/ + judge/ on 36 frozen GitHub threads
@@ -68,11 +68,11 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 ## Key flows
 ### Ingest → Extract → Judge → Save
 1. User pastes raw text or submits a GitHub issue/PR URL for a **Card** (`POST /cards/{id}/ingest`).
-2. `ingest/` saves immutable **Source** + `source_messages`, skipping already-imported GitHub message IDs.
-3. `extract/` calls Groq on new messages only to pull atomic candidate **Facts** with **Lane**, author, date, and verbatim quote.
+2. `ingest/` checks already-imported GitHub message IDs and fetches PR comments, reviews, and review comments in parallel.
+3. `extract/` chunks new messages chronologically (`EXTRACTION_BATCH_SIZE`, default `2`, preserving `[bot]` fix/review messages) to pull atomic candidate **Facts** with **Lane**, author, date, and verbatim quote.
 4. `extract/verify.py` checks each quote against its exact `source_message.body` (sets offsets or flags `unverified`).
-5. `judge/` embeds each **Fact**, queries `pgvector` for related **Facts** in the same **Card**, and assigns `kill` / `confirm` / `conflict` / `unrelated`.
-6. User reviews stateless proposals (`accept`, `fix`, or `keep both`); `POST /cards/{id}/commit` writes reviewed **Facts** to Postgres.
+5. `judge/` embeds all extracted claims via `:batchEmbedContents`, loads `pgvector` neighbors in one closed DB read (cutoff `0.65`, derived `message_kind` + `evidence_quote`), and judges independent components in parallel (paced serial when `min_chat_interval_s > 0`).
+6. `ingest/` persists **Source** + new `source_messages` after proposal building; the user reviews stateless proposals (`accept`, `fix`, or `keep both`), and `POST /cards/{id}/commit` batch-loads references and writes reviewed **Facts** to Postgres.
 
 ### Human conflict resolution
 1. User picks the winning **Fact** in a **Conflict** group (`Card` or `Lineage` view).

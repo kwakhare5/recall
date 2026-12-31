@@ -108,7 +108,8 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
   return (
     <div className="pt-2">
       <div className="space-y-6">
-        {lanes.map(({ lane, facts: laneFacts }) => {
+        {lanes.map(({ lane, facts: laneFacts }, laneIndex) => {
+          const arrowId = `arrow-${laneIndex}`;
           const dimmed = hoveredLane !== null && hoveredLane !== lane;
           const conflicts = laneFacts.filter((f) => f.status === "conflict");
           const nonConflicts = laneFacts.filter((f) => f.status !== "conflict");
@@ -148,7 +149,7 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
                   >
                     <defs>
                       <marker
-                        id={`arrow-${lane}`}
+                        id={arrowId}
                         markerWidth="5"
                         markerHeight="5"
                         refX="4"
@@ -163,7 +164,7 @@ export function LineageView({ facts, sources, onSelectFact }: LineageViewProps) 
                       fill="none"
                       stroke="#bdb8ac"
                       strokeWidth="0.4"
-                      markerEnd={`url(#arrow-${lane})`}
+                      markerEnd={`url(#${arrowId})`}
                     />
                   </svg>
                 )}

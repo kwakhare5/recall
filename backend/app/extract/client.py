@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -107,6 +108,7 @@ def extract_facts(
     batch_size: int = 2,
     client: httpx.Client | None = None,
     usage_out: dict[str, int] | None = None,
+    before_call: Callable[[], None] | None = None,
 ) -> list[CandidateFact]:
     """Extract atomic Facts from new messages via the chat API and verify every quote verbatim."""
     if not model or not model.strip():
@@ -127,6 +129,8 @@ def extract_facts(
         user_prompt = _build_user_prompt(chunk)
 
         def _call(prompt: str = user_prompt) -> str:
+            if before_call is not None:
+                before_call()
             content, usage = groq_chat_json(
                 api_key=api_key,
                 model=model,

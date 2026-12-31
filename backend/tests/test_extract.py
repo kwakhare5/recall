@@ -563,3 +563,31 @@ def test_extract_facts_chunks_chronologically_preserves_bots_and_accumulates_usa
     assert facts[2].author == "reviewer[bot]"
     assert facts[2].evidence_verified is True
     assert facts[3].evidence_verified is True
+
+
+def test_extract_facts_calls_before_call_per_chunk_and_retry() -> None:
+    base_time = datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc)
+    messages = [
+        StoredMessage(id=f"m-{i}", source_id="src-1", external_message_id=f"comment:{i}", author="@a", posted_at=base_time + timedelta(minutes=i), body=f"body {i}")
+        for i in range(1, 4)
+    ]
+    events: list[str] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        events.append("http")
+        if len([e for e in events if e == "http"]) == 1:
+            return httpx.Response(200, json={"choices": [{"message": {"content": "not json"}}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"facts": []})}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        facts = extract_facts(
+            messages,
+            api_key="test-key",
+            model="test/model",
+            batch_size=2,
+            client=client,
+            before_call=lambda: events.append("pace"),
+        )
+
+    assert facts == []
+    assert events == ["pace", "http", "pace", "http", "pace", "http"]

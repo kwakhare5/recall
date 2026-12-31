@@ -351,7 +351,6 @@ def build_proposals(
                 time.sleep(wait)
         last_chat_at = time.perf_counter()
 
-    _pace_chat()
     extract_usage: dict[str, int] = {}
     try:
         if extract_fn is extract_facts:
@@ -363,8 +362,10 @@ def build_proposals(
                 batch_size=settings.extract_batch_size,
                 client=http_client,
                 usage_out=extract_usage if usage_out is not None else None,
+                before_call=_pace_chat,
             )
         else:
+            _pace_chat()
             extract_kwargs: dict[str, Any] = {
                 "api_key": settings.chat_api_key,
                 "model": settings.extraction_model,
