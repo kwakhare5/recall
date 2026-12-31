@@ -26,9 +26,9 @@
 
 ## What it does
 
-- **Cards & search:** Create Cards for projects or topics and jump across them with `Cmd/Ctrl+K`.
-- **Add threads:** Paste notes or public GitHub issue/PR URLs; re-importing skips comments already saved.
-- **Review:** Edit pulled facts inline, accept/skip them, or keep both when you disagree with a replacement.
+- **Cards & search:** Create Cards for projects or topics and search across all Cards with `Cmd/Ctrl+K` (`GET /search`).
+- **Add threads:** Paste notes or public GitHub issue/PR URLs with live SSE progress; re-importing skips comments already saved.
+- **Review & edit:** Edit pulled facts inline, accept/skip them, keep both on clashes, or manually kill/edit/undo committed facts with an append-only audit trail.
 - **Conflicts:** When two claims clash and the answer is unclear, both stay visible until someone picks the winner.
 - **Source proof & history:** Click any **Fact** to see its exact quote highlighted in the original **Source**, or open its **Lineage** row and **Timeline** chain.
 
@@ -62,8 +62,9 @@ See [AGENTS.md](AGENTS.md) for full project rules. Key invariants: atomic facts 
 | Phase 1 — Frontend & docs (`/` preview, `/app` UI, `DESIGN.md`, ADRs) | Done |
 | Phase 2 — Backend core & Neon Postgres (`pgvector`, GitHub ingest, extract + verify) | Done |
 | Phase 3 — Judgment engine & API wiring | Done |
-| Phase 4 — Public GitHub tests (`36` threads frozen: `20` verified + `16` drafts; `23/36` baseline scored) | In progress |
+| Phase 4 — Public GitHub evals (`v1`: `46` verified threads; `v2`: `24` draft threads, `531/531` quotes + `7` multi-thread **Card** cases) | In progress (Gemini-quota evals left) |
 | Phase 5 — Read-only agent API (`GET /cards/{id}/live`) & stdio MCP live; publish final numbers pending | In progress |
+| Phase 6 — Waves 1–4 hardening, auth proxy, search, kill/edit/undo, SSE, cost ledger, E2E | Done (`177/177` backend tests, prod auth live) |
 
 ## Run it
 
@@ -82,6 +83,7 @@ npm run dev
 
 Required env vars (names only; see `backend/.env.example`):
 `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `NEXT_PUBLIC_API_URL`.
+Optional safety & observability env vars (active in prod): `RECALL_API_KEY`, `AUTH_REQUIRED_FOR_READS`, `PROPOSAL_SIGNING_SECRET`, `TRUST_PROXY_HOPS`, `MODEL_PRICING_JSON`.
 
 ## Tests
 
@@ -93,6 +95,7 @@ uv run pytest ..\eval\tests -q
 cd ..\frontend
 npm run lint
 npm run build
+npm run test:e2e
 ```
 
 Verification walkthrough: [`.agents/skills/verify-recall/SKILL.md`](.agents/skills/verify-recall/SKILL.md).

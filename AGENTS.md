@@ -20,7 +20,7 @@ Global rules: follow `C:\Users\kwakh\.agents\AGENTS.md` first. This file adds pr
   - Frontend: `cd frontend; npm run lint`
 - Build:
   - Frontend: `cd frontend; npm run build`
-- Env vars needed (names only, no secrets): `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `JUDGMENT_MODEL` (optional), `NEXT_PUBLIC_API_URL`
+- Env vars needed (names only, no secrets): `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `JUDGMENT_MODEL` (optional), `RECALL_API_KEY` / `AUTH_REQUIRED_FOR_READS` / `PROPOSAL_SIGNING_SECRET` / `TRUST_PROXY_HOPS` / `MODEL_PRICING_JSON` (optional, enabled in prod), `NEXT_PUBLIC_API_URL`
 
 ## Specialist skills
 - Load from `C:\Users\kwakh\.agents\docs\skill-index.md` -> `C:\Users\kwakh\.agents\library\` when working in this repo:
