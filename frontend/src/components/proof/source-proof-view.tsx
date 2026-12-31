@@ -1,8 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowLeft, ArrowLeftRight, ExternalLink, FileText } from "lucide-react";
 import type { Card, Fact, Source } from "@/lib/types";
 import { sourceKindLabel } from "@/components/brand/source-icon";
+import {
+  FactEditForm,
+  FactRetractForm,
+  formatHumanDeadLabel,
+} from "@/components/card/fact-action-forms";
 
 interface SourceProofViewProps {
   card: Card;
@@ -10,6 +16,9 @@ interface SourceProofViewProps {
   source: Source;
   replacedFact?: Fact;
   onBack: () => void;
+  onKillFact?: (factId: string, reason?: string) => Promise<void>;
+  onEditFact?: (factId: string, claim: string, lane?: string) => Promise<void>;
+  onUndoFact?: (factId: string) => Promise<void>;
 }
 
 function renderHighlightedBody(
@@ -59,9 +68,61 @@ export function SourceProofView({
   source,
   replacedFact,
   onBack,
+  onKillFact,
+  onEditFact,
+  onUndoFact,
 }: SourceProofViewProps) {
+  const [mode, setMode] = useState<"idle" | "edit" | "retract">("idle");
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const proofBody = fact.messageBody ?? source.body;
   const proofUrl = fact.messageUrl ?? source.url;
+  const canEdit = Boolean(onEditFact) && (fact.status === "live" || fact.status === "conflict");
+  const canRetract = Boolean(onKillFact) && (fact.status === "live" || fact.status === "conflict");
+  const canUndo = Boolean(onUndoFact) && fact.canUndo === true;
+  const humanLabel = formatHumanDeadLabel(fact);
+
+  const submitEdit = async (claim: string, lane?: string) => {
+    if (!onEditFact) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await onEditFact(fact.id, claim, lane);
+      setMode("idle");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "could not edit fact");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitRetract = async (reason: string) => {
+    if (!onKillFact) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await onKillFact(fact.id, reason);
+      setMode("idle");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "could not retract fact");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!onUndoFact) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await onUndoFact(fact.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "could not undo change");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="w-full max-w-[720px] mx-auto px-6 pb-20">
@@ -96,6 +157,86 @@ export function SourceProofView({
           {!fact.evidenceVerified && (
             <p className="mt-3 text-[12.5px] text-amber-text bg-amber-bg inline-block px-2.5 py-1 rounded-[6px]">
               unverified quote. exact match not found in source.
+            </p>
+          )}
+
+          {fact.status === "dead" && (
+            <p className="mt-3 text-[12.5px] text-ink-muted">
+              dead {fact.killedDateLabel ?? fact.dateLabel}
+              {humanLabel ? ` · ${humanLabel}` : fact.killedReason ? ` · ${fact.killedReason}` : ""}
+            </p>
+          )}
+
+          {(canEdit || canRetract || canUndo) && mode === "idle" && (
+            <div className="mt-4 flex items-center flex-wrap gap-2">
+              {canEdit && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setActionError(null);
+                    setMode("edit");
+                  }}
+                  className="h-8 px-3 rounded-[8px] bg-surface border border-line text-[12.5px] font-medium text-ink hover:border-ink-muted disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  edit
+                </button>
+              )}
+              {canRetract && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setActionError(null);
+                    setMode("retract");
+                  }}
+                  className="h-8 px-3 rounded-[8px] bg-surface border border-line text-[12.5px] font-medium text-ink-secondary hover:text-ink hover:border-ink-muted disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  retract
+                </button>
+              )}
+              {canUndo && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleUndo}
+                  className="h-8 px-3 rounded-[8px] text-[12.5px] font-medium text-ink-muted hover:text-ink hover:bg-subtle disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {busy ? "undoing..." : "undo"}
+                </button>
+              )}
+            </div>
+          )}
+
+          {mode === "edit" && (
+            <FactEditForm
+              initialClaim={fact.claim}
+              initialLane={fact.lane}
+              busy={busy}
+              error={actionError}
+              onSubmit={submitEdit}
+              onCancel={() => {
+                setMode("idle");
+                setActionError(null);
+              }}
+            />
+          )}
+
+          {mode === "retract" && (
+            <FactRetractForm
+              busy={busy}
+              error={actionError}
+              onSubmit={submitRetract}
+              onCancel={() => {
+                setMode("idle");
+                setActionError(null);
+              }}
+            />
+          )}
+
+          {mode === "idle" && actionError && (
+            <p className="mt-3 inline-block px-2.5 py-1 rounded-[6px] bg-amber-bg text-[12.5px] text-amber-text">
+              {actionError}
             </p>
           )}
         </div>

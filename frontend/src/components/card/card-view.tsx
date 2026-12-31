@@ -14,6 +14,11 @@ interface CardViewProps {
   onOpenSource: (fact: Fact) => void;
   onOpenTimeline: (fact: Fact) => void;
   onResolveConflict: (winnerId: string, conflictGroupId: string) => void;
+  onKillFact?: (factId: string, reason?: string) => Promise<void>;
+  onEditFact?: (factId: string, claim: string, lane?: string) => Promise<void>;
+  onUndoFact?: (factId: string) => Promise<void>;
+  mode?: "card" | "lineage";
+  onModeChange?: (mode: "card" | "lineage") => void;
 }
 
 export function CardView({
@@ -23,8 +28,15 @@ export function CardView({
   onOpenSource,
   onOpenTimeline,
   onResolveConflict,
+  onKillFact,
+  onEditFact,
+  onUndoFact,
+  mode: controlledMode,
+  onModeChange,
 }: CardViewProps) {
-  const [mode, setMode] = useState<"card" | "lineage">("card");
+  const [localMode, setLocalMode] = useState<"card" | "lineage">("card");
+  const mode = controlledMode ?? localMode;
+  const setMode = onModeChange ?? setLocalMode;
 
   const sourceMap = new Map(sources.map((s) => [s.id, s]));
   const factMap = new Map(facts.map((f) => [f.id, f]));
@@ -96,6 +108,9 @@ export function CardView({
                     replaced={fact.replacesFactId ? factMap.get(fact.replacesFactId) : undefined}
                     onOpenSource={onOpenSource}
                     onOpenTimeline={onOpenTimeline}
+                    onKillFact={onKillFact}
+                    onEditFact={onEditFact}
+                    onUndoFact={onUndoFact}
                   />
                 ))}
               </div>
@@ -107,6 +122,9 @@ export function CardView({
             sourceMap={sourceMap}
             onOpenSource={onOpenSource}
             onResolveConflict={onResolveConflict}
+            onKillFact={onKillFact}
+            onEditFact={onEditFact}
+            onUndoFact={onUndoFact}
           />
 
           {deadFacts.length > 0 && (
@@ -128,6 +146,7 @@ export function CardView({
                     killer={fact.killedByFactId ? factMap.get(fact.killedByFactId) : undefined}
                     onOpenSource={onOpenSource}
                     onOpenTimeline={onOpenTimeline}
+                    onUndoFact={onUndoFact}
                   />
                 ))}
               </div>

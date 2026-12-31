@@ -1,10 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, FileText } from "lucide-react";
 import type { Card, ProposedFact } from "@/lib/types";
-import { ingestSource } from "@/lib/api";
+import { ingestSourceStream, type IngestStage } from "@/lib/ingest-stream";
 import { ProposalRow } from "./proposal-row";
+
+const STAGE_ORDER: IngestStage[] = [
+  "fetching",
+  "extracting",
+  "embedding",
+  "judging",
+];
+
+const STAGE_LABELS: Record<IngestStage, string> = {
+  fetching: "fetching thread...",
+  extracting: "pulling out facts...",
+  embedding: "matching similar facts...",
+  judging: "checking for changes...",
+};
 
 interface AddThreadViewProps {
   cards: Card[];
@@ -38,31 +52,64 @@ export function AddThreadView({
   const [rawText, setRawText] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
   const [extracting, setExtracting] = useState(false);
+  const [activeStage, setActiveStage] = useState<IngestStage | null>(null);
+  const [stageMessage, setStageMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastFailedIngest, setLastFailedIngest] = useState<PendingIngest | null>(null);
   const [skippedCount, setSkippedCount] = useState(0);
   const [proposals, setProposals] = useState<ProposedFact[] | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const runExtract = async (payload: PendingIngest) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setExtracting(true);
+    setActiveStage("fetching");
+    setStageMessage(payload.githubUrl ? "fetching thread..." : "preparing note...");
     setError(null);
     setLastFailedIngest(null);
     try {
-      const response = await ingestSource(payload.cardId, {
-        githubUrl: payload.githubUrl,
-        rawText: payload.rawText,
-        kind: "call_note",
-        title: payload.githubUrl ? undefined : "pasted note",
-        author: "you",
-      });
+      const response = await ingestSourceStream(
+        payload.cardId,
+        {
+          githubUrl: payload.githubUrl,
+          rawText: payload.rawText,
+          kind: "call_note",
+          title: payload.githubUrl ? undefined : "pasted note",
+          author: "you",
+        },
+        {
+          signal: controller.signal,
+          onStage: (stage, message) => {
+            if (controller.signal.aborted) return;
+            setActiveStage(stage);
+            setStageMessage(message.trim() || STAGE_LABELS[stage]);
+          },
+        }
+      );
+      if (controller.signal.aborted) return;
       setSkippedCount(response.skippedCount);
       setProposals(response.proposals);
     } catch (err) {
+      if (controller.signal.aborted) return;
       setError(toUiErrorMessage(err, "could not extract facts"));
       setLastFailedIngest(payload);
     } finally {
-      setExtracting(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setExtracting(false);
+        setActiveStage(null);
+        setStageMessage(null);
+      }
     }
   };
 
@@ -180,6 +227,38 @@ export function AddThreadView({
           />
         </div>
       </div>
+
+      {extracting && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 px-4 py-3 rounded-[10px] bg-subtle border border-line-subtle flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              aria-hidden="true"
+              className="w-1.5 h-1.5 rounded-full bg-ink shrink-0 animate-pulse"
+            />
+            <p className="text-[13px] text-ink-secondary truncate">
+              {stageMessage ?? "fetching thread..."}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+            {STAGE_ORDER.map((stage, idx) => {
+              const currentIdx = activeStage ? STAGE_ORDER.indexOf(activeStage) : 0;
+              const reached = idx <= currentIdx;
+              return (
+                <span
+                  key={stage}
+                  className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                    reached ? "bg-ink" : "bg-line"
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {error && (
         <div

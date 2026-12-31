@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import httpx
 import psycopg
 
+from app.audit import insert_audit_rows
 from app.config import Settings
 from app.db import has_v3_schema
 from app.extract.verify import verify_evidence_span
@@ -325,13 +326,24 @@ def commit_accepted_proposals(
                     if isinstance(raw_reason, str) and raw_reason.strip()
                     else None
                 )
+                prev_status = target_statuses.get(target_uuid)
+                prev_group_id = target_groups.get(target_uuid)
                 typed_updates.append(("kill", target_uuid, new_fact_id, killed_reason, fact_date))
                 audit_rows.append(
                     (
                         target_uuid,
                         "killed",
                         "ai",
-                        json.dumps({"killed_by_fact_id": str(new_fact_id), "reason": killed_reason}),
+                        json.dumps(
+                            {
+                                "killed_by_fact_id": str(new_fact_id),
+                                "reason": killed_reason,
+                                "previous_status": prev_status,
+                                "previous_conflict_group_id": (
+                                    str(prev_group_id) if prev_group_id is not None else None
+                                ),
+                            }
+                        ),
                     )
                 )
                 target_statuses[target_uuid] = "dead"
@@ -639,20 +651,6 @@ def commit_accepted_proposals(
                     _rollback_stale(conn)
 
         if v3 and audit_rows:
-            cur.execute(
-                """
-                INSERT INTO facts_audit (fact_id, card_id, event_type, actor, detail)
-                SELECT fact_id, %s, event_type, actor, detail::jsonb
-                FROM UNNEST(%s::uuid[], %s::text[], %s::text[], %s::text[])
-                    AS t(fact_id, event_type, actor, detail)
-                """,
-                (
-                    card_id,
-                    [r[0] for r in audit_rows],
-                    [r[1] for r in audit_rows],
-                    [r[2] for r in audit_rows],
-                    [r[3] for r in audit_rows],
-                ),
-            )
+            insert_audit_rows(conn, card_id, audit_rows)
 
     conn.commit()

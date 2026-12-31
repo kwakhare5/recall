@@ -6,8 +6,9 @@ description: "Verify Recall's web UI (Next.js at localhost:3000) and API (FastAP
 # Verify Recall
 
 Recall has two local surfaces:
-- **Web UI** (`frontend/`): Next.js App Router on `http://localhost:3000` (`/` landing preview using `mock-data.ts`, `/app` live workspace backed by the API).
-- **HTTP API** (`backend/`): FastAPI on `http://localhost:8000` (`/health`, `/cards`, `/cards/{id}`, `/cards/{id}/live`, `/cards/{id}/ingest`, `/cards/{id}/commit`, `/conflicts/{id}/resolve`).
+- **Web UI** (`frontend/`): Next.js App Router on `http://localhost:3000` (`/` static landing preview using `mock-data.ts`, `/app` live workspace backed by the server-side proxy `/api/recall/[...path]`).
+- **HTTP API** (`backend/`): FastAPI on `http://localhost:8000` (`/health`, `/cards`, `/cards/{id}`, `/cards/{id}/live`, `/cards/{id}/ingest`, `/cards/{id}/ingest/stream`, `/cards/{id}/commit`, `/conflicts/{id}/resolve`, `/facts/{id}/kill`, `/facts/{id}/edit`, `/facts/{id}/undo`, `/search`).
+- **Optional safety/observability env vars:** `RECALL_API_KEY`, `AUTH_REQUIRED_FOR_READS`, `PROPOSAL_SIGNING_SECRET`, `TRUST_PROXY_HOPS`, `MODEL_PRICING_JSON`.
 
 ## Launch
 
@@ -58,7 +59,9 @@ Optional `-FrontendUrl` and `-BackendUrl` parameters override defaults. Exit cod
   cd d:\recall\backend; uv run pytest ..\eval\tests -q
   cd d:\recall\frontend; npm run lint
   cd d:\recall\frontend; npm run build
+  cd d:\recall\frontend; npm run test:e2e
   ```
+  *(Playwright E2E starts isolated servers on ports `3100`/`8010` backed by a rolled-back Neon Postgres transaction and mocked external Gemini/Groq HTTP calls. If using a preinstalled Chromium revision, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.)*
 
 See [features/README.md](./features/README.md) for the full feature map and step-by-step recipes.
 

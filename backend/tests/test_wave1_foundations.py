@@ -103,17 +103,27 @@ def test_ingest_rejects_oversized_raw_text() -> None:
     from app.api.cards import get_db
 
     class _FakeCursor:
+        def __init__(self) -> None:
+            self._last_sql = ""
+
         def __enter__(self) -> "_FakeCursor":
             return self
 
         def __exit__(self, *_args: object) -> None:
             return None
 
-        def execute(self, _sql: str, _params: object = None) -> None:
-            return None
+        def execute(self, sql: str, _params: object = None) -> None:
+            self._last_sql = sql
 
-        def fetchone(self) -> tuple[int]:
+        def fetchone(self) -> tuple[object, ...] | None:
+            if "to_regclass" in self._last_sql:
+                return (False,)
+            if "FROM sources" in self._last_sql:
+                return None
             return (1,)
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return []
 
     class _FakeConn:
         def cursor(self) -> _FakeCursor:
@@ -135,17 +145,27 @@ def test_ingest_maps_github_rate_limit_to_429() -> None:
     from app.api.ingest import get_http_client
 
     class _FakeCursor:
+        def __init__(self) -> None:
+            self._last_sql = ""
+
         def __enter__(self) -> "_FakeCursor":
             return self
 
         def __exit__(self, *_args: object) -> None:
             return None
 
-        def execute(self, _sql: str, _params: object = None) -> None:
-            return None
+        def execute(self, sql: str, _params: object = None) -> None:
+            self._last_sql = sql
 
-        def fetchone(self) -> tuple[int]:
+        def fetchone(self) -> tuple[object, ...] | None:
+            if "to_regclass" in self._last_sql:
+                return (False,)
+            if "FROM sources" in self._last_sql:
+                return None
             return (1,)
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return []
 
     class _FakeConn:
         def cursor(self) -> _FakeCursor:
