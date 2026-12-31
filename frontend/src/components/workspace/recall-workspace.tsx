@@ -31,6 +31,9 @@ export function RecallWorkspace() {
     handleCreateCard,
     handleSaveProposals,
     handleResolveConflict,
+    handleKillFact,
+    handleEditFact,
+    handleUndoFact,
   } = useRecallWorkspace();
 
   const openSource = (fact: Fact) =>
@@ -118,6 +121,9 @@ export function RecallWorkspace() {
                 onOpenSource={openSource}
                 onOpenTimeline={openTimeline}
                 onResolveConflict={handleResolveConflict}
+                onKillFact={handleKillFact}
+                onEditFact={handleEditFact}
+                onUndoFact={handleUndoFact}
               />
             ) : null}
           </div>
@@ -141,11 +147,15 @@ export function RecallWorkspace() {
           if (!fact || !source) return null;
           return (
             <SourceProofView
+              key={fact.id}
               card={activeCard}
               fact={fact}
               source={source}
               replacedFact={replaced}
               onBack={() => setScreen({ view: "card", cardId: activeCard.id })}
+              onKillFact={handleKillFact}
+              onEditFact={handleEditFact}
+              onUndoFact={handleUndoFact}
             />
           );
         })()}

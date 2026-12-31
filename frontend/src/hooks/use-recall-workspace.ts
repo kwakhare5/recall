@@ -6,9 +6,12 @@ import type { Card, CardDetailResponse, Fact, ProposedFact, Source } from "@/lib
 import {
   commitProposals,
   createCard,
+  editFact,
   getCardDetail,
+  killFact,
   listCards,
   resolveConflict,
+  undoFact,
 } from "@/lib/api";
 import { initialStateFromParams, type Screen } from "@/lib/workspace-navigation";
 
@@ -148,6 +151,33 @@ export function useRecallWorkspace() {
     }
   };
 
+  const handleKillFact = async (factId: string, reason = "") => {
+    setError(null);
+    const detail = await killFact(factId, reason);
+    applyDetail(detail);
+  };
+
+  const handleEditFact = async (factId: string, claim: string, lane?: string) => {
+    setError(null);
+    const detail = await editFact(factId, claim, lane);
+    applyDetail(detail);
+    if (screen.view === "source" && screen.factId === factId) {
+      const replacement =
+        detail.facts.find(
+          (f) => f.replacesFactId === factId && f.status !== "dead"
+        ) ?? detail.facts.find((f) => f.replacesFactId === factId);
+      if (replacement) {
+        setScreen({ view: "source", cardId: detail.card.id, factId: replacement.id });
+      }
+    }
+  };
+
+  const handleUndoFact = async (factId: string) => {
+    setError(null);
+    const detail = await undoFact(factId);
+    applyDetail(detail);
+  };
+
   return {
     cards,
     filteredCards,
@@ -165,5 +195,8 @@ export function useRecallWorkspace() {
     handleCreateCard,
     handleSaveProposals,
     handleResolveConflict,
+    handleKillFact,
+    handleEditFact,
+    handleUndoFact,
   };
 }

@@ -14,6 +14,9 @@ interface CardViewProps {
   onOpenSource: (fact: Fact) => void;
   onOpenTimeline: (fact: Fact) => void;
   onResolveConflict: (winnerId: string, conflictGroupId: string) => void;
+  onKillFact: (factId: string, reason?: string) => Promise<void>;
+  onEditFact: (factId: string, claim: string, lane?: string) => Promise<void>;
+  onUndoFact: (factId: string) => Promise<void>;
 }
 
 export function CardView({
@@ -23,6 +26,9 @@ export function CardView({
   onOpenSource,
   onOpenTimeline,
   onResolveConflict,
+  onKillFact,
+  onEditFact,
+  onUndoFact,
 }: CardViewProps) {
   const [mode, setMode] = useState<"card" | "lineage">("card");
 
@@ -96,6 +102,8 @@ export function CardView({
                     replaced={fact.replacesFactId ? factMap.get(fact.replacesFactId) : undefined}
                     onOpenSource={onOpenSource}
                     onOpenTimeline={onOpenTimeline}
+                    onKillFact={onKillFact}
+                    onEditFact={onEditFact}
                   />
                 ))}
               </div>
@@ -128,6 +136,7 @@ export function CardView({
                     killer={fact.killedByFactId ? factMap.get(fact.killedByFactId) : undefined}
                     onOpenSource={onOpenSource}
                     onOpenTimeline={onOpenTimeline}
+                    onUndoFact={onUndoFact}
                   />
                 ))}
               </div>
