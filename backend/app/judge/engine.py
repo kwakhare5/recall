@@ -160,11 +160,10 @@ def judge_fact(
         return JudgmentResult(judgment="unrelated", target_fact_id=None, reason=reason)
 
     if parsed.target_fact_id is None or parsed.target_fact_id not in candidate_ids:
-        top_id = candidates[0].id
         return JudgmentResult(
-            judgment="conflict",
-            target_fact_id=top_id,
-            reason=f"Model returned an unknown target fact; flagged as conflict for review. ({reason})",
+            judgment="unrelated",
+            target_fact_id=None,
+            reason=f"Model returned an unknown target fact; kept unrelated for safety. ({reason})",
         )
 
     return JudgmentResult(

@@ -167,6 +167,11 @@ def persist_prepared_ingest(
     """
     message_id_map: dict[str, str] = {}
     with conn.cursor() as cur:
+        if prepared.url is not None:
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+                (card_id, prepared.url),
+            )
         if prepared.reused_source:
             actual_source_id = prepared.source_id
         elif prepared.url is not None:

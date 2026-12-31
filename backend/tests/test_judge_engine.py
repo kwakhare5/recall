@@ -103,7 +103,7 @@ def test_judge_fact_parses_unrelated_and_clears_target() -> None:
     assert result.target_fact_id is None
 
 
-def test_judge_fact_fails_safe_to_conflict_on_unknown_target() -> None:
+def test_judge_fact_downgrades_unknown_target_to_unrelated() -> None:
     payload = json.dumps(
         {
             "judgment": "kill",
@@ -122,8 +122,8 @@ def test_judge_fact_fails_safe_to_conflict_on_unknown_target() -> None:
             client=client,
         )
 
-    assert result.judgment == "conflict"
-    assert result.target_fact_id == "fact-top"
+    assert result.judgment == "unrelated"
+    assert result.target_fact_id is None
     assert "unknown target fact" in result.reason.lower()
 
 

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -33,6 +33,10 @@ from app.judge import (
     format_vector,
     judge_fact,
 )
+
+class StaleTargetError(RuntimeError):
+    """Raised when a commit targets a fact that is no longer live or conflicting."""
+
 
 EmbeddingCacheKey = tuple[str, str, str, int]
 _MAX_EMBED_WORKERS = 4
@@ -169,6 +173,13 @@ def _merge_neighbors(
     return merged[:top_k]
 
 
+embedding_cache = _embedding_cache
+
+
+def cache_key(card_id: UUID | str, claim: str, settings: Settings) -> EmbeddingCacheKey:
+    return _cache_key(card_id, claim, settings)
+
+
 def _promote_orphan_in_state(
     batch_overlay: list[_BatchEntry],
     db_neighbors: list[NeighborFact],
@@ -176,10 +187,41 @@ def _promote_orphan_in_state(
     *,
     killed_db_ids: set[str],
     promoted_db_ids: set[str],
+    db_group_member_counts: dict[str, int] | None = None,
 ) -> None:
     overlay_survivors = [
         e for e in batch_overlay if e.conflict_group_id == group_id and e.status != "dead"
     ]
+    if db_group_member_counts is not None and group_id in db_group_member_counts:
+        killed_in_group = sum(
+            1
+            for n in db_neighbors
+            if n.conflict_group_id == group_id and n.id in killed_db_ids
+        )
+        promoted_in_group = sum(
+            1
+            for n in db_neighbors
+            if n.conflict_group_id == group_id and n.id in promoted_db_ids
+        )
+        remaining_db = max(
+            0, db_group_member_counts[group_id] - killed_in_group - promoted_in_group
+        )
+        if len(overlay_survivors) + remaining_db == 1:
+            if overlay_survivors:
+                overlay_survivors[0].status = "live"
+                overlay_survivors[0].conflict_group_id = None
+            else:
+                for n in db_neighbors:
+                    if (
+                        n.conflict_group_id == group_id
+                        and n.id not in killed_db_ids
+                        and n.id not in promoted_db_ids
+                        and n.status != "dead"
+                    ):
+                        promoted_db_ids.add(n.id)
+                        break
+        return
+
     db_survivors = [
         n
         for n in db_neighbors
@@ -374,7 +416,10 @@ def build_proposals(
         msg.id: derive_message_kind(msg.external_message_id)
         for msg in new_messages
     }
-    max_msg_key = max(msg_order.values(), default=(date.min, ""))
+    max_msg_key = max(
+        msg_order.values(),
+        default=(datetime.min.replace(tzinfo=timezone.utc), ""),
+    )
     ordered_candidates = [
         candidate
         for _, candidate in sorted(
@@ -399,7 +444,38 @@ def build_proposals(
     for candidate, vec in zip(ordered_candidates, vectors, strict=True):
         _embedding_cache.set(_cache_key(card_id, candidate.claim, settings), vec)
 
-    # Fetch DB neighbors for all candidates in one short DB scope before any judge LLM call.
+    # Fetch DB neighbors and full conflict-group counts in one short DB scope before any judge LLM call.
+    db_group_member_counts: dict[str, int] = {}
+
+    def _load_group_counts(read_conn: psycopg.Connection) -> dict[str, int]:
+        group_ids = list(
+            {
+                n.conflict_group_id
+                for neighbors in db_neighbors_by_idx
+                for n in neighbors
+                if n.conflict_group_id is not None
+            }
+        )
+        if not group_ids:
+            return {}
+        parsed_groups = [parse_uuid(gid) for gid in group_ids]
+        valid_groups = [gid for gid in parsed_groups if gid is not None]
+        if not valid_groups:
+            return {}
+        with read_conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT conflict_group_id, COUNT(*)
+                FROM facts
+                WHERE card_id = %s
+                  AND conflict_group_id = ANY(%s)
+                  AND status <> 'dead'
+                GROUP BY conflict_group_id
+                """,
+                (card_id, valid_groups),
+            )
+            return {str(row[0]): int(row[1]) for row in cur.fetchall()}
+
     if find_neighbors is not None:
         db_neighbors_by_idx = [find_neighbors(vec) for vec in vectors]
     elif conn_factory is not None:
@@ -414,6 +490,7 @@ def build_proposals(
                 )
                 for vec in vectors
             ]
+            db_group_member_counts = _load_group_counts(read_conn)
     elif conn is not None:
         db_neighbors_by_idx = [
             find_candidate_facts(
@@ -425,6 +502,7 @@ def build_proposals(
             )
             for vec in vectors
         ]
+        db_group_member_counts = _load_group_counts(conn)
     else:
         db_neighbors_by_idx = [[] for _ in vectors]
 
@@ -539,6 +617,7 @@ def build_proposals(
                                 old_group,
                                 killed_db_ids=killed_db_ids,
                                 promoted_db_ids=promoted_db_ids,
+                                db_group_member_counts=db_group_member_counts,
                             )
                     else:
                         old_group = target_neighbor.conflict_group_id
@@ -550,6 +629,7 @@ def build_proposals(
                                 old_group,
                                 killed_db_ids=killed_db_ids,
                                 promoted_db_ids=promoted_db_ids,
+                                db_group_member_counts=db_group_member_counts,
                             )
                 elif judgment.judgment == "conflict":
                     entry_status = "conflict"
@@ -677,18 +757,21 @@ def commit_accepted_proposals(
                 msg_bodies[(src_id, msg_id)] = body
 
         target_groups: dict[UUID, UUID | None] = {}
+        target_statuses: dict[UUID, str] = {}
         if db_target_uuids:
             cur.execute(
                 """
-                SELECT id, conflict_group_id
+                SELECT id, conflict_group_id, status
                 FROM facts
                 WHERE id = ANY(%s)
                   AND card_id = %s
+                FOR UPDATE
                 """,
                 (list(db_target_uuids), card_id),
             )
-            for fact_id, group_id in cur.fetchall():
+            for fact_id, group_id, fact_status_db in cur.fetchall():
                 target_groups[fact_id] = group_id
+                target_statuses[fact_id] = fact_status_db
 
         for source_id, message_id, *_ in validated:
             if (source_id, message_id) not in msg_bodies:
@@ -696,6 +779,10 @@ def commit_accepted_proposals(
         for parsed_target in db_target_uuids:
             if parsed_target not in target_groups:
                 raise ValueError("targetFactId does not belong to this card")
+            if target_statuses[parsed_target] not in ("live", "conflict"):
+                raise StaleTargetError(
+                    "A target fact was already changed or killed. Refresh the card and try again."
+                )
 
         for idx, proposal in enumerate(proposals):
             source_id, message_id, fact_date, claim, lane, author = validated[idx]
@@ -809,9 +896,15 @@ def commit_accepted_proposals(
                         killed_on_date = %s,
                         resolved_by = 'ai'
                     WHERE id = %s
+                      AND status IN ('live', 'conflict')
                     """,
                     (new_fact_id, killed_reason, fact_date, target_uuid),
                 )
+                if cur.rowcount == 0:
+                    conn.rollback()
+                    raise StaleTargetError(
+                        "A target fact was already changed or killed. Refresh the card and try again."
+                    )
                 target_groups[target_uuid] = None
                 if target_conflict_group is not None:
                     promoted_id = _promote_orphan_conflict_member(cur, target_conflict_group)
@@ -824,9 +917,15 @@ def commit_accepted_proposals(
                     SET status = 'conflict',
                         conflict_group_id = %s
                     WHERE id = %s
+                      AND status IN ('live', 'conflict')
                     """,
                     (conflict_group_id, target_uuid),
                 )
+                if cur.rowcount == 0:
+                    conn.rollback()
+                    raise StaleTargetError(
+                        "A target fact was already changed or killed. Refresh the card and try again."
+                    )
                 target_groups[target_uuid] = conflict_group_id
 
     conn.commit()

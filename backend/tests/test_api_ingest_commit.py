@@ -380,6 +380,31 @@ class _FakeCursor:
         norm = " ".join(sql.split())
         self._db.executed_sql.append(norm)
         self._rows = []
+        self.rowcount = 0
+
+        if norm.startswith("SELECT pg_advisory_xact_lock"):
+            return
+
+        if norm.startswith("SELECT c.id, c.name, c.subtitle, c.created_at, s.id, s.card_id, s.kind"):
+            c = self._db.cards.get(params[0])
+            if c is None:
+                return
+            srcs = sorted(
+                (s for s in self._db.sources.values() if str(s["card_id"]) == str(params[0])),
+                key=lambda s: s["date"],
+                reverse=True,
+            )
+            if not srcs:
+                self._rows = [(c["id"], c["name"], c["subtitle"], c["created_at"], None, None, None, None, None, None, None, None)]
+                return
+            self._rows = [
+                (
+                    c["id"], c["name"], c["subtitle"], c["created_at"],
+                    s["id"], s["card_id"], s["kind"], s["title"], s["author"], s["date"], s["url"], s["body"],
+                )
+                for s in srcs
+            ]
+            return
 
         if norm.startswith("SELECT 1 FROM cards WHERE id = %s"):
             if params[0] in self._db.cards:
@@ -480,12 +505,12 @@ class _FakeCursor:
             # Return no pre-existing DB rows in these focused unit tests.
             return
 
-        if norm.startswith("SELECT id, conflict_group_id FROM facts WHERE id = ANY(%s) AND card_id = %s"):
+        if norm.startswith("SELECT id, conflict_group_id, status FROM facts WHERE id = ANY(%s) AND card_id = %s"):
             fids, cid = params
             for fid in set(fids):
                 f = self._db.facts.get(fid)
                 if f and str(f["card_id"]) == str(cid):
-                    self._rows.append((f["id"], f["conflict_group_id"]))
+                    self._rows.append((f["id"], f["conflict_group_id"], f["status"]))
             return
 
         if norm.startswith("INSERT INTO facts"):
@@ -518,6 +543,9 @@ class _FakeCursor:
         if norm.startswith("UPDATE facts SET status = 'dead'"):
             killer_id, reason, killed_on_date, target_id = params
             f = self._db.facts[target_id]
+            if f["status"] not in ("live", "conflict"):
+                self.rowcount = 0
+                return
             f["status"] = "dead"
             f["conflict_group_id"] = None
             f["killed_by_fact_id"] = killer_id
@@ -525,6 +553,7 @@ class _FakeCursor:
             f["killed_reason"] = reason
             f["killed_on_date"] = killed_on_date
             f["resolved_by"] = "ai"
+            self.rowcount = 1
             return
 
         if norm.startswith("SELECT id FROM facts WHERE conflict_group_id = %s AND status <> 'dead'"):
@@ -545,8 +574,12 @@ class _FakeCursor:
         if norm.startswith("UPDATE facts SET status = 'conflict', conflict_group_id = %s WHERE id = %s"):
             gid, target_id = params
             f = self._db.facts[target_id]
+            if f["status"] not in ("live", "conflict"):
+                self.rowcount = 0
+                return
             f["status"] = "conflict"
             f["conflict_group_id"] = gid
+            self.rowcount = 1
             return
 
         if norm.startswith("SELECT id, card_id, kind, title, author, date, url, body FROM sources"):
@@ -625,7 +658,7 @@ def test_failed_ingest_does_not_persist_messages_and_releases_db_during_http() -
             )
         extract_attempt["n"] += 1
         if extract_attempt["n"] == 1:
-            return httpx.Response(500, json={"error": {"message": "transient boom"}})
+            return httpx.Response(400, json={"error": {"message": "bad request boom"}})
         body = json.loads(request.content.decode("utf-8"))
         msg = json.loads(body["messages"][1]["content"])["messages"][0]
         return httpx.Response(
@@ -656,11 +689,11 @@ def test_failed_ingest_does_not_persist_messages_and_releases_db_during_http() -
 
     client, mock_http = _make_fake_client(db, handler)
     try:
-        with pytest.raises(httpx.HTTPStatusError):
-            client.post(
-                f"/cards/{card_id}/ingest",
-                json={"githubUrl": "https://github.com/acme/repo/issues/500"},
-            )
+        first = client.post(
+            f"/cards/{card_id}/ingest",
+            json={"githubUrl": "https://github.com/acme/repo/issues/500"},
+        )
+        assert first.status_code == 502
         assert db.sources == {}
         assert db.messages == {}
         assert all(c == 0 for c in checkouts_during_http)
@@ -1453,11 +1486,11 @@ def test_build_proposals_promotes_overlay_orphan_when_db_conflict_member_killed(
     assert seen_overlay_states == [("live", None)]
 
 
-def test_db_connection_supports_override_signatures_and_direct_returns() -> None:
+def test_open_db_supports_generator_and_direct_overrides() -> None:
     from fastapi import FastAPI, Request
 
     from app.api.cards import get_db
-    from app.api.ingest import _db_connection
+    from app.api.ingest import open_db
 
     sentinel = object()
 
@@ -1466,7 +1499,6 @@ def test_db_connection_supports_override_signatures_and_direct_returns() -> None
         app.dependency_overrides[get_db] = override
         return Request({"type": "http", "app": app, "headers": [], "method": "GET", "path": "/"})
 
-    # 1) 0-arg generator
     events: list[str] = []
 
     def gen_no_arg():
@@ -1474,37 +1506,12 @@ def test_db_connection_supports_override_signatures_and_direct_returns() -> None
         yield sentinel
         events.append("exit")
 
-    with _db_connection(_make_request(gen_no_arg)) as conn:
+    with open_db(_make_request(gen_no_arg)) as conn:
         assert conn is sentinel
     assert events == ["enter", "exit"]
 
-    # 2) 1-arg generator receiving request
-    seen_req: list[Request] = []
-
-    def gen_with_req(req: Request):
-        seen_req.append(req)
-        yield sentinel
-
-    req2 = _make_request(gen_with_req)
-    with _db_connection(req2) as conn:
+    with open_db(_make_request(lambda: sentinel)) as conn:
         assert conn is sentinel
-    assert seen_req == [req2]
-
-    # 3) 0-arg direct return
-    with _db_connection(_make_request(lambda: sentinel)) as conn:
-        assert conn is sentinel
-
-    # 4) 1-arg direct return receiving request
-    seen_req_direct: list[Request] = []
-
-    def direct_with_req(req: Request):
-        seen_req_direct.append(req)
-        return sentinel
-
-    req4 = _make_request(direct_with_req)
-    with _db_connection(req4) as conn:
-        assert conn is sentinel
-    assert seen_req_direct == [req4]
 
 
 def test_embed_claims_batches_via_embed_texts_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2049,7 +2056,7 @@ def test_commit_batches_reads_and_validates_card_scope_and_orphan_promotion() ->
     )
 
     msg_queries = [q for q in db.executed_sql if "FROM source_messages sm JOIN sources s" in q]
-    target_queries = [q for q in db.executed_sql if "SELECT id, conflict_group_id FROM facts WHERE id = ANY(%s)" in q]
+    target_queries = [q for q in db.executed_sql if "SELECT id, conflict_group_id, status FROM facts WHERE id = ANY(%s)" in q]
     assert len(msg_queries) == 1
     assert len(target_queries) == 1
 

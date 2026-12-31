@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -22,11 +21,12 @@ from app.ingest.service import (
     prepare_raw_text_ingest,
 )
 from app.ingest.workflow import (
-    _cache_key,
-    _embedding_cache,
+    StaleTargetError,
     build_proposals,
+    cache_key,
     commit_accepted_proposals,
     embed_claims,
+    embedding_cache,
     validate_proposal_basics,
 )
 
@@ -38,22 +38,10 @@ def get_http_client() -> httpx.Client | None:
 
 
 @contextmanager
-def _db_connection(request: Request) -> Iterator[psycopg.Connection]:
+def open_db(request: Request) -> Iterator[psycopg.Connection]:
+    """Open a short-lived DB connection or honor a FastAPI dependency override."""
     override = request.app.dependency_overrides.get(get_db)
-    if override is None:
-        result: Any = get_db(request)
-    else:
-        sig = inspect.signature(override)
-        accepts_arg = any(
-            param.kind
-            in (
-                inspect.Parameter.POSITIONAL_ONLY,
-                inspect.Parameter.POSITIONAL_OR_KEYWORD,
-                inspect.Parameter.VAR_POSITIONAL,
-            )
-            for param in sig.parameters.values()
-        )
-        result = override(request) if accepts_arg else override()
+    result: Any = get_db(request) if override is None else override()
 
     if isinstance(result, Generator):
         try:
@@ -187,12 +175,17 @@ def ingest_source(
     if parsed_card_id is None:
         raise HTTPException(status_code=404, detail="Card not found")
 
-    with _db_connection(request) as conn:
+    with open_db(request) as conn:
         if not _card_exists(conn, parsed_card_id):
             raise HTTPException(status_code=404, detail="Card not found")
 
     github_url = (body.githubUrl or "").strip()
     raw_text = (body.rawText or "").strip()
+    if github_url and raw_text:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide either githubUrl or rawText, not both.",
+        )
     if not github_url and not raw_text:
         raise HTTPException(status_code=400, detail="Provide either githubUrl or rawText")
     if len(raw_text) > MAX_RAW_TEXT_CHARS:
@@ -214,7 +207,7 @@ def ingest_source(
         except (httpx.HTTPStatusError, httpx.RequestError) as exc:
             raise _upstream_http_error(exc, service="GitHub") from exc
 
-        with _db_connection(request) as conn:
+        with open_db(request) as conn:
             existing_source_id, existing_title, seen_ids = get_existing_source_messages(
                 conn,
                 card_id=str(parsed_card_id),
@@ -257,13 +250,13 @@ def ingest_source(
             new_messages=prepared.new_messages,
             settings=settings,
             http_client=http_client,
-            conn_factory=lambda: _db_connection(request),
+            conn_factory=lambda: open_db(request),
         )
     except (httpx.HTTPStatusError, httpx.RequestError, ValueError) as exc:
         raise _upstream_http_error(exc, service="AI provider") from exc
 
     temp_to_external = {msg.id: msg.external_message_id for msg in prepared.new_messages}
-    with _db_connection(request) as conn:
+    with open_db(request) as conn:
         actual_source_id, external_to_actual_id = persist_prepared_ingest(
             conn,
             card_id=str(parsed_card_id),
@@ -299,12 +292,12 @@ def commit_proposals(
     accepted = [p for p in body.proposals if p.accepted]
     rejected_proposal_ids = {p.id for p in body.proposals if not p.accepted and p.id}
     if not accepted:
-        with _db_connection(request) as conn:
+        with open_db(request) as conn:
             if not _card_exists(conn, parsed_card_id):
                 raise HTTPException(status_code=404, detail="Card not found")
             return _require_card_detail(conn, parsed_card_id)
 
-    with _db_connection(request) as conn:
+    with open_db(request) as conn:
         if not _card_exists(conn, parsed_card_id):
             raise HTTPException(status_code=404, detail="Card not found")
 
@@ -317,8 +310,8 @@ def commit_proposals(
         missing_indices: dict[tuple[str, str, str, int], list[int]] = {}
         missing_claims: dict[tuple[str, str, str, int], str] = {}
         for idx, proposal in enumerate(accepted):
-            key = _cache_key(parsed_card_id, proposal.claim, settings)
-            cached = _embedding_cache.get(key)
+            key = cache_key(parsed_card_id, proposal.claim, settings)
+            cached = embedding_cache.get(key)
             if cached is not None:
                 precomputed_embeddings[idx] = cached
             else:
@@ -336,13 +329,13 @@ def commit_proposals(
             except (httpx.HTTPStatusError, httpx.RequestError) as exc:
                 raise _upstream_http_error(exc, service="Embedding provider") from exc
             for key, vec in zip(keys, vectors, strict=True):
-                _embedding_cache.set(key, vec)
+                embedding_cache.set(key, vec)
                 for idx in missing_indices[key]:
                     precomputed_embeddings[idx] = vec
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    with _db_connection(request) as conn:
+    with open_db(request) as conn:
         try:
             commit_accepted_proposals(
                 conn,
@@ -353,6 +346,8 @@ def commit_proposals(
                 precomputed_embeddings=precomputed_embeddings,
                 rejected_proposal_ids=rejected_proposal_ids,
             )
+        except StaleTargetError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return _require_card_detail(conn, parsed_card_id)

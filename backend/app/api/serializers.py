@@ -20,23 +20,36 @@ __all__ = [
 
 def _serialize_card_row(row: tuple[Any, ...]) -> dict[str, Any]:
     card_id, name, subtitle, created_at = row[0], row[1], row[2], row[3]
-    newest_fact_claim, newest_fact_date = row[4], row[5]
+    (
+        newest_fact_claim,
+        newest_fact_author,
+        newest_fact_date,
+        newest_fact_src_id,
+        newest_fact_src_title,
+    ) = (row[4], row[5], row[6], row[7], row[8])
     newest_src_id, newest_src_title, newest_src_author, newest_src_date, newest_src_body = (
-        row[6],
-        row[7],
-        row[8],
         row[9],
         row[10],
+        row[11],
+        row[12],
+        row[13],
     )
 
     last_date: date | datetime = newest_fact_date or newest_src_date or created_at
     last_updated = format_date_label(last_date)
     summary = newest_fact_claim or ""
 
-    if newest_src_id is not None:
-        quote_text = newest_fact_claim or (newest_src_body[:160] if newest_src_body else "")
+    if newest_fact_claim is not None and newest_fact_src_id is not None:
         last_quote = {
-            "text": quote_text,
+            "text": newest_fact_claim,
+            "author": newest_fact_author or "",
+            "sourceId": str(newest_fact_src_id),
+            "sourceLabel": newest_fact_src_title or "",
+            "dateLabel": format_date_label(newest_fact_date or created_at),
+        }
+    elif newest_src_id is not None:
+        last_quote = {
+            "text": newest_src_body[:160] if newest_src_body else "",
             "author": newest_src_author or "",
             "sourceId": str(newest_src_id),
             "sourceLabel": newest_src_title or "",
@@ -68,7 +81,10 @@ SELECT
     c.subtitle,
     c.created_at,
     nf.claim AS newest_fact_claim,
+    nf.author AS newest_fact_author,
     nf.date AS newest_fact_date,
+    nf.source_id AS newest_fact_src_id,
+    nf.source_title AS newest_fact_src_title,
     ns.id AS newest_src_id,
     ns.title AS newest_src_title,
     ns.author AS newest_src_author,
@@ -76,8 +92,9 @@ SELECT
     ns.body AS newest_src_body
 FROM cards c
 LEFT JOIN LATERAL (
-    SELECT f.claim, f.date
+    SELECT f.claim, f.author, f.date, f.source_id, fs.title AS source_title
     FROM facts f
+    JOIN sources fs ON fs.id = f.source_id
     WHERE f.card_id = c.id
     ORDER BY f.date DESC, f.created_at DESC
     LIMIT 1
@@ -112,21 +129,36 @@ def fetch_card_summary(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any
 
 
 def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any] | None:
-    card = fetch_card_summary(conn, card_id)
-    if card is None:
-        return None
-
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT id, card_id, kind, title, author, date, url, body
-            FROM sources
-            WHERE card_id = %s
-            ORDER BY date DESC, created_at DESC
+            SELECT
+                c.id,
+                c.name,
+                c.subtitle,
+                c.created_at,
+                s.id,
+                s.card_id,
+                s.kind,
+                s.title,
+                s.author,
+                s.date,
+                s.url,
+                s.body
+            FROM cards c
+            LEFT JOIN sources s ON s.card_id = c.id
+            WHERE c.id = %s
+            ORDER BY s.date DESC NULLS LAST, s.created_at DESC NULLS LAST
             """,
             (card_id,),
         )
-        source_rows = cur.fetchall()
+        card_source_rows = cur.fetchall()
+        if not card_source_rows:
+            return None
+
+        card_row = card_source_rows[0]
+        c_id, c_name, c_subtitle, c_created_at = card_row[0], card_row[1], card_row[2], card_row[3]
+        source_rows = [row[4:] for row in card_source_rows if row[4] is not None]
 
         cur.execute(
             """
@@ -155,6 +187,27 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
             (card_id,),
         )
         fact_rows = cur.fetchall()
+
+    source_titles = {row[0]: row[3] for row in source_rows}
+    newest_fact = fact_rows[0] if fact_rows else None
+    newest_src = source_rows[0] if source_rows else None
+    summary_tuple: tuple[Any, ...] = (
+        c_id,
+        c_name,
+        c_subtitle,
+        c_created_at,
+        newest_fact[3] if newest_fact is not None else None,
+        newest_fact[5] if newest_fact is not None else None,
+        newest_fact[6] if newest_fact is not None else None,
+        newest_fact[2] if newest_fact is not None else None,
+        source_titles.get(newest_fact[2], "") if newest_fact is not None else None,
+        newest_src[0] if newest_src is not None else None,
+        newest_src[3] if newest_src is not None else None,
+        newest_src[4] if newest_src is not None else None,
+        newest_src[5] if newest_src is not None else None,
+        newest_src[7] if newest_src is not None else None,
+    )
+    card = _serialize_card_row(summary_tuple)
 
     sources = [
         {

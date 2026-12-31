@@ -122,9 +122,10 @@ def resolve_conflict(
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT id, card_id, date
+            SELECT id, card_id, date, status
             FROM facts
             WHERE conflict_group_id = %s
+            FOR UPDATE
             """,
             (parsed_group_id,),
         )
@@ -132,6 +133,12 @@ def resolve_conflict(
 
         if not rows:
             raise HTTPException(status_code=404, detail="Conflict group not found")
+
+        if any(row[3] != "conflict" for row in rows):
+            raise HTTPException(
+                status_code=409,
+                detail="Conflict group was already resolved. Refresh the card and try again.",
+            )
 
         by_id = {row[0]: row for row in rows}
         if parsed_winner_id not in by_id:
@@ -152,9 +159,16 @@ def resolve_conflict(
                 resolved_by = 'human'
             WHERE id = %s
               AND conflict_group_id = %s
+              AND status = 'conflict'
             """,
             (parsed_winner_id, parsed_group_id),
         )
+        if cur.rowcount == 0:
+            conn.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Conflict group was already resolved. Refresh the card and try again.",
+            )
         cur.execute(
             """
             UPDATE facts
@@ -167,6 +181,7 @@ def resolve_conflict(
                 resolved_by = 'human'
             WHERE conflict_group_id = %s
               AND id <> %s
+              AND status = 'conflict'
             """,
             (parsed_winner_id, winner_date, parsed_group_id, parsed_winner_id),
         )
