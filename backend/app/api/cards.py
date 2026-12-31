@@ -17,6 +17,7 @@ from app.api.serializers import (
     fetch_card_summary,
     parse_uuid,
 )
+from app.audit import insert_audit_rows
 from app.db import connect, has_v3_schema
 
 router = APIRouter()
@@ -228,21 +229,7 @@ def resolve_conflict(
                             ),
                         )
                     )
-            cur.execute(
-                """
-                INSERT INTO facts_audit (fact_id, card_id, event_type, actor, detail)
-                SELECT fact_id, %s, event_type, actor, detail::jsonb
-                FROM UNNEST(%s::uuid[], %s::text[], %s::text[], %s::text[])
-                    AS t(fact_id, event_type, actor, detail)
-                """,
-                (
-                    card_id,
-                    [r[0] for r in audit_rows],
-                    [r[1] for r in audit_rows],
-                    [r[2] for r in audit_rows],
-                    [r[3] for r in audit_rows],
-                ),
-            )
+            insert_audit_rows(conn, card_id, audit_rows)
     conn.commit()
 
     detail = fetch_card_detail(conn, card_id)

@@ -296,3 +296,122 @@ def test_migration_0004_rolled_back_idempotency_and_record_ingest_run(
             assert rows[priced_run_id][7] == 3
         finally:
             conn.rollback()
+
+
+def test_ingest_endpoint_writes_ingest_runs_row_end_to_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+    from collections.abc import Iterator
+    from app.api import get_db, get_http_client
+    from app.config import Settings
+    from app.main import create_app
+
+    url = _get_database_url()
+    sql = (DEFAULT_MIGRATIONS_DIR / "0004_ingest_runs.sql").read_text(encoding="utf-8")
+    monkeypatch.delenv("MODEL_PRICING_JSON", raising=False)
+
+    def _mock_llm(request: httpx.Request) -> httpx.Response:
+        if "generativelanguage.googleapis.com" in str(request.url):
+            req_body = json.loads(request.content.decode("utf-8"))
+            vec = [1.0] + [0.0] * 1535
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": vec} for _ in req_body["requests"]]},
+            )
+        body = json.loads(request.content.decode("utf-8"))
+        user_payload = json.loads(body["messages"][1]["content"])
+        msg = user_payload["messages"][0]
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "facts": [
+                                        {
+                                            "source_message_id": msg["source_message_id"],
+                                            "claim": "Use Postgres for ledger",
+                                            "lane": "db",
+                                            "author": "@maya",
+                                            "date": "2026-01-10",
+                                            "evidence_quote": "Use Postgres for ledger.",
+                                        }
+                                    ]
+                                }
+                            )
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150},
+            },
+        )
+
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                cur.execute(
+                    "INSERT INTO cards (name, subtitle) VALUES (%s, 'e2e ledger') RETURNING id",
+                    (f"ledger-{uuid4().hex[:8]}",),
+                )
+                card_id = str(cur.fetchone()[0])
+
+            settings = Settings(
+                database_url="postgres://unused",
+                groq_api_key="groq-test",
+                gemini_api_key="gemini-test",
+                extraction_model="unknown-extract",
+                judgment_model="unknown-judge",
+            )
+            app = create_app(settings=settings, db_ping=lambda: None)
+            mock_http = httpx.Client(transport=httpx.MockTransport(_mock_llm))
+
+            def _override_db() -> Iterator[object]:
+                yield conn
+
+            def _override_http() -> httpx.Client:
+                return mock_http
+
+            app.dependency_overrides[get_db] = _override_db
+            app.dependency_overrides[get_http_client] = _override_http
+            client = TestClient(app)
+
+            resp = client.post(
+                f"/cards/{card_id}/ingest",
+                json={
+                    "rawText": "Use Postgres for ledger.",
+                    "author": "@maya",
+                    "date": "2026-01-10",
+                },
+            )
+            assert resp.status_code == 200
+            assert "app;dur=" in resp.headers["server-timing"]
+            mock_http.close()
+
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT models, prompt_tokens, completion_tokens, estimated_usd,
+                           facts_extracted, facts_verified
+                    FROM ingest_runs
+                    WHERE card_id = %s
+                    """,
+                    (card_id,),
+                )
+                rows = cur.fetchall()
+
+            assert len(rows) == 1
+            assert rows[0][0] == ["unknown-extract", "unknown-judge"]
+            assert rows[0][1] == 120
+            assert rows[0][2] == 30
+            assert rows[0][3] is None
+            assert rows[0][4] == 1
+            assert rows[0][5] == 1
+        finally:
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()

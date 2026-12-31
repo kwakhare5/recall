@@ -654,3 +654,181 @@ def test_undo_ai_created_kill_conflict_and_diverged_409() -> None:
         finally:
             conn.commit = original_commit  # type: ignore[method-assign]
             conn.rollback()
+
+
+def test_undo_conflict_kill_confirm_and_can_undo_flag() -> None:
+    url = _get_database_url()
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO cards (name, subtitle) VALUES (%s, 'undo extra') RETURNING id",
+                    (f"undo-extra-{uuid4().hex[:8]}",),
+                )
+                card_id = cur.fetchone()[0]
+                cur.execute(
+                    """
+                    INSERT INTO sources (card_id, kind, title, author, date, url, body)
+                    VALUES (%s, 'call_note', 'Notes', '@maya', %s, NULL, 'Alpha. Beta. Gamma.')
+                    RETURNING id
+                    """,
+                    (card_id, date(2026, 1, 10)),
+                )
+                source_id = cur.fetchone()[0]
+                cur.execute(
+                    """
+                    INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
+                    VALUES (%s, 'raw', '@maya', %s, 'Alpha. Beta. Gamma.')
+                    RETURNING id
+                    """,
+                    (source_id, datetime(2026, 1, 10, tzinfo=timezone.utc)),
+                )
+                msg_id = cur.fetchone()[0]
+
+                # 1. AI-created live fact with confirm target -> undo decrements confirmed_count.
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        confirmed_count
+                    )
+                    VALUES (%s, %s, %s, 'Base confirmed claim', 'core', '@maya', %s,
+                            'live', 'Alpha.', 0, 6, true, 1)
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 10)),
+                )
+                base_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        confirms_fact_id
+                    )
+                    VALUES (%s, %s, %s, 'Confirms base claim', 'core', '@sam', %s,
+                            'live', 'Alpha.', 0, 6, true, %s)
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 11), base_id),
+                )
+                confirm_fact_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO facts_audit (fact_id, card_id, event_type, actor, detail, created_at)
+                    VALUES (%s, %s, 'created', 'ai', %s::jsonb, clock_timestamp())
+                    """,
+                    (
+                        confirm_fact_id,
+                        card_id,
+                        json.dumps({"judgment": "confirm", "target_fact_id": str(base_id)}),
+                    ),
+                )
+
+                # 2. Conflict group where AI killed member A and auto-promoted survivor B.
+                gid = uuid4()
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified
+                    )
+                    VALUES (%s, %s, %s, 'Survivor B', 'deploy', '@sam', %s,
+                            'live', 'Beta.', 7, 12, true)
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 10)),
+                )
+                survivor_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified
+                    )
+                    VALUES (%s, %s, %s, 'Killer C', 'deploy', '@alex', %s,
+                            'live', 'Gamma.', 13, 19, true)
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 12)),
+                )
+                killer_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        killed_by_fact_id, killed_at, resolved_by
+                    )
+                    VALUES (%s, %s, %s, 'Victim A', 'deploy', '@maya', %s,
+                            'dead', 'Beta.', 7, 12, true, %s, now(), 'ai')
+                    RETURNING id
+                    """,
+                    (card_id, source_id, msg_id, date(2026, 1, 9), killer_id),
+                )
+                victim_id = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    INSERT INTO facts_audit (fact_id, card_id, event_type, actor, detail, created_at)
+                    VALUES (%s, %s, 'promoted', 'ai', %s::jsonb, clock_timestamp())
+                    """,
+                    (
+                        survivor_id,
+                        card_id,
+                        json.dumps({"previous_conflict_group_id": str(gid)}),
+                    ),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO facts_audit (fact_id, card_id, event_type, actor, detail, created_at)
+                    VALUES (%s, %s, 'killed', 'ai', %s::jsonb, clock_timestamp())
+                    """,
+                    (
+                        victim_id,
+                        card_id,
+                        json.dumps(
+                            {
+                                "killed_by_fact_id": str(killer_id),
+                                "reason": "replaced",
+                                "previous_status": "conflict",
+                                "previous_conflict_group_id": str(gid),
+                            }
+                        ),
+                    ),
+                )
+
+            client = _make_client(conn)
+            detail_before = client.get(f"/cards/{card_id}").json()
+            by_id_before = {f["id"]: f for f in detail_before["facts"]}
+            assert by_id_before[str(confirm_fact_id)]["canUndo"] is True
+            assert by_id_before[str(victim_id)]["canUndo"] is True
+            assert by_id_before[str(base_id)]["canUndo"] is False
+            assert by_id_before[str(survivor_id)]["canUndo"] is False
+
+            # Undo AI confirm -> marks confirm fact dead and decrements confirmed_count.
+            r_confirm = client.post(f"/facts/{confirm_fact_id}/undo")
+            assert r_confirm.status_code == 200
+            with conn.cursor() as cur:
+                cur.execute("SELECT confirmed_count FROM facts WHERE id = %s", (base_id,))
+                assert cur.fetchone()[0] == 0
+
+            # Undo AI kill of conflict member -> re-forms conflict group with promoted survivor.
+            r_victim = client.post(f"/facts/{victim_id}/undo")
+            assert r_victim.status_code == 200
+            by_id_after = {f["id"]: f for f in r_victim.json()["facts"]}
+            assert by_id_after[str(victim_id)]["status"] == "conflict"
+            assert by_id_after[str(victim_id)]["conflictGroupId"] == str(gid)
+            assert by_id_after[str(victim_id)]["canUndo"] is False
+            assert by_id_after[str(survivor_id)]["status"] == "conflict"
+            assert by_id_after[str(survivor_id)]["conflictGroupId"] == str(gid)
+        finally:
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()

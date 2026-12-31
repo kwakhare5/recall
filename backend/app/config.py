@@ -42,6 +42,7 @@ class Settings:
     rate_limit_ingest_per_min: int = 10
     rate_limit_write_per_min: int = 60
     rate_limit_read_per_min: int = 120
+    trust_proxy_hops: int = 0
 
     @property
     def chat_api_key(self) -> str:
@@ -149,6 +150,7 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     rate_limit_ingest_per_min = _parse_positive_int("RATE_LIMIT_INGEST_PER_MIN", "10")
     rate_limit_write_per_min = _parse_positive_int("RATE_LIMIT_WRITE_PER_MIN", "60")
     rate_limit_read_per_min = _parse_positive_int("RATE_LIMIT_READ_PER_MIN", "120")
+    trust_proxy_hops = _parse_non_negative_int("TRUST_PROXY_HOPS", "0")
     assert (
         proposal_token_ttl_seconds is not None
         and rate_limit_ingest_per_min is not None
@@ -191,4 +193,5 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         rate_limit_ingest_per_min=rate_limit_ingest_per_min,
         rate_limit_write_per_min=rate_limit_write_per_min,
         rate_limit_read_per_min=rate_limit_read_per_min,
+        trust_proxy_hops=trust_proxy_hops,
     )

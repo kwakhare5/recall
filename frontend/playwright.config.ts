@@ -3,6 +3,10 @@ import { defineConfig } from "@playwright/test";
 const API_PORT = 8010;
 const WEB_PORT = 3100;
 const E2E_API_KEY = "e2e-local-proxy-secret";
+const PYTHON_CMD =
+  process.platform === "win32"
+    ? "..\\backend\\.venv\\Scripts\\python.exe"
+    : "../backend/.venv/bin/python";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -22,7 +26,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "..\\backend\\.venv\\Scripts\\python.exe e2e/backend_server.py",
+      command: `${PYTHON_CMD} e2e/backend_server.py`,
       url: `http://127.0.0.1:${API_PORT}/health`,
       timeout: 30_000,
       reuseExistingServer: false,

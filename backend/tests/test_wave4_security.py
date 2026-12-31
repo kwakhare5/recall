@@ -155,15 +155,70 @@ def test_rate_limiter_returns_429_and_retry_after() -> None:
     assert client.post("/_rl_write").status_code == 200
     assert client.post("/_rl_write").status_code == 429
 
-    # Read bucket is independent and keyed by API key hash when provided.
-    assert client.get("/_rl_read", headers={"X-API-Key": "k1"}).status_code == 200
-    assert client.get("/_rl_read", headers={"X-API-Key": "k1"}).status_code == 200
-    assert client.get("/_rl_read", headers={"X-API-Key": "k1"}).status_code == 429
-    assert client.get("/_rl_read", headers={"X-API-Key": "k2"}).status_code == 200
+    # Read bucket ignores unverified spoofed API keys so rotation cannot bypass limits.
+    assert client.get("/_rl_read", headers={"X-API-Key": "fake-1"}).status_code == 200
+    assert client.get("/_rl_read", headers={"X-API-Key": "fake-2"}).status_code == 200
+    assert client.get("/_rl_read", headers={"X-API-Key": "fake-3"}).status_code == 429
 
     # Window expiry allows requests again.
     now[0] += 61.0
     assert client.post("/_rl/ingest").status_code == 200
+
+
+def test_rate_limiter_proxy_ip_trust_and_bounded_memory() -> None:
+    limiter = SlidingWindowRateLimiter(window_seconds=60.0, max_tracked_keys=2)
+    assert limiter.allow("read", "ip:a", 10)[0] is True
+    assert limiter.allow("read", "ip:b", 10)[0] is True
+    assert limiter.allow("read", "ip:c", 10)[0] is True
+    assert len(limiter._buckets) == 2
+
+    app = create_app(
+        settings=_make_settings(
+            recall_api_key="real-proxy-key",
+            rate_limit_read_per_min=1,
+            trust_proxy_hops=1,
+        ),
+        db_ping=lambda: None,
+    )
+
+    @app.get("/_rl_proxy")
+    def _proxy() -> dict[str, bool]:
+        return {"ok": True}
+
+    client = TestClient(app)
+
+    # Authenticated proxy separates distinct visitors via X-Recall-Client-IP.
+    assert (
+        client.get(
+            "/_rl_proxy",
+            headers={"X-API-Key": "real-proxy-key", "X-Recall-Client-IP": "1.1.1.1"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            "/_rl_proxy",
+            headers={"X-API-Key": "real-proxy-key", "X-Recall-Client-IP": "1.1.1.1"},
+        ).status_code
+        == 429
+    )
+    assert (
+        client.get(
+            "/_rl_proxy",
+            headers={"X-API-Key": "real-proxy-key", "X-Recall-Client-IP": "2.2.2.2"},
+        ).status_code
+        == 200
+    )
+
+    # Unauthenticated callers cannot spoof leftmost X-Forwarded-For when trust_proxy_hops=1.
+    assert (
+        client.get("/_rl_proxy", headers={"X-Forwarded-For": "9.9.9.9, 5.5.5.5"}).status_code
+        == 200
+    )
+    assert (
+        client.get("/_rl_proxy", headers={"X-Forwarded-For": "8.8.8.8, 5.5.5.5"}).status_code
+        == 429
+    )
 
 
 def test_proposal_token_unit_missing_tampered_and_expired() -> None:
@@ -200,6 +255,10 @@ def test_proposal_token_unit_missing_tampered_and_expired() -> None:
     tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
     with pytest.raises(ProposalTokenInvalidError):
         verify_proposal_token(tampered, expected_claims=claims, secret="secret-key", now=1010)
+
+    # Non-ASCII tampered payload must raise ProposalTokenInvalidError (403), never UnicodeEncodeError (500).
+    with pytest.raises(ProposalTokenInvalidError):
+        verify_proposal_token("ééé.ààà", expected_claims=claims, secret="secret-key", now=1010)
 
 
 def test_proposal_token_roundtrip_allows_editable_fields_and_blocks_forgery() -> None:

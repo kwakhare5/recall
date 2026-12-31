@@ -42,6 +42,7 @@ export interface Fact {
   killedOnDate?: string;
   resolvedBy?: "ai" | "human";
   conflictGroupId?: string;
+  canUndo?: boolean;
 }
 
 export interface Card {

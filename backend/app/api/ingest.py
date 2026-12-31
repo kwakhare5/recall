@@ -19,6 +19,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.cards import get_db
+from app.api.errors import upstream_http_error
 from app.api.serializers import fetch_card_detail, parse_uuid
 from app.db import has_v3_schema
 from app.http_retry import UpstreamResponseError
@@ -125,47 +126,7 @@ class IngestRequest(BaseModel):
 MAX_RAW_TEXT_CHARS = 200_000
 
 
-def _upstream_http_error(exc: Exception, *, service: str) -> HTTPException:
-    if isinstance(exc, httpx.HTTPStatusError):
-        code = exc.response.status_code
-        if code == 429:
-            return HTTPException(
-                status_code=429,
-                detail=f"{service} rate limit reached. Try again shortly.",
-            )
-        if code == 404 and service == "GitHub":
-            return HTTPException(
-                status_code=404,
-                detail="GitHub issue or PR not found.",
-            )
-        if code in (401, 403) and service == "GitHub":
-            return HTTPException(
-                status_code=502,
-                detail="GitHub rejected the request (check token or rate limit).",
-            )
-        if code in (500, 502, 503, 504):
-            return HTTPException(
-                status_code=503,
-                detail=f"{service} is temporarily unavailable. Try again shortly.",
-            )
-        return HTTPException(
-            status_code=502,
-            detail=f"{service} returned HTTP {code}.",
-        )
-    if isinstance(exc, httpx.TimeoutException):
-        return HTTPException(
-            status_code=503,
-            detail=f"{service} timed out. Try again shortly.",
-        )
-    if isinstance(exc, httpx.RequestError):
-        return HTTPException(
-            status_code=502,
-            detail=f"Could not reach {service}. Try again shortly.",
-        )
-    return HTTPException(
-        status_code=502,
-        detail=f"{service} returned an unexpected response.",
-    )
+_upstream_http_error = upstream_http_error
 
 
 class CommitProposal(BaseModel):
@@ -273,6 +234,7 @@ def _execute_ingest(
     http_client: httpx.Client | None,
     *,
     on_stage: Callable[[str, str], None] | None = None,
+    llm_ms_out: list[float] | None = None,
 ) -> dict[str, Any]:
     parsed_card_id = validated.card_id
     settings = request.app.state.settings
@@ -302,6 +264,20 @@ def _execute_ingest(
             raise _upstream_http_error(exc, service="GitHub") from exc
 
         if thread.not_modified and existing_state.source_id is not None:
+            duration_ms = int((time.perf_counter() - ingest_started) * 1000.0)
+            with open_db(request) as conn:
+                record_ingest_run(
+                    conn,
+                    card_id=parsed_card_id,
+                    source_id=existing_state.source_id,
+                    models=[],
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    duration_ms=duration_ms,
+                    facts_extracted=0,
+                    facts_verified=0,
+                )
+                conn.commit()
             return {
                 "sourceId": existing_state.source_id,
                 "reusedSource": True,
@@ -335,23 +311,36 @@ def _execute_ingest(
         )
 
     if not prepared.new_messages:
-        if prepared.reused_source and any(
-            val is not None
-            for val in (
-                prepared.etag,
-                prepared.pr_merged,
-                prepared.pr_draft,
-                prepared.merged_by,
-                prepared.closed_at,
-            )
-        ):
-            with open_db(request) as conn:
-                persist_prepared_ingest(
+        duration_ms = int((time.perf_counter() - ingest_started) * 1000.0)
+        with open_db(request) as conn:
+            actual_noop_source_id: str | None = prepared.source_id if prepared.reused_source else None
+            if prepared.reused_source and any(
+                val is not None
+                for val in (
+                    prepared.etag,
+                    prepared.pr_merged,
+                    prepared.pr_draft,
+                    prepared.merged_by,
+                    prepared.closed_at,
+                )
+            ):
+                actual_noop_source_id, _ = persist_prepared_ingest(
                     conn,
                     card_id=str(parsed_card_id),
                     prepared=prepared,
                 )
-                conn.commit()
+            record_ingest_run(
+                conn,
+                card_id=parsed_card_id,
+                source_id=actual_noop_source_id,
+                models=[],
+                prompt_tokens=0,
+                completion_tokens=0,
+                duration_ms=duration_ms,
+                facts_extracted=0,
+                facts_verified=0,
+            )
+            conn.commit()
         return {
             "sourceId": prepared.source_id,
             "reusedSource": prepared.reused_source,
@@ -365,6 +354,7 @@ def _execute_ingest(
         (lambda stage: _emit_stage(on_stage, stage)) if on_stage is not None else None
     )
     usage_out: dict[str, int] = {}
+    escalated_models: list[str] = []
     llm_started = time.perf_counter()
     try:
         proposals = build_proposals(
@@ -377,6 +367,7 @@ def _execute_ingest(
             http_client=http_client,
             conn_factory=lambda: open_db(request),
             usage_out=usage_out,
+            models_used_out=escalated_models,
             source_pr_merged=prepared.pr_merged,
             reused_source=prepared.reused_source,
             on_stage=stage_callback,
@@ -384,12 +375,17 @@ def _execute_ingest(
     except (httpx.HTTPStatusError, httpx.RequestError, UpstreamResponseError) as exc:
         raise _upstream_http_error(exc, service="AI provider") from exc
     finally:
-        record_timing_span("llm", (time.perf_counter() - llm_started) * 1000.0)
+        llm_ms = (time.perf_counter() - llm_started) * 1000.0
+        record_timing_span("llm", llm_ms)
+        if llm_ms_out is not None:
+            llm_ms_out.append(llm_ms)
 
     temp_to_external = {msg.id: msg.external_message_id for msg in prepared.new_messages}
     duration_ms = int((time.perf_counter() - ingest_started) * 1000.0)
     models_used = [
-        m for m in (settings.extraction_model, settings.judgment_model) if m
+        m
+        for m in (settings.extraction_model, settings.judgment_model, *escalated_models)
+        if m
     ]
     facts_verified = sum(1 for item in proposals if item.get("evidenceVerified"))
     with open_db(request) as conn:
@@ -467,6 +463,8 @@ def ingest_source_stream(
         events.put((stage, {"stage": stage, "message": message}))
 
     def _worker() -> None:
+        stream_started = time.perf_counter()
+        llm_spans: list[float] = []
         try:
             result = _execute_ingest(
                 validated,
@@ -474,7 +472,14 @@ def ingest_source_stream(
                 request,
                 http_client,
                 on_stage=_emit,
+                llm_ms_out=llm_spans,
             )
+            timing_payload: dict[str, float] = {
+                "totalMs": round((time.perf_counter() - stream_started) * 1000.0, 1),
+            }
+            if llm_spans:
+                timing_payload["llmMs"] = round(sum(llm_spans), 1)
+            events.put(("timing", timing_payload))
             events.put(("done", result))
         except HTTPException as exc:
             detail = exc.detail if isinstance(exc.detail, str) else "Ingest failed."

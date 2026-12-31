@@ -7,7 +7,7 @@ import json
 import math
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from typing import Any
 
@@ -45,6 +45,12 @@ def extract_api_key(request: Request) -> str | None:
     return x_api_key or None
 
 
+def _matches_api_key(provided: str | None, expected: str | None) -> bool:
+    if not provided or not expected:
+        return False
+    return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
+
+
 def is_authorized(request: Request, settings: Settings) -> bool:
     """Return True if the request satisfies the optional shared RECALL_API_KEY check."""
     if request.method == "OPTIONS" or request.url.path == "/health":
@@ -54,10 +60,7 @@ def is_authorized(request: Request, settings: Settings) -> bool:
         return True
     if request.method in _READ_METHODS and not settings.auth_required_for_reads:
         return True
-    provided = extract_api_key(request)
-    if not provided:
-        return False
-    return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
+    return _matches_api_key(extract_api_key(request), expected)
 
 
 def classify_rate_bucket(request: Request) -> str | None:
@@ -82,35 +85,51 @@ def rate_limit_for_bucket(bucket: str, settings: Settings) -> int:
     return settings.rate_limit_read_per_min
 
 
-def caller_key(request: Request) -> str:
-    """Build a non-sensitive rate-limit key from the hashed API key or client IP."""
+def _resolve_client_ip(request: Request, trust_proxy_hops: int) -> str:
+    if trust_proxy_hops > 0:
+        forwarded = request.headers.get("x-forwarded-for", "").strip()
+        if forwarded:
+            parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+            if parts:
+                idx = max(0, len(parts) - trust_proxy_hops)
+                return parts[idx]
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def caller_key(request: Request, settings: Settings | None = None) -> str:
+    """Build a non-sensitive rate-limit key without trusting unverified headers."""
     provided = extract_api_key(request)
-    if provided:
+    expected = settings.recall_api_key if settings is not None else None
+    if _matches_api_key(provided, expected):
+        proxy_ip = request.headers.get("x-recall-client-ip", "").strip()
+        if proxy_ip:
+            digest = hashlib.sha256(proxy_ip.encode("utf-8")).hexdigest()[:16]
+            return f"proxy-ip:{digest}"
+        assert provided is not None
         digest = hashlib.sha256(provided.encode("utf-8")).hexdigest()[:16]
         return f"key:{digest}"
-    forwarded = request.headers.get("x-forwarded-for", "").strip()
-    if forwarded:
-        first_ip = forwarded.split(",", 1)[0].strip()
-        if first_ip:
-            return f"ip:{first_ip}"
-    if request.client and request.client.host:
-        return f"ip:{request.client.host}"
-    return "ip:unknown"
+
+    trust_hops = settings.trust_proxy_hops if settings is not None else 0
+    return f"ip:{_resolve_client_ip(request, trust_hops)}"
 
 
 class SlidingWindowRateLimiter:
-    """Single-instance thread-safe sliding-window rate limiter."""
+    """Single-instance thread-safe bounded sliding-window rate limiter."""
 
     def __init__(
         self,
         *,
         window_seconds: float = _DEFAULT_WINDOW_SECONDS,
+        max_tracked_keys: int = _MAX_TRACKED_KEYS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._window_seconds = window_seconds
+        self._max_tracked_keys = max(1, max_tracked_keys)
         self._clock = clock
         self._lock = threading.Lock()
-        self._buckets: dict[tuple[str, str], deque[float]] = {}
+        self._buckets: OrderedDict[tuple[str, str], deque[float]] = OrderedDict()
 
     def allow(self, bucket: str, key: str, limit: int) -> tuple[bool, int]:
         """Record a hit if under limit; otherwise return (False, retry_after_seconds)."""
@@ -118,23 +137,28 @@ class SlidingWindowRateLimiter:
         cutoff = now - self._window_seconds
         slot = (bucket, key)
         with self._lock:
-            if len(self._buckets) > _MAX_TRACKED_KEYS:
+            dq = self._buckets.get(slot)
+            if dq is not None:
+                self._buckets.move_to_end(slot)
+                while dq and dq[0] <= cutoff:
+                    dq.popleft()
+                if len(dq) >= limit:
+                    retry_after = max(1, math.ceil(self._window_seconds - (now - dq[0])))
+                    return False, retry_after
+                dq.append(now)
+                return True, 0
+
+            if len(self._buckets) >= self._max_tracked_keys:
                 stale_keys = [
-                    k for k, dq in self._buckets.items() if not dq or dq[-1] <= cutoff
+                    k for k, existing_dq in self._buckets.items()
+                    if not existing_dq or existing_dq[-1] <= cutoff
                 ]
                 for stale_key in stale_keys:
                     del self._buckets[stale_key]
+            while len(self._buckets) >= self._max_tracked_keys:
+                self._buckets.popitem(last=False)
 
-            dq = self._buckets.get(slot)
-            if dq is None:
-                dq = deque()
-                self._buckets[slot] = dq
-            while dq and dq[0] <= cutoff:
-                dq.popleft()
-            if len(dq) >= limit:
-                retry_after = max(1, math.ceil(self._window_seconds - (now - dq[0])))
-                return False, retry_after
-            dq.append(now)
+            self._buckets[slot] = deque([now])
             return True, 0
 
 
@@ -156,7 +180,7 @@ def _b64url_encode(raw: bytes) -> str:
 
 def _b64url_decode(encoded: str) -> bytes:
     padding = "=" * (-len(encoded) % 4)
-    return base64.urlsafe_b64decode(encoded + padding)
+    return base64.urlsafe_b64decode(encoded.encode("ascii") + padding.encode("ascii"))
 
 
 def build_proposal_token_claims(
@@ -220,15 +244,17 @@ def verify_proposal_token(
         raise ProposalTokenInvalidError("Invalid proposalToken")
 
     encoded_payload, encoded_sig = parts
-    expected_sig = hmac.new(
-        secret.encode("utf-8"),
-        encoded_payload.encode("ascii"),
-        hashlib.sha256,
-    ).digest()
     try:
+        payload_bytes = encoded_payload.encode("ascii")
         actual_sig = _b64url_decode(encoded_sig)
     except Exception as exc:
         raise ProposalTokenInvalidError("Invalid proposalToken") from exc
+
+    expected_sig = hmac.new(
+        secret.encode("utf-8"),
+        payload_bytes,
+        hashlib.sha256,
+    ).digest()
     if not hmac.compare_digest(actual_sig, expected_sig):
         raise ProposalTokenInvalidError("Invalid proposalToken signature")
 

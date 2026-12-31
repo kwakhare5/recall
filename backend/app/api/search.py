@@ -8,11 +8,12 @@ import httpx
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.api.ingest import _upstream_http_error, get_http_client, open_db
-from app.api.serializers import _derive_github_message_url, format_date_label, parse_uuid
+from app.api.errors import upstream_http_error
+from app.api.ingest import get_http_client, open_db
+from app.api.serializers import derive_github_message_url, format_date_label, parse_uuid
 from app.db import has_v3_schema
 from app.judge.embeddings import embed_text, format_vector
-from app.judge.lookup import _apply_hnsw_guard
+from app.judge.lookup import apply_hnsw_guard
 
 router = APIRouter()
 
@@ -83,7 +84,7 @@ def _serialize_search_row(row: tuple[Any, ...], *, score: float) -> dict[str, An
     if row[21] is not None:
         item["messageDate"] = row[21].date().isoformat()
         item["messageDateLabel"] = format_date_label(row[21])
-    message_url = _derive_github_message_url(row[5], row[22])
+    message_url = derive_github_message_url(row[5], row[22])
     if message_url is not None:
         item["messageUrl"] = message_url
     return item
@@ -219,7 +220,7 @@ def _hybrid_search(
     status: str | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    _apply_hnsw_guard(conn)
+    apply_hnsw_guard(conn)
     vec_literal = format_vector(embedding)
     candidate_limit = min(max(limit * 3, 50), 300)
     filter_sql, filter_params = _build_filter_clause(card_id, lane, status)
@@ -336,7 +337,7 @@ def search_facts(
             client=http_client,
         )
     except (httpx.HTTPStatusError, httpx.RequestError) as exc:
-        raise _upstream_http_error(exc, service="Embedding provider") from exc
+        raise upstream_http_error(exc, service="Embedding provider") from exc
 
     with open_db(request) as conn:
         results = _hybrid_search(

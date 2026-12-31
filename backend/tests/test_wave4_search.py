@@ -223,30 +223,26 @@ def test_invalid_filters_return_400_without_db_or_embed_calls() -> None:
         mock_http.close()
 
 
-def test_missing_v3_schema_returns_503_without_embed_call(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr("app.api.search.has_v3_schema", lambda _conn: False)
+def test_search_uses_real_neon_schema_without_mocks() -> None:
+    url = _get_database_url()
+    with connect(url) as conn:
+        try:
+            def _fail_http(_request: httpx.Request) -> httpx.Response:
+                raise AssertionError("Embedding API must not be called for empty or keyword search")
 
-    def _fail_http(_request: httpx.Request) -> httpx.Response:
-        raise AssertionError("Embedding API must not be called when v3 schema is missing")
+            def _yield_conn() -> Iterator[psycopg.Connection]:
+                yield conn
 
-    def _dummy_db() -> Iterator[object]:
-        yield object()
-
-    mock_http = httpx.Client(transport=httpx.MockTransport(_fail_http))
-    try:
-        client = _make_app(db_override=_dummy_db, http_client=mock_http)
-
-        r_kw = client.get("/search?q=sessions")
-        assert r_kw.status_code == 503
-        assert "Search index unavailable" in r_kw.json()["detail"]
-
-        r_sem = client.get("/search?q=sessions&semantic=true")
-        assert r_sem.status_code == 503
-        assert "Search index unavailable" in r_sem.json()["detail"]
-    finally:
-        mock_http.close()
+            mock_http = httpx.Client(transport=httpx.MockTransport(_fail_http))
+            try:
+                client = _make_app(db_override=_yield_conn, http_client=mock_http)
+                resp = client.get(f"/search?q=no_such_token_{uuid4().hex}")
+                assert resp.status_code == 200
+                assert resp.json()["results"] == []
+            finally:
+                mock_http.close()
+        finally:
+            conn.rollback()
 
 
 def test_keyword_search_cross_card_filters_and_message_url() -> None:
@@ -601,31 +597,39 @@ def test_semantic_hybrid_rrf_embeds_once_and_strictly_filters_model_dim() -> Non
             conn.rollback()
 
 
-def test_semantic_embed_errors_map_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.api.search.has_v3_schema", lambda _conn: True)
-
-    def _dummy_db() -> Iterator[object]:
-        yield object()
-
-    for upstream_code, expected_code in ((429, 429), (503, 503)):
-        def _status_handler(_request: httpx.Request, code: int = upstream_code) -> httpx.Response:
-            return httpx.Response(code, json={"error": "upstream"})
-
-        mock_http = httpx.Client(transport=httpx.MockTransport(_status_handler))
+def test_semantic_embed_errors_map_cleanly() -> None:
+    url = _get_database_url()
+    with connect(url) as conn:
         try:
-            client = _make_app(db_override=_dummy_db, http_client=mock_http)
-            resp = client.get("/search?q=redis&semantic=true")
-            assert resp.status_code == expected_code
+            for upstream_code, expected_code in ((429, 429), (503, 503)):
+                def _status_handler(
+                    _request: httpx.Request, code: int = upstream_code
+                ) -> httpx.Response:
+                    return httpx.Response(code, json={"error": "upstream"})
+
+                mock_http = httpx.Client(transport=httpx.MockTransport(_status_handler))
+                try:
+                    def _yield_conn() -> Iterator[psycopg.Connection]:
+                        yield conn
+
+                    client = _make_app(db_override=_yield_conn, http_client=mock_http)
+                    resp = client.get("/search?q=redis&semantic=true")
+                    assert resp.status_code == expected_code
+                finally:
+                    mock_http.close()
+
+            def _network_error(_request: httpx.Request) -> httpx.Response:
+                raise httpx.ConnectError("unreachable")
+
+            mock_http = httpx.Client(transport=httpx.MockTransport(_network_error))
+            try:
+                def _yield_conn_net() -> Iterator[psycopg.Connection]:
+                    yield conn
+
+                client = _make_app(db_override=_yield_conn_net, http_client=mock_http)
+                resp = client.get("/search?q=redis&semantic=true")
+                assert resp.status_code == 502
+            finally:
+                mock_http.close()
         finally:
-            mock_http.close()
-
-    def _network_error(_request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("unreachable")
-
-    mock_http = httpx.Client(transport=httpx.MockTransport(_network_error))
-    try:
-        client = _make_app(db_override=_dummy_db, http_client=mock_http)
-        resp = client.get("/search?q=redis&semantic=true")
-        assert resp.status_code == 502
-    finally:
-        mock_http.close()
+            conn.rollback()

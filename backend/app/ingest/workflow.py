@@ -131,6 +131,7 @@ def build_proposals(
     http_client: httpx.Client | None = None,
     conn_factory: Callable[[], AbstractContextManager[psycopg.Connection]] | None = None,
     usage_out: dict[str, int] | None = None,
+    models_used_out: list[str] | None = None,
     find_neighbors: Callable[[list[float]], list[NeighborFact]] | None = None,
     extract_fn: Callable[..., list[CandidateFact]] = extract_facts,
     embed_fn: Callable[..., list[float]] = embed_text,
@@ -476,6 +477,10 @@ def build_proposals(
         ):
             return judgment
         _pace_chat()
+        if models_used_out is not None and settings.frontier_model:
+            with usage_lock:
+                if settings.frontier_model not in models_used_out:
+                    models_used_out.append(settings.frontier_model)
         return judge_fact(
             claim=candidate.claim,
             author=candidate.author,

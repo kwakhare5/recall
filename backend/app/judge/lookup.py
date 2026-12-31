@@ -93,6 +93,9 @@ def _apply_hnsw_guard(conn: psycopg.Connection) -> None:
             cur.execute("SET LOCAL hnsw.ef_search = 100")
 
 
+apply_hnsw_guard = _apply_hnsw_guard
+
+
 def derive_message_kind(external_message_id: str | None) -> str:
     """Map a source_messages.external_message_id prefix to a coarse message kind."""
     if not external_message_id:

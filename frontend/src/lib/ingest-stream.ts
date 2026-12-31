@@ -1,4 +1,5 @@
 import type { IngestResponse } from "./types";
+import { readErrorMessage } from "./api";
 
 const API_BASE = "/api/recall";
 
@@ -95,16 +96,7 @@ export async function ingestSourceStream(
   );
 
   if (!response.ok) {
-    let message = `request failed (${response.status})`;
-    try {
-      const errorPayload = (await response.json()) as { detail?: string };
-      if (typeof errorPayload.detail === "string" && errorPayload.detail.trim()) {
-        message = errorPayload.detail;
-      }
-    } catch {
-      // Keep status fallback message when body is not JSON.
-    }
-    throw new Error(message);
+    throw new Error(await readErrorMessage(response));
   }
 
   if (!response.body) {

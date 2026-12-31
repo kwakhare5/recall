@@ -6,9 +6,11 @@ from uuid import UUID
 
 import psycopg
 
+from app.db import has_v3_schema
 from app.formatting import format_date_label, parse_uuid
 
 __all__ = [
+    "derive_github_message_url",
     "fetch_all_cards",
     "fetch_card_detail",
     "fetch_card_live",
@@ -146,6 +148,9 @@ def _derive_github_message_url(source_url: str | None, external_message_id: str 
     return None
 
 
+derive_github_message_url = _derive_github_message_url
+
+
 def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any] | None:
     with conn.cursor() as cur:
         cur.execute(
@@ -213,6 +218,23 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
         )
         fact_rows = cur.fetchall()
 
+        latest_audit_by_fact: dict[UUID, tuple[str, str]] = {}
+        if fact_rows and has_v3_schema(conn):
+            cur.execute(
+                """
+                SELECT DISTINCT ON (fact_id) fact_id, event_type, actor
+                FROM facts_audit
+                WHERE card_id = %s
+                ORDER BY fact_id, created_at DESC, id DESC
+                """,
+                (card_id,),
+            )
+            for audit_fact_id, event_type, actor in cur.fetchall():
+                latest_audit_by_fact[audit_fact_id] = (str(event_type), str(actor))
+
+    replaced_fact_ids: set[UUID] = {
+        row[10] for row in fact_rows if row[10] is not None
+    }
     source_titles = {row[0]: row[3] for row in source_rows}
     source_urls = {row[0]: row[6] for row in source_rows}
     newest_fact = fact_rows[0] if fact_rows else None
@@ -293,6 +315,20 @@ def fetch_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, Any]
         message_url = _derive_github_message_url(source_urls.get(row[2]), row[22])
         if message_url is not None:
             item["messageUrl"] = message_url
+        latest_audit = latest_audit_by_fact.get(row[0])
+        can_undo = False
+        if latest_audit is not None:
+            event_type, actor = latest_audit
+            if actor == "ai" and event_type == "killed" and row[7] == "dead":
+                can_undo = True
+            elif (
+                actor == "ai"
+                and event_type == "created"
+                and row[7] in ("live", "conflict")
+                and row[0] not in replaced_fact_ids
+            ):
+                can_undo = True
+        item["canUndo"] = can_undo
         facts.append(item)
 
     return {

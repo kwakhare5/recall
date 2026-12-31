@@ -143,56 +143,87 @@ export function RecallWorkspace() {
                 onKillFact={handleKillFact}
                 onEditFact={handleEditFact}
                 onUndoFact={handleUndoFact}
+                mode={screen.tab ?? "card"}
+                onModeChange={(tab) =>
+                  setScreen({ view: "card", cardId: activeCard.id, tab })
+                }
               />
             ) : null}
           </div>
         )}
 
-        {screen.view === "add" && activeCard && (
-          <AddThreadView
-            cards={cards}
-            activeCardId={screen.cardId}
-            onBack={() => setScreen({ view: "card", cardId: screen.cardId })}
-            onSaveProposals={handleSaveProposals}
-          />
-        )}
-
-        {screen.view === "source" && activeCard && (() => {
-          const fact = facts.find((f) => f.id === screen.factId);
-          const source = fact ? sources.find((s) => s.id === fact.sourceId) : undefined;
-          const replaced = fact?.replacesFactId
-            ? facts.find((f) => f.id === fact.replacesFactId)
-            : undefined;
-          if (!fact || !source) return null;
-          return (
-            <SourceProofView
-              key={fact.id}
-              card={activeCard}
-              fact={fact}
-              source={source}
-              replacedFact={replaced}
-              onBack={() => setScreen({ view: "card", cardId: activeCard.id })}
-              onKillFact={handleKillFact}
-              onEditFact={handleEditFact}
-              onUndoFact={handleUndoFact}
+        {screen.view === "add" &&
+          (loadingDetail && !activeCard ? (
+            <p className="py-12 text-[14px] text-ink-muted text-center">
+              loading card...
+            </p>
+          ) : activeCard ? (
+            <AddThreadView
+              cards={cards}
+              activeCardId={screen.cardId}
+              onBack={() => setScreen({ view: "card", cardId: screen.cardId })}
+              onSaveProposals={handleSaveProposals}
             />
-          );
-        })()}
+          ) : null)}
 
-        {screen.view === "timeline" && activeCard && (() => {
-          const fact = facts.find((f) => f.id === screen.factId);
-          if (!fact) return null;
-          return (
-            <TimelineView
-              card={activeCard}
-              focusFact={fact}
-              chain={getClaimChain(facts, fact)}
-              sources={sources.filter((s) => s.cardId === activeCard.id)}
-              onBack={() => setScreen({ view: "card", cardId: activeCard.id })}
-              onOpenSource={openSource}
-            />
-          );
-        })()}
+        {screen.view === "source" &&
+          (loadingDetail && !activeCard ? (
+            <p className="py-12 text-[14px] text-ink-muted text-center">
+              loading card...
+            </p>
+          ) : activeCard ? (() => {
+            const fact = facts.find((f) => f.id === screen.factId);
+            const source = fact ? sources.find((s) => s.id === fact.sourceId) : undefined;
+            const replaced = fact?.replacesFactId
+              ? facts.find((f) => f.id === fact.replacesFactId)
+              : undefined;
+            if (!fact || !source) {
+              return loadingDetail ? (
+                <p className="py-12 text-[14px] text-ink-muted text-center">
+                  loading card...
+                </p>
+              ) : null;
+            }
+            return (
+              <SourceProofView
+                key={fact.id}
+                card={activeCard}
+                fact={fact}
+                source={source}
+                replacedFact={replaced}
+                onBack={() => setScreen({ view: "card", cardId: activeCard.id })}
+                onKillFact={handleKillFact}
+                onEditFact={handleEditFact}
+                onUndoFact={handleUndoFact}
+              />
+            );
+          })() : null)}
+
+        {screen.view === "timeline" &&
+          (loadingDetail && !activeCard ? (
+            <p className="py-12 text-[14px] text-ink-muted text-center">
+              loading card...
+            </p>
+          ) : activeCard ? (() => {
+            const fact = facts.find((f) => f.id === screen.factId);
+            if (!fact) {
+              return loadingDetail ? (
+                <p className="py-12 text-[14px] text-ink-muted text-center">
+                  loading card...
+                </p>
+              ) : null;
+            }
+            return (
+              <TimelineView
+                card={activeCard}
+                focusFact={fact}
+                chain={getClaimChain(facts, fact)}
+                sources={sources.filter((s) => s.cardId === activeCard.id)}
+                onBack={() => setScreen({ view: "card", cardId: activeCard.id })}
+                onOpenSource={openSource}
+              />
+            );
+          })() : null)}
       </main>
     </div>
   );

@@ -205,18 +205,23 @@ def test_ingest_and_stream_match_payload_and_emit_stages_in_order() -> None:
                 raw_sse = stream_resp.read().decode("utf-8")
 
             events = _parse_sse_events(raw_sse)
-            assert [name for name, _ in events] == [
+            non_timing_events = [(n, d) for n, d in events if n != "timing"]
+            timing_events = [d for n, d in events if n == "timing"]
+            assert [name for name, _ in non_timing_events] == [
                 "fetching",
                 "extracting",
                 "embedding",
                 "judging",
                 "done",
             ]
-            for stage_name, stage_data in events[:-1]:
+            assert len(timing_events) == 1
+            assert timing_events[0]["totalMs"] >= 0
+            assert timing_events[0]["llmMs"] >= 0
+            for stage_name, stage_data in non_timing_events[:-1]:
                 assert stage_data["stage"] == stage_name
                 assert isinstance(stage_data["message"], str) and stage_data["message"].strip()
 
-            done_body = events[-1][1]
+            done_body = non_timing_events[-1][1]
             assert set(done_body.keys()) == set(plain_body.keys())
             assert done_body["reusedSource"] == plain_body["reusedSource"]
             assert done_body["notModified"] == plain_body["notModified"]
@@ -364,7 +369,7 @@ def test_stream_finishes_with_done_for_empty_and_not_modified() -> None:
                 assert not_mod_resp.status_code == 200
                 not_mod_events = _parse_sse_events(not_mod_resp.read().decode("utf-8"))
 
-            assert [name for name, _ in not_mod_events] == ["fetching", "done"]
+            assert [name for name, _ in not_mod_events if name != "timing"] == ["fetching", "done"]
             not_mod_done = not_mod_events[-1][1]
             assert not_mod_done["sourceId"] == source_id
             assert not_mod_done["reusedSource"] is True
@@ -380,7 +385,7 @@ def test_stream_finishes_with_done_for_empty_and_not_modified() -> None:
                 assert empty_resp.status_code == 200
                 empty_events = _parse_sse_events(empty_resp.read().decode("utf-8"))
 
-            assert [name for name, _ in empty_events] == ["fetching", "extracting", "done"]
+            assert [name for name, _ in empty_events if name != "timing"] == ["fetching", "extracting", "done"]
             assert empty_events[-1][1]["proposals"] == []
         finally:
             if mock_http is not None:

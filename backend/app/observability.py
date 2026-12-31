@@ -94,11 +94,13 @@ async def observability_middleware(
     token = _request_spans.set([])
     start = time.perf_counter()
     status_code = 500
+    error_type: str | None = None
     try:
         response = await call_next(request)
         status_code = response.status_code
-    except Exception:
+    except Exception as exc:
         status_code = 500
+        error_type = type(exc).__name__
         response = JSONResponse(
             status_code=500,
             content={"detail": "internal server error"},
@@ -110,17 +112,16 @@ async def observability_middleware(
 
     response.headers["X-Request-ID"] = request_id
     response.headers["Server-Timing"] = format_server_timing(duration_ms, spans)
-    REQUEST_LOGGER.info(
-        json.dumps(
-            {
-                "request_id": request_id,
-                "method": request.method,
-                "path": request.url.path,
-                "status": status_code,
-                "duration_ms": duration_ms,
-            }
-        )
-    )
+    log_entry: dict[str, Any] = {
+        "request_id": request_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status": status_code,
+        "duration_ms": duration_ms,
+    }
+    if error_type is not None:
+        log_entry["error_type"] = error_type
+    REQUEST_LOGGER.info(json.dumps(log_entry))
     return response
 
 

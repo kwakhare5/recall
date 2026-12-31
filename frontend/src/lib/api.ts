@@ -9,6 +9,19 @@ import type {
 
 const API_BASE = "/api/recall";
 
+export async function readErrorMessage(response: Response): Promise<string> {
+  let message = `request failed (${response.status})`;
+  try {
+    const payload = (await response.json()) as { detail?: string };
+    if (typeof payload.detail === "string" && payload.detail.trim()) {
+      message = payload.detail;
+    }
+  } catch {
+    // Keep status fallback message when body is not JSON.
+  }
+  return message;
+}
+
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -19,16 +32,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    let message = `request failed (${response.status})`;
-    try {
-      const payload = (await response.json()) as { detail?: string };
-      if (typeof payload.detail === "string" && payload.detail.trim()) {
-        message = payload.detail;
-      }
-    } catch {
-      // Keep status fallback message when body is not JSON.
-    }
-    throw new Error(message);
+    throw new Error(await readErrorMessage(response));
   }
 
   return (await response.json()) as T;

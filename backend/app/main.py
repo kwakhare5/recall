@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.responses import Response
 
 from app.api import cards_router, facts_router, ingest_router, search_router
 from app.config import Settings, load_settings
@@ -68,7 +70,10 @@ def create_app(
     app.state.rate_limiter = SlidingWindowRateLimiter()
 
     @app.middleware("http")
-    async def security_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
+    async def security_middleware(
+        request: Request,
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
         if not is_authorized(request, resolved):
             return build_unauthorized_response()
         bucket = classify_rate_bucket(request)
@@ -76,7 +81,7 @@ def create_app(
             limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
             allowed, retry_after = limiter.allow(
                 bucket,
-                caller_key(request),
+                caller_key(request, resolved),
                 rate_limit_for_bucket(bucket, resolved),
             )
             if not allowed:

@@ -26,7 +26,7 @@ async function forwardRequest(
 ): Promise<Response> {
   const { path } = await context.params;
   if (!path.length || path.some((segment) => !isSafeSegment(segment))) {
-    return Response.json({ detail: "Invalid proxy path" }, { status: 400 });
+    return Response.json({ detail: "invalid proxy path" }, { status: 400 });
   }
 
   const targetPath = path.map((segment) => encodeURIComponent(segment)).join("/");
@@ -43,6 +43,12 @@ async function forwardRequest(
   const apiKey = process.env.RECALL_API_KEY?.trim();
   if (apiKey) {
     headers.set("X-API-Key", apiKey);
+    const forwarded = request.headers.get("x-forwarded-for");
+    const realIp = request.headers.get("x-real-ip");
+    const clientIp = realIp?.trim() || forwarded?.split(",")[0]?.trim();
+    if (clientIp) {
+      headers.set("X-Recall-Client-IP", clientIp);
+    }
   }
 
   const method = request.method.toUpperCase();

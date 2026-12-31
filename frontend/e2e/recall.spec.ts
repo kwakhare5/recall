@@ -74,14 +74,20 @@ test("core Recall flow: create, ingest/commit, proof highlight, conflict, kill/e
   await page.reload();
   await expect(page.getByRole("heading", { name: "Deploy on Wednesdays" })).toBeVisible();
 
-  // 6. Manual retract (kill) on the edited replacement fact.
+  // 6. Manual retract (kill) on the edited replacement fact (verify no dead undo button).
+  await expect(page.getByRole("button", { name: "undo", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "retract", exact: true }).click();
   await page.getByLabel("retraction reason (optional)").fill("freeze active");
   await page.getByRole("button", { name: "mark dead", exact: true }).click();
-  await expect(page.getByText(/freeze active/)).toBeVisible();
+  await expect(page.getByText(/retracted by you · freeze active/)).toBeVisible();
 
   // 7. Add cache fact (AI created) -> open proof -> undo marks it dead without deleting.
   await page.getByRole("button", { name: "auth rewrite" }).click();
+  await page.getByRole("button", { name: "lineage", exact: true }).click();
+  await expect(page).toHaveURL(/view=lineage/);
+  await page.reload();
+  await expect(page).toHaveURL(/view=lineage/);
+  await page.getByRole("button", { name: "card", exact: true }).click();
   await addNoteAndSave(
     page,
     "Performance note. Cache responses in Redis. TTL 5 minutes.",
@@ -89,7 +95,8 @@ test("core Recall flow: create, ingest/commit, proof highlight, conflict, kill/e
   );
   await page.getByRole("button", { name: "Cache responses in Redis" }).first().click();
   await page.getByRole("button", { name: "undo", exact: true }).click();
-  await expect(page.getByText(/undone by human/)).toBeVisible();
+  await expect(page.getByText(/undone by you/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "undo", exact: true })).toHaveCount(0);
 
   // 8. Go home and run cross-card search -> click matching fact -> opens Source proof.
   await page.getByRole("button", { name: /recall/i }).first().click();
