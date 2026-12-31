@@ -68,12 +68,17 @@ def test_ingest_raw_and_commit_kill_keep_both_conflict_and_forged_offsets() -> N
     def handler(request: httpx.Request) -> httpx.Response:
         if "generativelanguage.googleapis.com" in str(request.url):
             calls.append("gemini")
-            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+            req_body = json.loads(request.content.decode("utf-8"))
+            count = len(req_body["requests"])
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": _basis_vec(0)} for _ in range(count)]},
+            )
         if "api.groq.com" in str(request.url):
             body = json.loads(request.content.decode("utf-8"))
             system_msg = body["messages"][0]["content"]
             user_payload = json.loads(body["messages"][1]["content"])
-            if "extract atomic project decisions" in system_msg.lower():
+            if "extract atomic project claims" in system_msg.lower():
                 calls.append("groq_extract")
                 msg = user_payload["messages"][0]
                 return httpx.Response(
@@ -273,7 +278,12 @@ def test_ingest_github_reimport_skips_seen_messages_with_zero_llm_calls() -> Non
             )
         llm_calls += 1
         if "generativelanguage.googleapis.com" in str(request.url):
-            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+            req_body = json.loads(request.content.decode("utf-8"))
+            count = len(req_body["requests"])
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": _basis_vec(0)} for _ in range(count)]},
+            )
         return httpx.Response(
             200,
             json={"choices": [{"message": {"content": json.dumps({"facts": []})}}]},
@@ -321,6 +331,7 @@ class _FakeDB:
         self.facts: dict = {}
         self.open_checkouts = 0
         self.commit_count = 0
+        self.executed_sql: list[str] = []
 
     def conn_ctx(self):
         db = self
@@ -367,6 +378,7 @@ class _FakeCursor:
         from datetime import datetime, timezone
 
         norm = " ".join(sql.split())
+        self._db.executed_sql.append(norm)
         self._rows = []
 
         if norm.startswith("SELECT 1 FROM cards WHERE id = %s"):
@@ -449,22 +461,31 @@ class _FakeCursor:
                     return
             return
 
-        if norm.startswith("SELECT sm.body FROM source_messages sm JOIN sources s"):
-            mid, sid, cid = params
-            m = self._db.messages.get(mid)
-            s = self._db.sources.get(sid)
-            if m and s and str(m["source_id"]) == str(sid) and str(s["card_id"]) == str(cid):
-                self._rows = [(m["body"],)]
+        if norm.startswith("SELECT sm.source_id, sm.id, sm.body FROM source_messages sm JOIN sources s"):
+            mids, cid = params
+            mid_set = set(mids)
+            for mid in mid_set:
+                m = self._db.messages.get(mid)
+                if m is None:
+                    continue
+                s = next(
+                    (src for src in self._db.sources.values() if str(src["id"]) == str(m["source_id"])),
+                    None,
+                )
+                if s and str(s["card_id"]) == str(cid):
+                    self._rows.append((s["id"], m["id"], m["body"]))
             return
 
         if "1 - (embedding <=> %s::vector) AS similarity" in norm:
             # Return no pre-existing DB rows in these focused unit tests.
             return
 
-        if norm.startswith("SELECT id, conflict_group_id FROM facts WHERE id = %s AND card_id = %s"):
-            f = self._db.facts.get(params[0])
-            if f and f["card_id"] == params[1]:
-                self._rows = [(f["id"], f["conflict_group_id"])]
+        if norm.startswith("SELECT id, conflict_group_id FROM facts WHERE id = ANY(%s) AND card_id = %s"):
+            fids, cid = params
+            for fid in set(fids):
+                f = self._db.facts.get(fid)
+                if f and str(f["card_id"]) == str(cid):
+                    self._rows.append((f["id"], f["conflict_group_id"]))
             return
 
         if norm.startswith("INSERT INTO facts"):
@@ -596,7 +617,12 @@ def test_failed_ingest_does_not_persist_messages_and_releases_db_during_http() -
                 },
             )
         if "generativelanguage.googleapis.com" in str(request.url):
-            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+            req_body = json.loads(request.content.decode("utf-8"))
+            count = len(req_body["requests"])
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": _basis_vec(0)} for _ in range(count)]},
+            )
         extract_attempt["n"] += 1
         if extract_attempt["n"] == 1:
             return httpx.Response(500, json={"error": {"message": "transient boom"}})
@@ -692,11 +718,16 @@ def test_same_batch_proposals_are_judged_and_committed_against_each_other() -> N
                 },
             )
         if "generativelanguage.googleapis.com" in str(request.url):
-            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+            req_body = json.loads(request.content.decode("utf-8"))
+            count = len(req_body["requests"])
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": _basis_vec(0)} for _ in range(count)]},
+            )
         body = json.loads(request.content.decode("utf-8"))
         system_msg = body["messages"][0]["content"]
         user_payload = json.loads(body["messages"][1]["content"])
-        if "extract atomic project decisions" in system_msg.lower():
+        if "extract atomic project claims" in system_msg.lower():
             msgs = user_payload["messages"]
             # Return out of chronological order to verify strict chronological sorting.
             return httpx.Response(
@@ -797,8 +828,12 @@ def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if "generativelanguage.googleapis.com" in str(request.url):
             req_body = json.loads(request.content.decode("utf-8"))
-            embed_calls.append(req_body["content"]["parts"][0]["text"])
-            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+            for item in req_body["requests"]:
+                embed_calls.append(item["content"]["parts"][0]["text"])
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": _basis_vec(0)} for _ in req_body["requests"]]},
+            )
         body = json.loads(request.content.decode("utf-8"))
         msg = json.loads(body["messages"][1]["content"])["messages"][0]
         return httpx.Response(
@@ -904,8 +939,7 @@ def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
         mock_http.close()
 
 
-def test_build_proposals_embeds_concurrently_and_preserves_chronological_order() -> None:
-    import threading
+def test_build_proposals_batches_embeddings_and_preserves_chronological_order() -> None:
     from datetime import datetime, timezone
 
     from app.ingest.service import StoredMessage
@@ -930,34 +964,28 @@ def test_build_proposals_embeds_concurrently_and_preserves_chronological_order()
     vec_by_claim["Claim 1"] = _basis_vec(0)
     vec_by_claim["Claim 5"] = _basis_vec(0)
 
-    lock = threading.Lock()
-    in_flight = 0
-    max_in_flight = 0
-    second_arrived = threading.Event()
+    embed_batch_sizes: list[int] = []
     judge_targets: list[list[str]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal in_flight, max_in_flight
         if "generativelanguage.googleapis.com" in str(request.url):
             req_body = json.loads(request.content.decode("utf-8"))
-            text = req_body["content"]["parts"][0]["text"]
-            with lock:
-                in_flight += 1
-                if in_flight > max_in_flight:
-                    max_in_flight = in_flight
-                if in_flight >= 2:
-                    second_arrived.set()
-            try:
-                second_arrived.wait(timeout=2.0)
-                return httpx.Response(200, json={"embedding": {"values": vec_by_claim[text]}})
-            finally:
-                with lock:
-                    in_flight -= 1
+            reqs = req_body["requests"]
+            embed_batch_sizes.append(len(reqs))
+            return httpx.Response(
+                200,
+                json={
+                    "embeddings": [
+                        {"values": vec_by_claim[item["content"]["parts"][0]["text"]]}
+                        for item in reqs
+                    ]
+                },
+            )
 
         body = json.loads(request.content.decode("utf-8"))
         system_msg = body["messages"][0]["content"]
         user_payload = json.loads(body["messages"][1]["content"])
-        if "extract atomic project decisions" in system_msg.lower():
+        if "extract atomic project claims" in system_msg.lower():
             # Return candidates out of chronological order.
             reversed_facts = [
                 {
@@ -1002,6 +1030,7 @@ def test_build_proposals_embeds_concurrently_and_preserves_chronological_order()
         extraction_model="extract-model",
         judgment_model="judge-model",
         embedding_dim=1536,
+        extract_batch_size=5,
     )
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as mock_http:
@@ -1024,7 +1053,7 @@ def test_build_proposals_embeds_concurrently_and_preserves_chronological_order()
             http_client=mock_http,
         )
 
-    assert 2 <= max_in_flight <= 4
+    assert embed_batch_sizes == [5, 5]
     assert [p["claim"] for p in run_1] == [f"Claim {i}" for i in range(1, 6)]
     assert [p["claim"] for p in run_2] == [f"Claim {i}" for i in range(1, 6)]
     assert run_1[4]["judgment"] == "kill"
@@ -1059,9 +1088,13 @@ def test_build_proposals_propagates_embedding_error() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if "generativelanguage.googleapis.com" in str(request.url):
             req_body = json.loads(request.content.decode("utf-8"))
-            if req_body["content"]["parts"][0]["text"] == "Claim 2":
+            texts = [item["content"]["parts"][0]["text"] for item in req_body["requests"]]
+            if "Claim 2" in texts:
                 return httpx.Response(500, json={"error": {"message": "embed failed"}})
-            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": _basis_vec(0)} for _ in texts]},
+            )
         facts = [
             {
                 "source_message_id": f"m{i}",
@@ -1109,7 +1142,12 @@ def test_commit_demotes_accepted_proposal_targeting_rejected_same_batch_proposal
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "generativelanguage.googleapis.com" in str(request.url):
-            return httpx.Response(200, json={"embedding": {"values": _basis_vec(0)}})
+            req_body = json.loads(request.content.decode("utf-8"))
+            count = len(req_body["requests"])
+            return httpx.Response(
+                200,
+                json={"embeddings": [{"values": _basis_vec(0)} for _ in range(count)]},
+            )
         body = json.loads(request.content.decode("utf-8"))
         msg = json.loads(body["messages"][1]["content"])["messages"][0]
         return httpx.Response(
@@ -1265,7 +1303,18 @@ def test_build_proposals_promotes_db_orphan_and_tracks_usage_out() -> None:
             CandidateFact("m2", "Challenge B", "cache", "@dev", "2026-02-02", "Conflict with option B.", 0, 23, True),
         ]
 
-    def fake_judge(*, claim, author, date, candidates, api_key, model, usage_out=None):
+    def fake_judge(
+        *,
+        claim,
+        author,
+        date,
+        candidates,
+        api_key,
+        model,
+        evidence_quote="",
+        message_kind="raw",
+        usage_out=None,
+    ):
         if usage_out is not None:
             usage_out["prompt_tokens"] = 30
             usage_out["completion_tokens"] = 10
@@ -1361,7 +1410,17 @@ def test_build_proposals_promotes_overlay_orphan_when_db_conflict_member_killed(
             CandidateFact("m3", "Check C", "cache", "@dev", "2026-02-03", "Check overlay member.", 0, 21, True),
         ]
 
-    def fake_judge(*, claim, author, date, candidates, api_key, model):
+    def fake_judge(
+        *,
+        claim,
+        author,
+        date,
+        candidates,
+        api_key,
+        model,
+        evidence_quote="",
+        message_kind="raw",
+    ):
         if claim == "Option C":
             return JudgmentResult(judgment="conflict", target_fact_id="db-a", reason="Conflicts with A.")
         if claim == "Kill A":
@@ -1446,3 +1505,580 @@ def test_db_connection_supports_override_signatures_and_direct_returns() -> None
     with _db_connection(req4) as conn:
         assert conn is sentinel
     assert seen_req_direct == [req4]
+
+
+def test_embed_claims_batches_via_embed_texts_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.ingest import workflow
+
+    calls: list[list[str]] = []
+
+    def fake_embed_texts(
+        texts: list[str],
+        *,
+        api_key: str,
+        model: str,
+        output_dimensionality: int,
+        client=None,
+    ) -> list[list[float]]:
+        calls.append(list(texts))
+        return [_basis_vec(idx, dim=output_dimensionality) for idx in range(len(texts))]
+
+    monkeypatch.setattr(workflow, "embed_texts", fake_embed_texts)
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=8,
+    )
+    vectors = workflow.embed_claims(["first", "second", "third"], settings=settings)
+
+    assert calls == [["first", "second", "third"]]
+    assert vectors == [_basis_vec(0, dim=8), _basis_vec(1, dim=8), _basis_vec(2, dim=8)]
+
+
+def test_build_proposals_judges_independent_components_in_parallel() -> None:
+    import threading
+    from datetime import datetime, timezone
+
+    from app.extract.client import CandidateFact
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import _embedding_cache, build_proposals
+    from app.judge.engine import JudgmentResult
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id="m1",
+            source_id=source_id,
+            external_message_id="issue:1",
+            author="@dev",
+            posted_at=datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc),
+            body="Topic A.",
+        ),
+        StoredMessage(
+            id="m2",
+            source_id=source_id,
+            external_message_id="comment:2",
+            author="@dev",
+            posted_at=datetime(2026, 2, 2, 10, 0, tzinfo=timezone.utc),
+            body="Topic B.",
+        ),
+    ]
+    barrier = threading.Barrier(2, timeout=2.0)
+    lock = threading.Lock()
+    in_flight = 0
+    max_in_flight = 0
+    vec_map = {"Claim A": _basis_vec(0), "Claim B": _basis_vec(1)}
+
+    def fake_extract(msgs, *, api_key, model, usage_out=None):
+        return [
+            CandidateFact("m1", "Claim A", "auth", "@dev", "2026-02-01", "Topic A.", 0, 8, True),
+            CandidateFact("m2", "Claim B", "billing", "@dev", "2026-02-02", "Topic B.", 0, 8, True),
+        ]
+
+    def fake_judge(
+        *,
+        claim,
+        author,
+        date,
+        candidates,
+        api_key,
+        model,
+        evidence_quote="",
+        message_kind="raw",
+        usage_out=None,
+    ):
+        nonlocal in_flight, max_in_flight
+        with lock:
+            in_flight += 1
+            max_in_flight = max(max_in_flight, in_flight)
+        try:
+            barrier.wait()
+            if usage_out is not None:
+                usage_out["prompt_tokens"] = 10
+                usage_out["completion_tokens"] = 5
+            return JudgmentResult(judgment="unrelated", target_fact_id=None, reason=claim)
+        finally:
+            with lock:
+                in_flight -= 1
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+    usage: dict[str, int] = {}
+    proposals = build_proposals(
+        None,
+        card_id=card_id,
+        source_id=source_id,
+        source_label="Thread",
+        new_messages=messages,
+        settings=settings,
+        usage_out=usage,
+        find_neighbors=lambda _vec: [],
+        extract_fn=fake_extract,
+        embed_fn=lambda text, **_: vec_map[text],
+        judge_fn=fake_judge,
+        min_chat_interval_s=0.0,
+    )
+
+    assert max_in_flight == 2
+    assert [p["claim"] for p in proposals] == ["Claim A", "Claim B"]
+    assert usage == {"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30}
+
+
+def test_build_proposals_judges_sequentially_when_paced() -> None:
+    import threading
+    import time
+    from datetime import datetime, timezone
+
+    from app.extract.client import CandidateFact
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import _embedding_cache, build_proposals
+    from app.judge.engine import JudgmentResult
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id="m1",
+            source_id=source_id,
+            external_message_id="issue:1",
+            author="@dev",
+            posted_at=datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc),
+            body="Topic A.",
+        ),
+        StoredMessage(
+            id="m2",
+            source_id=source_id,
+            external_message_id="comment:2",
+            author="@dev",
+            posted_at=datetime(2026, 2, 2, 10, 0, tzinfo=timezone.utc),
+            body="Topic B.",
+        ),
+    ]
+    lock = threading.Lock()
+    in_flight = 0
+    max_in_flight = 0
+    seen_order: list[str] = []
+    vec_map = {"Claim A": _basis_vec(0), "Claim B": _basis_vec(1)}
+
+    def fake_extract(msgs, *, api_key, model):
+        return [
+            CandidateFact("m1", "Claim A", "auth", "@dev", "2026-02-01", "Topic A.", 0, 8, True),
+            CandidateFact("m2", "Claim B", "billing", "@dev", "2026-02-02", "Topic B.", 0, 8, True),
+        ]
+
+    def fake_judge(
+        *,
+        claim,
+        author,
+        date,
+        candidates,
+        api_key,
+        model,
+        evidence_quote="",
+        message_kind="raw",
+    ):
+        nonlocal in_flight, max_in_flight
+        with lock:
+            in_flight += 1
+            max_in_flight = max(max_in_flight, in_flight)
+            seen_order.append(claim)
+        try:
+            time.sleep(0.01)
+            return JudgmentResult(judgment="unrelated", target_fact_id=None, reason="ok")
+        finally:
+            with lock:
+                in_flight -= 1
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+    proposals = build_proposals(
+        None,
+        card_id=card_id,
+        source_id=source_id,
+        source_label="Thread",
+        new_messages=messages,
+        settings=settings,
+        find_neighbors=lambda _vec: [],
+        extract_fn=fake_extract,
+        embed_fn=lambda text, **_: vec_map[text],
+        judge_fn=fake_judge,
+        min_chat_interval_s=0.01,
+    )
+
+    assert max_in_flight == 1
+    assert seen_order == ["Claim A", "Claim B"]
+    assert [p["claim"] for p in proposals] == ["Claim A", "Claim B"]
+
+
+def test_build_proposals_keeps_dependent_candidates_chronological() -> None:
+    import threading
+    import time
+    from datetime import datetime, timezone
+
+    from app.extract.client import CandidateFact
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import _embedding_cache, build_proposals
+    from app.judge.engine import JudgmentResult
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id="m1",
+            source_id=source_id,
+            external_message_id="issue:1",
+            author="@dev",
+            posted_at=datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc),
+            body="Use Redis.",
+        ),
+        StoredMessage(
+            id="m2",
+            source_id=source_id,
+            external_message_id="comment:2",
+            author="@dev",
+            posted_at=datetime(2026, 2, 2, 10, 0, tzinfo=timezone.utc),
+            body="Switch to Memcached.",
+        ),
+    ]
+    vec_a = [1.0, 0.0] + [0.0] * 1534
+    vec_b = [0.9, 0.43588989] + [0.0] * 1534  # cos sim ~0.90 >= 0.65
+    vec_map = {"Use Redis": vec_a, "Switch to Memcached": vec_b}
+
+    lock = threading.Lock()
+    in_flight = 0
+    max_in_flight = 0
+    seen_order: list[str] = []
+
+    def fake_extract(msgs, *, api_key, model):
+        # Return reversed order to prove chronological ordering inside the component.
+        return [
+            CandidateFact("m2", "Switch to Memcached", "cache", "@dev", "2026-02-02", "Switch to Memcached.", 0, 20, True),
+            CandidateFact("m1", "Use Redis", "cache", "@dev", "2026-02-01", "Use Redis.", 0, 10, True),
+        ]
+
+    def fake_judge(
+        *,
+        claim,
+        author,
+        date,
+        candidates,
+        api_key,
+        model,
+        evidence_quote="",
+        message_kind="raw",
+    ):
+        nonlocal in_flight, max_in_flight
+        with lock:
+            in_flight += 1
+            max_in_flight = max(max_in_flight, in_flight)
+            seen_order.append(claim)
+        try:
+            time.sleep(0.01)
+            if candidates:
+                return JudgmentResult(judgment="kill", target_fact_id=candidates[0].id, reason="Replaces Redis.")
+            return JudgmentResult(judgment="unrelated", target_fact_id=None, reason="First fact.")
+        finally:
+            with lock:
+                in_flight -= 1
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+    proposals = build_proposals(
+        None,
+        card_id=card_id,
+        source_id=source_id,
+        source_label="Thread",
+        new_messages=messages,
+        settings=settings,
+        find_neighbors=lambda _vec: [],
+        extract_fn=fake_extract,
+        embed_fn=lambda text, **_: vec_map[text],
+        judge_fn=fake_judge,
+        min_chat_interval_s=0.0,
+    )
+
+    assert max_in_flight == 1
+    assert seen_order == ["Use Redis", "Switch to Memcached"]
+    assert proposals[0]["judgment"] == "unrelated"
+    assert proposals[1]["judgment"] == "kill"
+    assert proposals[1]["targetFactId"] == proposals[0]["id"]
+
+
+def test_build_proposals_passes_evidence_quote_and_derived_message_kind_to_judge() -> None:
+    from datetime import datetime, timezone
+
+    from app.extract.client import CandidateFact
+    from app.ingest.service import StoredMessage
+    from app.ingest.workflow import _embedding_cache, build_proposals
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    source_id = str(uuid4())
+    messages = [
+        StoredMessage(
+            id="m1",
+            source_id=source_id,
+            external_message_id="issue:10",
+            author="@maya",
+            posted_at=datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc),
+            body="Use Redis for caching.",
+        ),
+        StoredMessage(
+            id="m2",
+            source_id=source_id,
+            external_message_id="review_comment:20",
+            author="@dev",
+            posted_at=datetime(2026, 2, 2, 10, 0, tzinfo=timezone.utc),
+            body="Nit: consider Valkey here.",
+        ),
+    ]
+    captured_payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        payload = json.loads(body["messages"][1]["content"])
+        captured_payloads.append(payload)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "judgment": "conflict",
+                                    "target_fact_id": payload["existing_candidates"][0]["id"],
+                                    "reason": "Ambiguous scope.",
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    def fake_extract(msgs, *, api_key, model):
+        return [
+            CandidateFact("m1", "Use Redis", "cache", "@maya", "2026-02-01", "Use Redis for caching.", 0, 22, True),
+            CandidateFact("m2", "Consider Valkey", "cache", "@dev", "2026-02-02", "consider Valkey here", 5, 25, True),
+        ]
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as mock_http:
+        build_proposals(
+            None,
+            card_id=card_id,
+            source_id=source_id,
+            source_label="Thread",
+            new_messages=messages,
+            settings=settings,
+            http_client=mock_http,
+            find_neighbors=lambda _vec: [],
+            extract_fn=fake_extract,
+            embed_fn=lambda *_, **__: _basis_vec(0),
+        )
+
+    assert len(captured_payloads) == 1
+    new_fact = captured_payloads[0]["new_fact"]
+    overlay_cand = captured_payloads[0]["existing_candidates"][0]
+    assert new_fact["evidence_quote"] == "consider Valkey here"
+    assert new_fact["message_kind"] == "review_comment"
+    assert overlay_cand["evidence_quote"] == "Use Redis for caching."
+    assert overlay_cand["message_kind"] == "issue"
+
+
+def test_commit_batches_reads_and_validates_card_scope_and_orphan_promotion() -> None:
+    from datetime import date, datetime, timezone
+
+    from app.api.ingest import CommitProposal
+    from app.ingest.workflow import _embedding_cache, commit_accepted_proposals
+
+    _embedding_cache.clear()
+    card_id = uuid4()
+    other_card_id = uuid4()
+    db = _FakeDB(card_id)
+    src_id = uuid4()
+    other_src_id = uuid4()
+    msg_id = uuid4()
+    db.sources[src_id] = {
+        "id": src_id,
+        "card_id": card_id,
+        "kind": "call_note",
+        "title": "Note",
+        "author": "@maya",
+        "date": date(2026, 2, 1),
+        "url": None,
+        "body": "Decision text.",
+    }
+    db.sources[other_src_id] = {
+        "id": other_src_id,
+        "card_id": other_card_id,
+        "kind": "call_note",
+        "title": "Other",
+        "author": "@maya",
+        "date": date(2026, 2, 1),
+        "url": None,
+        "body": "Other text.",
+    }
+    db.messages[msg_id] = {
+        "id": msg_id,
+        "source_id": src_id,
+        "external_message_id": "raw:1",
+        "author": "@maya",
+        "posted_at": datetime(2026, 2, 1, tzinfo=timezone.utc),
+        "body": "Keep Redis. Drop Option A.",
+    }
+
+    old_gid = uuid4()
+    fa_id, fb_id = uuid4(), uuid4()
+    for fid, claim in ((fa_id, "Option A"), (fb_id, "Option B")):
+        db.facts[fid] = {
+            "id": fid,
+            "card_id": card_id,
+            "source_id": src_id,
+            "source_message_id": msg_id,
+            "claim": claim,
+            "lane": "cache",
+            "author": "@maya",
+            "date": date(2026, 1, 10),
+            "status": "conflict",
+            "evidence_quote": "Keep Redis.",
+            "evidence_start": 0,
+            "evidence_end": 11,
+            "evidence_verified": True,
+            "replaces_fact_id": None,
+            "conflict_group_id": old_gid,
+            "killed_by_fact_id": None,
+            "killed_at": None,
+            "killed_reason": None,
+            "killed_on_date": None,
+            "resolved_by": None,
+        }
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="groq-test",
+        gemini_api_key="gemini-test",
+        extraction_model="extract-model",
+        judgment_model="judge-model",
+        embedding_dim=1536,
+    )
+    p0_id = str(uuid4())
+    proposals = [
+        CommitProposal(
+            id=p0_id,
+            sourceId=str(src_id),
+            sourceMessageId=str(msg_id),
+            claim="Drop Option A",
+            lane="cache",
+            author="@dev",
+            date="2026-02-01",
+            evidenceQuote="Drop Option A.",
+            judgment="kill",
+            targetFactId=str(fa_id),
+            reason="Deprecated A.",
+        ),
+        CommitProposal(
+            id=str(uuid4()),
+            sourceId=str(src_id),
+            sourceMessageId=str(msg_id),
+            claim="Challenge Option B",
+            lane="cache",
+            author="@dev",
+            date="2026-02-02",
+            evidenceQuote="NOT IN BODY",
+            judgment="conflict",
+            targetFactId=str(fb_id),
+            reason="New clash with promoted B.",
+        ),
+        CommitProposal(
+            id=str(uuid4()),
+            sourceId=str(src_id),
+            sourceMessageId=str(msg_id),
+            claim="Challenge Drop A",
+            lane="cache",
+            author="@dev",
+            date="2026-02-03",
+            evidenceQuote="Keep Redis.",
+            judgment="conflict",
+            targetFactId=p0_id,
+            reason="In-batch target.",
+        ),
+    ]
+    embeddings = [_basis_vec(0), _basis_vec(1), _basis_vec(2)]
+
+    commit_accepted_proposals(
+        _FakeConn(db),
+        card_id=card_id,
+        proposals=proposals,
+        settings=settings,
+        precomputed_embeddings=embeddings,
+    )
+
+    msg_queries = [q for q in db.executed_sql if "FROM source_messages sm JOIN sources s" in q]
+    target_queries = [q for q in db.executed_sql if "SELECT id, conflict_group_id FROM facts WHERE id = ANY(%s)" in q]
+    assert len(msg_queries) == 1
+    assert len(target_queries) == 1
+
+    facts_by_claim = {f["claim"]: f for f in db.facts.values()}
+    assert db.facts[fa_id]["status"] == "dead"
+    assert db.facts[fb_id]["status"] == "conflict"
+    assert db.facts[fb_id]["conflict_group_id"] != old_gid
+    assert facts_by_claim["Challenge Option B"]["conflict_group_id"] == db.facts[fb_id]["conflict_group_id"]
+    assert facts_by_claim["Challenge Option B"]["evidence_verified"] is False
+    assert facts_by_claim["Drop Option A"]["status"] == "conflict"
+    assert facts_by_claim["Challenge Drop A"]["conflict_group_id"] == facts_by_claim["Drop Option A"]["conflict_group_id"]
+
+    # Wrong sourceId paired with valid messageId must fail validation.
+    bad_source = CommitProposal(
+        id=str(uuid4()),
+        sourceId=str(other_src_id),
+        sourceMessageId=str(msg_id),
+        claim="Bad source ref",
+        lane="cache",
+        author="@dev",
+        date="2026-02-04",
+        evidenceQuote="Keep Redis.",
+        judgment="unrelated",
+    )
+    with pytest.raises(ValueError, match="does not belong to this source and card"):
+        commit_accepted_proposals(
+            _FakeConn(db),
+            card_id=card_id,
+            proposals=[bad_source],
+            settings=settings,
+            precomputed_embeddings=[_basis_vec(3)],
+        )
