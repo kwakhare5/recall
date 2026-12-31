@@ -17,7 +17,7 @@ from app.api.serializers import (
     fetch_card_summary,
     parse_uuid,
 )
-from app.db import connect
+from app.db import connect, has_v3_schema
 
 router = APIRouter()
 
@@ -203,6 +203,46 @@ def resolve_conflict(
             """,
             (parsed_winner_id, winner_date, parsed_group_id, parsed_winner_id),
         )
+        if has_v3_schema(conn):
+            audit_rows = [
+                (
+                    parsed_winner_id,
+                    "resolved_winner",
+                    "human",
+                    json.dumps({"conflict_group_id": str(parsed_group_id)}),
+                )
+            ]
+            for row in rows:
+                if row[0] != parsed_winner_id:
+                    audit_rows.append(
+                        (
+                            row[0],
+                            "killed",
+                            "human",
+                            json.dumps(
+                                {
+                                    "killed_by_fact_id": str(parsed_winner_id),
+                                    "conflict_group_id": str(parsed_group_id),
+                                    "reason": "resolved by human",
+                                }
+                            ),
+                        )
+                    )
+            cur.execute(
+                """
+                INSERT INTO facts_audit (fact_id, card_id, event_type, actor, detail)
+                SELECT fact_id, %s, event_type, actor, detail::jsonb
+                FROM UNNEST(%s::uuid[], %s::text[], %s::text[], %s::text[])
+                    AS t(fact_id, event_type, actor, detail)
+                """,
+                (
+                    card_id,
+                    [r[0] for r in audit_rows],
+                    [r[1] for r in audit_rows],
+                    [r[2] for r in audit_rows],
+                    [r[3] for r in audit_rows],
+                ),
+            )
     conn.commit()
 
     detail = fetch_card_detail(conn, card_id)

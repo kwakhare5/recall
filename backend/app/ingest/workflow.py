@@ -13,6 +13,7 @@ import httpx
 import psycopg
 
 from app.config import Settings
+from app.db import has_v3_schema
 from app.extract.client import CandidateFact, extract_facts
 from app.formatting import format_date_label, parse_uuid
 from app.groq import accumulate_usage
@@ -27,6 +28,8 @@ from app.ingest.embedding_cache import (
     cache_key,
     embedding_cache,
     get_or_embed_claim,
+    load_embedding_from_db,
+    save_embedding_to_db,
 )
 from app.ingest.overlay import (
     _BatchEntry,
@@ -47,7 +50,12 @@ from app.judge import (
     find_candidate_facts_batch,
     judge_fact,
 )
-from app.judge.engine import BatchJudgmentItem, judge_facts_batch
+from app.judge.engine import (
+    BatchJudgmentItem,
+    judge_facts_batch,
+    should_escalate_to_frontier,
+)
+from app.judge.lookup import load_sibling_conflict_claims
 
 _MAX_EMBED_WORKERS = 4
 _MAX_JUDGE_WORKERS = 4
@@ -128,6 +136,7 @@ def build_proposals(
     embed_fn: Callable[..., list[float]] = embed_text,
     judge_fn: Callable[..., JudgmentResult] = judge_fact,
     existing_lanes: list[str] | None = None,
+    source_pr_merged: bool | None = None,
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
     min_chat_interval_s: float = 0.0,
@@ -204,6 +213,7 @@ def build_proposals(
         msg.id: (msg.posted_at, msg.external_message_id)
         for msg in new_messages
     }
+    msg_by_id = {msg.id: msg for msg in new_messages}
     msg_kind_by_id = {
         msg.id: derive_message_kind(msg.external_message_id)
         for msg in new_messages
@@ -244,6 +254,35 @@ def build_proposals(
             missing_keys.append(key)
         missing_indices_by_key[key].append(idx)
 
+    v3_schema = False
+    if conn_factory is not None:
+        with conn_factory() as check_conn:
+            v3_schema = has_v3_schema(check_conn)
+    elif conn is not None:
+        v3_schema = has_v3_schema(conn)
+
+    if missing_claims and v3_schema:
+        def _load_db_cache(read_conn: psycopg.Connection) -> None:
+            remaining_claims: list[str] = []
+            remaining_keys: list[EmbeddingCacheKey] = []
+            for key, claim in zip(missing_keys, missing_claims, strict=True):
+                db_vec = load_embedding_from_db(read_conn, key)
+                if db_vec is not None:
+                    embedding_cache.set(key, db_vec)
+                    for idx in missing_indices_by_key[key]:
+                        vectors_opt[idx] = db_vec
+                else:
+                    remaining_claims.append(claim)
+                    remaining_keys.append(key)
+            missing_claims[:] = remaining_claims
+            missing_keys[:] = remaining_keys
+
+        if conn_factory is not None:
+            with conn_factory() as read_conn:
+                _load_db_cache(read_conn)
+        elif conn is not None:
+            _load_db_cache(conn)
+
     if missing_claims:
         computed_vectors = embed_claims(
             missing_claims,
@@ -255,6 +294,15 @@ def build_proposals(
             embedding_cache.set(key, vec)
             for idx in missing_indices_by_key[key]:
                 vectors_opt[idx] = vec
+        if v3_schema:
+            if conn_factory is not None:
+                with conn_factory() as write_conn:
+                    for key, vec in zip(missing_keys, computed_vectors, strict=True):
+                        save_embedding_to_db(write_conn, key, vec)
+                    write_conn.commit()
+            elif conn is not None:
+                for key, vec in zip(missing_keys, computed_vectors, strict=True):
+                    save_embedding_to_db(conn, key, vec)
 
     vectors = [vec for vec in vectors_opt if vec is not None]
 
@@ -290,6 +338,9 @@ def build_proposals(
             )
             return {str(row[0]): int(row[1]) for row in cur.fetchall()}
 
+    query_texts = [c.claim for c in ordered_candidates]
+    query_lanes = [c.lane for c in ordered_candidates]
+
     if find_neighbors is not None:
         db_neighbors_by_idx = [find_neighbors(vec) for vec in vectors]
     elif conn_factory is not None:
@@ -300,7 +351,19 @@ def build_proposals(
                 embeddings=vectors,
                 top_k=top_k,
                 min_similarity=min_similarity,
+                embedding_model=settings.embedding_model,
+                embedding_dim=settings.embedding_dim,
+                query_texts=query_texts,
+                query_lanes=query_lanes,
+                use_hybrid_rrf=settings.enable_hybrid_rrf,
+                lane_boost=settings.rrf_lane_boost,
             )
+            if v3_schema:
+                db_neighbors_by_idx = load_sibling_conflict_claims(
+                    read_conn,
+                    card_id=str(card_id),
+                    neighbors_by_idx=db_neighbors_by_idx,
+                )
             db_group_member_counts = _load_group_counts(read_conn)
     elif conn is not None:
         db_neighbors_by_idx = find_candidate_facts_batch(
@@ -309,7 +372,19 @@ def build_proposals(
             embeddings=vectors,
             top_k=top_k,
             min_similarity=min_similarity,
+            embedding_model=settings.embedding_model,
+            embedding_dim=settings.embedding_dim,
+            query_texts=query_texts,
+            query_lanes=query_lanes,
+            use_hybrid_rrf=settings.enable_hybrid_rrf,
+            lane_boost=settings.rrf_lane_boost,
         )
+        if v3_schema:
+            db_neighbors_by_idx = load_sibling_conflict_claims(
+                conn,
+                card_id=str(card_id),
+                neighbors_by_idx=db_neighbors_by_idx,
+            )
         db_group_member_counts = _load_group_counts(conn)
     else:
         db_neighbors_by_idx = [[] for _ in vectors]
@@ -354,7 +429,49 @@ def build_proposals(
             item["targetFactId"] = target_neighbor.id
             item["targetClaim"] = target_neighbor.claim
             item["targetDateLabel"] = format_date_label(target_neighbor.date)
+        if judgment.confidence is not None:
+            item["confidence"] = judgment.confidence
         return proposal_id, parsed_date, item, target_neighbor
+
+    def _maybe_escalate(
+        candidate: CandidateFact,
+        judgment: JudgmentResult,
+        neighbors: list[NeighborFact],
+        *,
+        cand_kind: str,
+        src_msg: StoredMessage | None,
+        judge_usage: dict[str, int],
+    ) -> JudgmentResult:
+        if not settings.frontier_model or not neighbors:
+            return judgment
+        if not should_escalate_to_frontier(
+            judgment,
+            neighbors,
+            evidence_verified=candidate.evidence_verified,
+        ):
+            return judgment
+        _pace_chat()
+        return judge_fact(
+            claim=candidate.claim,
+            author=candidate.author,
+            date=candidate.date,
+            candidates=neighbors,
+            api_key=settings.frontier_api_key or settings.chat_api_key,
+            model=settings.frontier_model,
+            evidence_quote=candidate.evidence_quote,
+            message_kind=cand_kind,
+            lane=candidate.lane,
+            evidence_verified=candidate.evidence_verified,
+            author_association=src_msg.author_association if src_msg else None,
+            review_state=src_msg.review_state if src_msg else None,
+            pr_merged=source_pr_merged,
+            request_confidence=True,
+            api_url=settings.frontier_api_url or settings.chat_api_url,
+            client=http_client,
+            usage_out=judge_usage if usage_out is not None else None,
+            max_tokens=settings.chat_max_tokens,
+            reasoning_effort=settings.chat_reasoning_effort,
+        )
 
     def _judge_component(comp_indices: list[int]) -> list[tuple[int, dict[str, Any]]]:
         comp_results: list[tuple[int, dict[str, Any]]] = []
@@ -388,6 +505,7 @@ def build_proposals(
             judge_usage: dict[str, int] = {}
             try:
                 if judge_fn is judge_fact:
+                    src_msg = msg_by_id.get(candidate.source_message_id)
                     judgment = judge_fact(
                         claim=candidate.claim,
                         author=candidate.author,
@@ -397,11 +515,24 @@ def build_proposals(
                         model=settings.judgment_model,
                         evidence_quote=candidate.evidence_quote,
                         message_kind=cand_kind,
+                        lane=candidate.lane,
+                        evidence_verified=candidate.evidence_verified,
+                        author_association=src_msg.author_association if src_msg else None,
+                        review_state=src_msg.review_state if src_msg else None,
+                        pr_merged=source_pr_merged,
                         api_url=settings.chat_api_url,
                         client=http_client,
                         usage_out=judge_usage if usage_out is not None else None,
                         max_tokens=settings.chat_max_tokens,
                         reasoning_effort=settings.chat_reasoning_effort,
+                    )
+                    judgment = _maybe_escalate(
+                        candidate,
+                        judgment,
+                        neighbors,
+                        cand_kind=cand_kind,
+                        src_msg=src_msg,
+                        judge_usage=judge_usage,
                     )
                 else:
                     judge_kwargs: dict[str, Any] = {
@@ -493,6 +624,19 @@ def build_proposals(
                 candidates=db_neighbors_by_idx[idx],
                 evidence_quote=ordered_candidates[idx].evidence_quote,
                 message_kind=msg_kind_by_id.get(ordered_candidates[idx].source_message_id, "raw"),
+                lane=ordered_candidates[idx].lane,
+                evidence_verified=ordered_candidates[idx].evidence_verified,
+                author_association=(
+                    msg_by_id[ordered_candidates[idx].source_message_id].author_association
+                    if ordered_candidates[idx].source_message_id in msg_by_id
+                    else None
+                ),
+                review_state=(
+                    msg_by_id[ordered_candidates[idx].source_message_id].review_state
+                    if ordered_candidates[idx].source_message_id in msg_by_id
+                    else None
+                ),
+                pr_merged=source_pr_merged,
             )
             for idx in batch_indices
         ]
@@ -509,6 +653,17 @@ def build_proposals(
                 max_tokens=settings.chat_max_tokens,
                 reasoning_effort=settings.chat_reasoning_effort,
             )
+            judgments = [
+                _maybe_escalate(
+                    ordered_candidates[idx],
+                    judgment,
+                    db_neighbors_by_idx[idx],
+                    cand_kind=msg_kind_by_id.get(ordered_candidates[idx].source_message_id, "raw"),
+                    src_msg=msg_by_id.get(ordered_candidates[idx].source_message_id),
+                    judge_usage=batch_usage,
+                )
+                for idx, judgment in zip(batch_indices, judgments, strict=True)
+            ]
         finally:
             if usage_out is not None:
                 with usage_lock:

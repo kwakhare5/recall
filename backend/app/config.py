@@ -27,6 +27,11 @@ class Settings:
     extract_max_chunk_chars: int = 8000
     extract_context_window: int = 0
     enable_quote_repair: bool = False
+    enable_hybrid_rrf: bool = False
+    rrf_lane_boost: float = 0.0
+    frontier_model: str | None = None
+    frontier_api_key: str | None = None
+    frontier_api_url: str | None = None
     chat_max_tokens: int | None = None
     chat_reasoning_effort: str | None = None
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
@@ -80,6 +85,19 @@ def _parse_bool(name: str, default: bool = False) -> bool:
     raise RuntimeError(f"{name} must be a boolean (true/false)")
 
 
+def _parse_non_negative_float(name: str, default: str = "0.0") -> float:
+    raw = os.getenv(name, default).strip()
+    if not raw:
+        raw = default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be a number") from exc
+    if value < 0.0:
+        raise RuntimeError(f"{name} must be non-negative")
+    return value
+
+
 def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     """Load runtime configuration and fail loudly if required secrets are missing."""
     if env_file is not None and env_file.exists():
@@ -108,6 +126,11 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     extract_max_chunk_chars = _parse_positive_int("EXTRACT_MAX_CHUNK_CHARS", "8000")
     extract_context_window = _parse_non_negative_int("EXTRACT_CONTEXT_WINDOW", "0")
     enable_quote_repair = _parse_bool("ENABLE_QUOTE_REPAIR", False)
+    enable_hybrid_rrf = _parse_bool("ENABLE_HYBRID_RRF", False)
+    rrf_lane_boost = _parse_non_negative_float("RRF_LANE_BOOST", "0.0")
+    frontier_model = os.getenv("FRONTIER_MODEL", "").strip() or None
+    frontier_api_key = os.getenv("FRONTIER_API_KEY", "").strip() or None
+    frontier_api_url = os.getenv("FRONTIER_API_URL", "").strip() or None
     chat_max_tokens = _parse_positive_int("CHAT_MAX_TOKENS")
     assert embedding_dim is not None and extract_batch_size is not None and extract_max_chunk_chars is not None
 
@@ -133,6 +156,11 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         extract_max_chunk_chars=extract_max_chunk_chars,
         extract_context_window=extract_context_window,
         enable_quote_repair=enable_quote_repair,
+        enable_hybrid_rrf=enable_hybrid_rrf,
+        rrf_lane_boost=rrf_lane_boost,
+        frontier_model=frontier_model,
+        frontier_api_key=frontier_api_key,
+        frontier_api_url=frontier_api_url,
         chat_max_tokens=chat_max_tokens,
         chat_reasoning_effort=chat_reasoning_effort,
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),

@@ -342,7 +342,7 @@ def fetch_card_live(
     params: list[Any] = [card_id, statuses]
     lane_clause = ""
     if lane_filter is not None:
-        lane_clause = " AND LOWER(f.lane) = %s"
+        lane_clause = " AND f.lane = %s"
         params.append(lane_filter)
 
     with conn.cursor() as cur:

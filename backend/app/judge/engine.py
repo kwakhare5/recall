@@ -22,12 +22,15 @@ Choose exactly one judgment:
 - "unrelated": The new Fact is about a different decision or topic despite similar wording.
 
 Rules:
-- Check evidence_quote and message_kind for scope or authority differences before flagging a "kill" or "conflict".
+- Check evidence_quote, evidence_verified, lane, message_kind, author_association, review_state, pr_merged, replaces_fact_id, and sibling_conflict_claims for scope or authority differences before flagging a "kill" or "conflict".
 - When judgment is "kill", "confirm", or "conflict", target_fact_id MUST be copied verbatim from the provided candidate fact ids.
 - When judgment is "unrelated", target_fact_id MUST be null.
 - Keep reason short and plain (one sentence).
 - Respond with strict JSON matching:
   {"judgment": "kill|confirm|conflict|unrelated", "target_fact_id": "<id or null>", "reason": "..."}
+"""
+
+FRONTIER_SYSTEM_PROMPT = SYSTEM_PROMPT + """- Also include "confidence" between 0.0 and 1.0 (null only if unsure).
 """
 
 JUDGMENT_SCHEMA: dict[str, Any] = {
@@ -41,6 +44,21 @@ JUDGMENT_SCHEMA: dict[str, Any] = {
         },
         "target_fact_id": {"type": ["string", "null"]},
         "reason": {"type": "string"},
+    },
+}
+
+FRONTIER_JUDGMENT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["judgment", "target_fact_id", "reason", "confidence"],
+    "properties": {
+        "judgment": {
+            "type": "string",
+            "enum": ["kill", "confirm", "conflict", "unrelated"],
+        },
+        "target_fact_id": {"type": ["string", "null"]},
+        "reason": {"type": "string"},
+        "confidence": {"type": ["number", "null"]},
     },
 }
 
@@ -91,6 +109,7 @@ class _RawJudgment(BaseModel):
     judgment: JudgmentKind
     target_fact_id: str | None = None
     reason: str = Field(min_length=1)
+    confidence: float | None = None
 
 
 class _RawBatchJudgmentItem(BaseModel):
@@ -98,6 +117,7 @@ class _RawBatchJudgmentItem(BaseModel):
     judgment: JudgmentKind
     target_fact_id: str | None = None
     reason: str = Field(min_length=1)
+    confidence: float | None = None
 
 
 class _RawBatchJudgment(BaseModel):
@@ -113,6 +133,11 @@ class BatchJudgmentItem:
     candidates: list[NeighborFact]
     evidence_quote: str = ""
     message_kind: str = "raw"
+    lane: str = ""
+    evidence_verified: bool = True
+    author_association: str | None = None
+    review_state: str | None = None
+    pr_merged: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -120,6 +145,29 @@ class JudgmentResult:
     judgment: JudgmentKind
     target_fact_id: str | None
     reason: str
+    confidence: float | None = None
+
+
+def should_escalate_to_frontier(
+    judgment: JudgmentResult,
+    candidates: Sequence[NeighborFact],
+    *,
+    evidence_verified: bool = True,
+) -> bool:
+    """Return True when a judgment is risky enough for optional frontier-model review."""
+    if judgment.judgment == "kill":
+        return True
+    if not evidence_verified:
+        return True
+    if not candidates:
+        return False
+    target_sim: float | None = None
+    if judgment.target_fact_id is not None:
+        matched = next((c for c in candidates if c.id == judgment.target_fact_id), None)
+        if matched is not None:
+            target_sim = matched.similarity
+    sim = target_sim if target_sim is not None else max(c.similarity for c in candidates)
+    return 0.65 <= sim <= 0.82
 
 
 def _normalize_batch_item(item: BatchJudgmentItem | Mapping[str, Any]) -> BatchJudgmentItem:
@@ -133,6 +181,11 @@ def _normalize_batch_item(item: BatchJudgmentItem | Mapping[str, Any]) -> BatchJ
         candidates=list(item["candidates"]),
         evidence_quote=str(item.get("evidence_quote", "")),
         message_kind=str(item.get("message_kind", "raw")),
+        lane=str(item.get("lane", "")),
+        evidence_verified=bool(item.get("evidence_verified", True)),
+        author_association=item.get("author_association"),
+        review_state=item.get("review_state"),
+        pr_merged=item.get("pr_merged"),
     )
 
 
@@ -142,22 +195,33 @@ def _finalize_judgment(
     target_fact_id: str | None,
     reason: str,
     candidate_ids: set[str],
+    confidence: float | None = None,
 ) -> JudgmentResult:
     clean_reason = reason.strip()
+    clamped_conf = (
+        max(0.0, min(1.0, float(confidence))) if confidence is not None else None
+    )
     if judgment == "unrelated":
-        return JudgmentResult(judgment="unrelated", target_fact_id=None, reason=clean_reason)
+        return JudgmentResult(
+            judgment="unrelated",
+            target_fact_id=None,
+            reason=clean_reason,
+            confidence=clamped_conf,
+        )
 
     if target_fact_id is None or target_fact_id not in candidate_ids:
         return JudgmentResult(
             judgment="unrelated",
             target_fact_id=None,
             reason=f"Model returned an unknown target fact; kept unrelated for safety. ({clean_reason})",
+            confidence=clamped_conf,
         )
 
     return JudgmentResult(
         judgment=judgment,
         target_fact_id=target_fact_id,
         reason=clean_reason,
+        confidence=clamped_conf,
     )
 
 
@@ -169,15 +233,29 @@ def _build_item_payload(
     candidates: list[NeighborFact],
     evidence_quote: str = "",
     message_kind: str = "raw",
+    lane: str = "",
+    evidence_verified: bool = True,
+    author_association: str | None = None,
+    review_state: str | None = None,
+    pr_merged: bool | None = None,
 ) -> dict[str, Any]:
     new_fact: dict[str, Any] = {
         "claim": claim,
         "author": author,
         "date": date,
         "message_kind": message_kind,
+        "evidence_verified": evidence_verified,
     }
+    if lane and lane.strip():
+        new_fact["lane"] = lane.strip().lower()
     if evidence_quote.strip():
         new_fact["evidence_quote"] = evidence_quote
+    if author_association:
+        new_fact["author_association"] = author_association
+    if review_state:
+        new_fact["review_state"] = review_state
+    if pr_merged is not None:
+        new_fact["pr_merged"] = pr_merged
 
     existing_candidates: list[dict[str, Any]] = []
     for c in candidates:
@@ -189,10 +267,21 @@ def _build_item_payload(
             "date": c.date.isoformat(),
             "status": c.status,
             "message_kind": c.message_kind,
+            "evidence_verified": c.evidence_verified,
             "similarity": round(c.similarity, 4),
         }
         if c.evidence_quote and c.evidence_quote.strip():
             entry["evidence_quote"] = c.evidence_quote
+        if c.author_association:
+            entry["author_association"] = c.author_association
+        if c.review_state:
+            entry["review_state"] = c.review_state
+        if c.pr_merged is not None:
+            entry["pr_merged"] = c.pr_merged
+        if c.replaces_fact_id:
+            entry["replaces_fact_id"] = c.replaces_fact_id
+        if c.sibling_conflict_claims:
+            entry["sibling_conflict_claims"] = list(c.sibling_conflict_claims)
         existing_candidates.append(entry)
 
     return {
@@ -209,6 +298,11 @@ def _build_user_prompt(
     candidates: list[NeighborFact],
     evidence_quote: str = "",
     message_kind: str = "raw",
+    lane: str = "",
+    evidence_verified: bool = True,
+    author_association: str | None = None,
+    review_state: str | None = None,
+    pr_merged: bool | None = None,
 ) -> str:
     payload = _build_item_payload(
         claim=claim,
@@ -217,6 +311,11 @@ def _build_user_prompt(
         candidates=candidates,
         evidence_quote=evidence_quote,
         message_kind=message_kind,
+        lane=lane,
+        evidence_verified=evidence_verified,
+        author_association=author_association,
+        review_state=review_state,
+        pr_merged=pr_merged,
     )
     return json.dumps(payload, ensure_ascii=False)
 
@@ -231,6 +330,12 @@ def judge_fact(
     model: str | None,
     evidence_quote: str = "",
     message_kind: str = "raw",
+    lane: str = "",
+    evidence_verified: bool = True,
+    author_association: str | None = None,
+    review_state: str | None = None,
+    pr_merged: bool | None = None,
+    request_confidence: bool = False,
     api_url: str = GROQ_CHAT_URL,
     client: httpx.Client | None = None,
     usage_out: dict[str, int] | None = None,
@@ -258,18 +363,25 @@ def judge_fact(
         candidates=candidates,
         evidence_quote=evidence_quote,
         message_kind=message_kind,
+        lane=lane,
+        evidence_verified=evidence_verified,
+        author_association=author_association,
+        review_state=review_state,
+        pr_merged=pr_merged,
     )
+    sys_prompt = FRONTIER_SYSTEM_PROMPT if request_confidence else SYSTEM_PROMPT
+    schema = FRONTIER_JUDGMENT_SCHEMA if request_confidence else JUDGMENT_SCHEMA
 
     def _call() -> str:
         content, usage = groq_chat_json(
             api_key=api_key,
             model=model,
-            system_prompt=SYSTEM_PROMPT,
+            system_prompt=sys_prompt,
             user_prompt=user_prompt,
             api_url=api_url,
             max_tokens=max_tokens,
             reasoning_effort=reasoning_effort,
-            json_schema=JUDGMENT_SCHEMA,
+            json_schema=schema,
             schema_name="fact_judgment",
             client=client,
         )
@@ -287,6 +399,7 @@ def judge_fact(
         target_fact_id=parsed.target_fact_id,
         reason=parsed.reason,
         candidate_ids=candidate_ids,
+        confidence=parsed.confidence,
     )
 
 
@@ -339,6 +452,11 @@ def judge_facts_batch(
             model=model,
             evidence_quote=item.evidence_quote,
             message_kind=item.message_kind,
+            lane=item.lane,
+            evidence_verified=item.evidence_verified,
+            author_association=item.author_association,
+            review_state=item.review_state,
+            pr_merged=item.pr_merged,
             api_url=api_url,
             client=client,
             usage_out=usage_out,
@@ -360,6 +478,11 @@ def judge_facts_batch(
                     candidates=item.candidates,
                     evidence_quote=item.evidence_quote,
                     message_kind=item.message_kind,
+                    lane=item.lane,
+                    evidence_verified=item.evidence_verified,
+                    author_association=item.author_association,
+                    review_state=item.review_state,
+                    pr_merged=item.pr_merged,
                 ),
             }
             for item in active_items
@@ -394,6 +517,7 @@ def judge_facts_batch(
                 target_fact_id=raw.target_fact_id,
                 reason=raw.reason,
                 candidate_ids={c.id for c in item.candidates},
+                confidence=raw.confidence,
             )
     except (ValueError, TypeError):
         for pos in active_positions:
@@ -407,6 +531,11 @@ def judge_facts_batch(
                 model=model,
                 evidence_quote=item.evidence_quote,
                 message_kind=item.message_kind,
+                lane=item.lane,
+                evidence_verified=item.evidence_verified,
+                author_association=item.author_association,
+                review_state=item.review_state,
+                pr_merged=item.pr_merged,
                 api_url=api_url,
                 client=client,
                 usage_out=usage_out,

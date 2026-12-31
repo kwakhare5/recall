@@ -2,17 +2,19 @@ from __future__ import annotations
 
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
 import psycopg
 from psycopg.pq import TransactionStatus
 
+from app.db import has_v3_schema
 from app.judge.embeddings import format_vector
 
 DEFAULT_TOP_K = 5
 DEFAULT_SIMILARITY_THRESHOLD = 0.65
+DEFAULT_RRF_K = 60
 
 _MESSAGE_KIND_PREFIXES: tuple[tuple[str, str], ...] = (
     ("issue:", "issue"),
@@ -113,9 +115,33 @@ class NeighborFact:
     conflict_group_id: str | None
     similarity: float
     message_kind: str = "raw"
+    author_association: str | None = None
+    review_state: str | None = None
+    pr_merged: bool | None = None
+    replaces_fact_id: str | None = None
+    evidence_verified: bool = True
+    sibling_conflict_claims: tuple[str, ...] = ()
 
 
 def _row_to_neighbor(row: tuple[Any, ...]) -> NeighborFact:
+    if len(row) >= 15:
+        return NeighborFact(
+            id=str(row[0]),
+            claim=row[1],
+            lane=row[2],
+            author=row[3],
+            date=row[4],
+            status=row[5],
+            evidence_quote=row[6],
+            conflict_group_id=str(row[7]) if row[7] is not None else None,
+            similarity=float(row[8]),
+            message_kind=derive_message_kind(row[9]),
+            author_association=row[10],
+            review_state=row[11],
+            pr_merged=bool(row[12]) if row[12] is not None else None,
+            replaces_fact_id=str(row[13]) if row[13] is not None else None,
+            evidence_verified=bool(row[14]),
+        )
     return NeighborFact(
         id=str(row[0]),
         claim=row[1],
@@ -130,6 +156,155 @@ def _row_to_neighbor(row: tuple[Any, ...]) -> NeighborFact:
     )
 
 
+def rrf_fuse(
+    vec_results: list[NeighborFact],
+    fts_results: list[NeighborFact],
+    *,
+    k: int = DEFAULT_RRF_K,
+    query_lane: str | None = None,
+    lane_boost: float = 0.0,
+    top_k: int = DEFAULT_TOP_K,
+) -> list[NeighborFact]:
+    """Fuse vector-similarity and full-text ranked neighbors with Reciprocal Rank Fusion.
+
+    Applies an optional soft boost for matching lanes without ever hard-filtering lanes.
+    """
+    if top_k <= 0:
+        return []
+
+    by_id: dict[str, NeighborFact] = {}
+    scores: dict[str, float] = {}
+    norm_lane = query_lane.strip().lower() if query_lane and query_lane.strip() else None
+
+    for rank, fact in enumerate(vec_results, start=1):
+        by_id.setdefault(fact.id, fact)
+        scores[fact.id] = scores.get(fact.id, 0.0) + 1.0 / (k + rank)
+
+    for rank, fact in enumerate(fts_results, start=1):
+        by_id.setdefault(fact.id, fact)
+        scores[fact.id] = scores.get(fact.id, 0.0) + 1.0 / (k + rank)
+
+    if norm_lane and lane_boost > 0.0:
+        for fid, fact in by_id.items():
+            if fact.lane.strip().lower() == norm_lane:
+                scores[fid] += lane_boost
+
+    ranked = sorted(
+        by_id.values(),
+        key=lambda f: (scores[f.id], f.similarity),
+        reverse=True,
+    )
+    return ranked[:top_k]
+
+
+def load_sibling_conflict_claims(
+    conn: psycopg.Connection,
+    *,
+    card_id: str,
+    neighbors_by_idx: list[list[NeighborFact]],
+) -> list[list[NeighborFact]]:
+    """Attach sibling conflict claims to each conflicted neighbor in one batch query."""
+    group_ids = list(
+        {
+            n.conflict_group_id
+            for neighbors in neighbors_by_idx
+            for n in neighbors
+            if n.conflict_group_id is not None
+        }
+    )
+    if not group_ids:
+        return neighbors_by_idx
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, conflict_group_id, claim
+            FROM facts
+            WHERE card_id = %s
+              AND conflict_group_id = ANY(%s::uuid[])
+              AND status = 'conflict'
+            """,
+            (card_id, group_ids),
+        )
+        rows = cur.fetchall()
+
+    members_by_group: dict[str, list[tuple[str, str]]] = {}
+    for fact_id, group_id, claim in rows:
+        members_by_group.setdefault(str(group_id), []).append((str(fact_id), str(claim)))
+
+    enriched: list[list[NeighborFact]] = []
+    for neighbors in neighbors_by_idx:
+        out: list[NeighborFact] = []
+        for n in neighbors:
+            if n.conflict_group_id is not None and n.conflict_group_id in members_by_group:
+                siblings = tuple(
+                    claim for fid, claim in members_by_group[n.conflict_group_id] if fid != n.id
+                )
+                out.append(replace(n, sibling_conflict_claims=siblings))
+            else:
+                out.append(n)
+        enriched.append(out)
+    return enriched
+
+
+def _fts_neighbors(
+    conn: psycopg.Connection,
+    *,
+    card_id: str,
+    vec_literal: str,
+    query_text: str,
+    limit: int,
+    embedding_model: str | None = None,
+    embedding_dim: int | None = None,
+) -> list[NeighborFact]:
+    if not query_text.strip() or limit <= 0:
+        return []
+    model_filter = ""
+    params: list[Any] = [vec_literal, query_text, card_id]
+    if embedding_model and embedding_dim:
+        model_filter = " AND f.embedding_model = %s AND f.embedding_dim = %s"
+        params.extend([embedding_model, embedding_dim])
+    params.append(limit)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            WITH q AS (
+                SELECT %s::vector AS emb, plainto_tsquery('english', %s) AS tsq
+            )
+            SELECT
+                f.id,
+                f.claim,
+                f.lane,
+                f.author,
+                f.date,
+                f.status,
+                f.evidence_quote,
+                f.conflict_group_id,
+                1 - (f.embedding <=> q.emb) AS similarity,
+                sm.external_message_id,
+                sm.author_association,
+                sm.review_state,
+                s.pr_merged,
+                f.replaces_fact_id,
+                f.evidence_verified
+            FROM facts f
+            CROSS JOIN q
+            LEFT JOIN source_messages sm ON sm.id = f.source_message_id
+            LEFT JOIN sources s ON s.id = f.source_id
+            WHERE f.card_id = %s
+              AND f.status IN ('live', 'conflict')
+              AND f.embedding IS NOT NULL
+              AND f.tsv @@ q.tsq
+              {model_filter}
+            ORDER BY ts_rank_cd(f.tsv, q.tsq) DESC, (f.embedding <=> q.emb) ASC
+            LIMIT %s
+            """,
+            params,
+        )
+        rows = cur.fetchall()
+    return [_row_to_neighbor(row) for row in rows]
+
+
 def find_candidate_facts(
     conn: psycopg.Connection,
     *,
@@ -137,13 +312,85 @@ def find_candidate_facts(
     embedding: list[float],
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
+    embedding_model: str | None = None,
+    embedding_dim: int | None = None,
+    query_text: str | None = None,
+    query_lane: str | None = None,
+    use_hybrid_rrf: bool = False,
+    rrf_k: int = DEFAULT_RRF_K,
+    lane_boost: float = 0.0,
 ) -> list[NeighborFact]:
-    """Find top-k live/conflict Facts in the same Card across all Lanes by cosine similarity."""
+    """Find top-k live/conflict Facts in the same Card across all Lanes by cosine similarity (or hybrid RRF)."""
     if top_k <= 0 or not embedding:
         return []
 
+    v3 = has_v3_schema(conn)
     _apply_hnsw_guard(conn)
     vec_literal = format_vector(embedding)
+    vec_limit = max(top_k * 3, 15) if (use_hybrid_rrf and v3 and query_text) else top_k
+
+    if v3:
+        model_filter = ""
+        params: list[Any] = [vec_literal, card_id, min_similarity]
+        if embedding_model and embedding_dim:
+            model_filter = " AND f.embedding_model = %s AND f.embedding_dim = %s"
+            params.extend([embedding_model, embedding_dim])
+        params.append(vec_limit)
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                WITH q AS (SELECT %s::vector AS emb)
+                SELECT
+                    f.id,
+                    f.claim,
+                    f.lane,
+                    f.author,
+                    f.date,
+                    f.status,
+                    f.evidence_quote,
+                    f.conflict_group_id,
+                    1 - (f.embedding <=> q.emb) AS similarity,
+                    sm.external_message_id,
+                    sm.author_association,
+                    sm.review_state,
+                    s.pr_merged,
+                    f.replaces_fact_id,
+                    f.evidence_verified
+                FROM facts f
+                CROSS JOIN q
+                LEFT JOIN source_messages sm ON sm.id = f.source_message_id
+                LEFT JOIN sources s ON s.id = f.source_id
+                WHERE f.card_id = %s
+                  AND f.status IN ('live', 'conflict')
+                  AND f.embedding IS NOT NULL
+                  AND (1 - (f.embedding <=> q.emb)) >= %s
+                  {model_filter}
+                ORDER BY (f.embedding <=> q.emb) ASC
+                LIMIT %s
+                """,
+                params,
+            )
+            vec_results = [_row_to_neighbor(row) for row in cur.fetchall()]
+        if use_hybrid_rrf and query_text:
+            fts_results = _fts_neighbors(
+                conn,
+                card_id=card_id,
+                vec_literal=vec_literal,
+                query_text=query_text,
+                limit=vec_limit,
+                embedding_model=embedding_model,
+                embedding_dim=embedding_dim,
+            )
+            return rrf_fuse(
+                vec_results,
+                fts_results,
+                k=rrf_k,
+                query_lane=query_lane,
+                lane_boost=lane_boost,
+                top_k=top_k,
+            )
+        return vec_results[:top_k]
+
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -183,8 +430,15 @@ def find_candidate_facts_batch(
     embeddings: list[list[float]],
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
+    embedding_model: str | None = None,
+    embedding_dim: int | None = None,
+    query_texts: list[str] | None = None,
+    query_lanes: list[str | None] | None = None,
+    use_hybrid_rrf: bool = False,
+    rrf_k: int = DEFAULT_RRF_K,
+    lane_boost: float = 0.0,
 ) -> list[list[NeighborFact]]:
-    """Find top-k neighbors for all candidate embeddings in one UNNEST + LATERAL query."""
+    """Find top-k neighbors for all candidate embeddings in one UNNEST + LATERAL query (or hybrid RRF)."""
     if not embeddings:
         return []
 
@@ -196,9 +450,105 @@ def find_candidate_facts_batch(
     if not non_empty:
         return results
 
+    v3 = has_v3_schema(conn)
     _apply_hnsw_guard(conn)
     vec_literals = [format_vector(emb) for _, emb in non_empty]
     indices = [idx for idx, _ in non_empty]
+    hybrid_active = bool(use_hybrid_rrf and v3 and query_texts)
+    vec_limit = max(top_k * 3, 15) if hybrid_active else top_k
+
+    if v3:
+        model_filter = ""
+        params: list[Any] = [vec_literals, indices, card_id, min_similarity]
+        if embedding_model and embedding_dim:
+            model_filter = " AND f.embedding_model = %s AND f.embedding_dim = %s"
+            params.extend([embedding_model, embedding_dim])
+        params.append(vec_limit)
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                WITH queries AS (
+                    SELECT idx, vec::vector AS emb
+                    FROM UNNEST(%s::text[], %s::int[]) AS t(vec, idx)
+                )
+                SELECT
+                    q.idx,
+                    match.id,
+                    match.claim,
+                    match.lane,
+                    match.author,
+                    match.date,
+                    match.status,
+                    match.evidence_quote,
+                    match.conflict_group_id,
+                    match.similarity,
+                    match.external_message_id,
+                    match.author_association,
+                    match.review_state,
+                    match.pr_merged,
+                    match.replaces_fact_id,
+                    match.evidence_verified
+                FROM queries q
+                CROSS JOIN LATERAL (
+                    SELECT
+                        f.id,
+                        f.claim,
+                        f.lane,
+                        f.author,
+                        f.date,
+                        f.status,
+                        f.evidence_quote,
+                        f.conflict_group_id,
+                        1 - (f.embedding <=> q.emb) AS similarity,
+                        sm.external_message_id,
+                        sm.author_association,
+                        sm.review_state,
+                        s.pr_merged,
+                        f.replaces_fact_id,
+                        f.evidence_verified,
+                        (f.embedding <=> q.emb) AS distance
+                    FROM facts f
+                    LEFT JOIN source_messages sm ON sm.id = f.source_message_id
+                    LEFT JOIN sources s ON s.id = f.source_id
+                    WHERE f.card_id = %s
+                      AND f.status IN ('live', 'conflict')
+                      AND f.embedding IS NOT NULL
+                      AND (1 - (f.embedding <=> q.emb)) >= %s
+                      {model_filter}
+                    ORDER BY (f.embedding <=> q.emb) ASC
+                    LIMIT %s
+                ) match
+                ORDER BY q.idx ASC, match.distance ASC
+                """,
+                params,
+            )
+            rows = cur.fetchall()
+        for row in rows:
+            results[int(row[0])].append(_row_to_neighbor(row[1:]))
+
+        if hybrid_active and query_texts is not None:
+            vec_lit_by_idx = dict(zip(indices, vec_literals, strict=True))
+            for idx in indices:
+                q_text = query_texts[idx] if idx < len(query_texts) else ""
+                q_lane = query_lanes[idx] if query_lanes and idx < len(query_lanes) else None
+                fts_results = _fts_neighbors(
+                    conn,
+                    card_id=card_id,
+                    vec_literal=vec_lit_by_idx[idx],
+                    query_text=q_text,
+                    limit=vec_limit,
+                    embedding_model=embedding_model,
+                    embedding_dim=embedding_dim,
+                )
+                results[idx] = rrf_fuse(
+                    results[idx],
+                    fts_results,
+                    k=rrf_k,
+                    query_lane=q_lane,
+                    lane_boost=lane_boost,
+                    top_k=top_k,
+                )
+        return results
 
     with conn.cursor() as cur:
         cur.execute(

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.api.cards import get_db
 from app.api.serializers import fetch_card_detail, parse_uuid
+from app.db import has_v3_schema
 from app.http_retry import UpstreamResponseError
 from app.ingest.github import fetch_github_thread
 from app.ingest.service import (
@@ -26,7 +27,13 @@ from app.ingest.commit import (
     commit_accepted_proposals,
     validate_proposal_basics,
 )
-from app.ingest.embedding_cache import EmbeddingCacheKey, cache_key, embedding_cache
+from app.ingest.embedding_cache import (
+    EmbeddingCacheKey,
+    cache_key,
+    embedding_cache,
+    load_embedding_from_db,
+    save_embedding_to_db,
+)
 from app.ingest.workflow import build_proposals, embed_claims
 
 router = APIRouter()
@@ -131,6 +138,7 @@ class CommitProposal(BaseModel):
     judgment: Literal["kill", "confirm", "conflict", "unrelated"]
     targetFactId: str | None = None
     reason: str | None = None
+    confidence: float | None = None
     accepted: bool = True
     keepBoth: bool = False
 
@@ -250,6 +258,7 @@ def ingest_source(
             settings=settings,
             http_client=http_client,
             conn_factory=lambda: open_db(request),
+            source_pr_merged=prepared.pr_merged,
         )
     except (httpx.HTTPStatusError, httpx.RequestError, UpstreamResponseError) as exc:
         raise _upstream_http_error(exc, service="AI provider") from exc
@@ -317,6 +326,19 @@ def commit_proposals(
                 missing_indices.setdefault(key, []).append(idx)
                 missing_claims[key] = proposal.claim.strip()
 
+        v3_schema = False
+        if missing_claims:
+            with open_db(request) as read_conn:
+                v3_schema = has_v3_schema(read_conn)
+                if v3_schema:
+                    for key in list(missing_claims.keys()):
+                        db_vec = load_embedding_from_db(read_conn, key)
+                        if db_vec is not None:
+                            embedding_cache.set(key, db_vec)
+                            for idx in missing_indices[key]:
+                                precomputed_embeddings[idx] = db_vec
+                            del missing_claims[key]
+
         if missing_claims:
             keys = list(missing_claims.keys())
             try:
@@ -331,6 +353,11 @@ def commit_proposals(
                 embedding_cache.set(key, vec)
                 for idx in missing_indices[key]:
                     precomputed_embeddings[idx] = vec
+            if v3_schema:
+                with open_db(request) as write_conn:
+                    for key, vec in zip(keys, vectors, strict=True):
+                        save_embedding_to_db(write_conn, key, vec)
+                    write_conn.commit()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

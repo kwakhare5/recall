@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+import json
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -8,6 +9,7 @@ import httpx
 import psycopg
 
 from app.config import Settings
+from app.db import has_v3_schema
 from app.extract.verify import verify_evidence_span
 from app.formatting import parse_uuid
 from app.ingest.embedding_cache import get_or_embed_claim
@@ -74,7 +76,7 @@ def commit_accepted_proposals(
         message_ids.add(message_id)
         if proposal.judgment == "kill" and not proposal.keepBoth:
             has_kill = True
-        if proposal.judgment in ("kill", "conflict") and proposal.targetFactId:
+        if proposal.judgment in ("kill", "conflict", "confirm") and proposal.targetFactId:
             target_ref = proposal.targetFactId
             if target_ref not in rejected_ids and target_ref not in seen_in_batch_ids:
                 parsed_target = parse_uuid(target_ref)
@@ -86,6 +88,7 @@ def commit_accepted_proposals(
             seen_in_batch_ids.add(proposal_id)
 
     proposal_id_to_fact_id: dict[str, UUID] = {}
+    v3 = has_v3_schema(conn)
 
     with conn.cursor() as cur:
         for src_id_lock in sorted({v[0] for v in validated}, key=str):
@@ -182,8 +185,11 @@ def commit_accepted_proposals(
         insert_ev_verifieds: list[bool] = []
         insert_replaces_ids: list[UUID | None] = []
         insert_conflict_group_ids: list[UUID | None] = []
+        insert_confirms_ids: list[UUID | None] = []
+        insert_confidences: list[float | None] = []
         insert_embeddings: list[str] = []
         typed_updates: list[tuple[str, UUID, UUID | None, str | None, date | None]] = []
+        audit_rows: list[tuple[UUID, str, str, str]] = []
 
         for idx, proposal in enumerate(proposals):
             source_id, message_id, fact_date, claim, lane, author = validated[idx]
@@ -194,7 +200,7 @@ def commit_accepted_proposals(
 
             target_uuid: UUID | None = None
             target_conflict_group: UUID | None = None
-            if proposal.judgment in ("kill", "conflict") and proposal.targetFactId:
+            if proposal.judgment in ("kill", "conflict", "confirm") and proposal.targetFactId:
                 if proposal.targetFactId in rejected_ids:
                     target_uuid = None
                     target_conflict_group = None
@@ -226,6 +232,7 @@ def commit_accepted_proposals(
             fact_status = "live"
             replaces_fact_id: UUID | None = None
             conflict_group_id: UUID | None = None
+            confirms_fact_id: UUID | None = None
             kill_target = False
 
             if proposal.judgment == "kill" and not proposal.keepBoth and target_uuid is not None:
@@ -238,6 +245,17 @@ def commit_accepted_proposals(
                     _rollback_stale(conn)
                 fact_status = "conflict"
                 conflict_group_id = target_conflict_group or uuid4()
+            elif proposal.judgment == "confirm" and target_uuid is not None:
+                if target_statuses.get(target_uuid) not in ("live", "conflict"):
+                    _rollback_stale(conn)
+                confirms_fact_id = target_uuid
+
+            raw_conf = getattr(proposal, "confidence", None)
+            confidence_val = (
+                max(0.0, min(1.0, float(raw_conf)))
+                if isinstance(raw_conf, (int, float)) and not isinstance(raw_conf, bool)
+                else None
+            )
 
             new_fact_id = uuid4()
             insert_ids.append(new_fact_id)
@@ -254,7 +272,24 @@ def commit_accepted_proposals(
             insert_ev_verifieds.append(ev_verified)
             insert_replaces_ids.append(replaces_fact_id)
             insert_conflict_group_ids.append(conflict_group_id)
+            insert_confirms_ids.append(confirms_fact_id)
+            insert_confidences.append(confidence_val)
             insert_embeddings.append(format_vector(vec))
+
+            audit_rows.append(
+                (
+                    new_fact_id,
+                    "created",
+                    "ai",
+                    json.dumps(
+                        {
+                            "judgment": proposal.judgment,
+                            "target_fact_id": str(target_uuid) if target_uuid else None,
+                            "evidence_verified": ev_verified,
+                        }
+                    ),
+                )
+            )
 
             target_groups[new_fact_id] = conflict_group_id
             target_statuses[new_fact_id] = fact_status
@@ -273,6 +308,14 @@ def commit_accepted_proposals(
                     else None
                 )
                 typed_updates.append(("kill", target_uuid, new_fact_id, killed_reason, fact_date))
+                audit_rows.append(
+                    (
+                        target_uuid,
+                        "killed",
+                        "ai",
+                        json.dumps({"killed_by_fact_id": str(new_fact_id), "reason": killed_reason}),
+                    )
+                )
                 target_statuses[target_uuid] = "dead"
                 target_groups[target_uuid] = None
                 if target_conflict_group is not None:
@@ -285,106 +328,240 @@ def commit_accepted_proposals(
                             target_groups[survivor_id] = None
                             target_statuses[survivor_id] = "live"
                             typed_updates.append(("promote", survivor_id, None, None, None))
+                            audit_rows.append(
+                                (
+                                    survivor_id,
+                                    "promoted",
+                                    "ai",
+                                    json.dumps({"previous_conflict_group_id": str(target_conflict_group)}),
+                                )
+                            )
             elif (
                 fact_status == "conflict"
                 and target_uuid is not None
                 and conflict_group_id is not None
             ):
                 typed_updates.append(("conflict", target_uuid, conflict_group_id, None, None))
+                audit_rows.append(
+                    (
+                        target_uuid,
+                        "conflicted",
+                        "ai",
+                        json.dumps({"conflict_group_id": str(conflict_group_id)}),
+                    )
+                )
                 target_groups[target_uuid] = conflict_group_id
                 target_statuses[target_uuid] = "conflict"
                 group_members.setdefault(conflict_group_id, set()).add(target_uuid)
+            elif confirms_fact_id is not None:
+                typed_updates.append(("confirm", confirms_fact_id, new_fact_id, None, None))
+                audit_rows.append(
+                    (
+                        confirms_fact_id,
+                        "confirmed",
+                        "ai",
+                        json.dumps({"confirmed_by_fact_id": str(new_fact_id)}),
+                    )
+                )
 
-        cur.execute(
-            """
-            INSERT INTO facts (
-                id,
-                card_id,
-                source_id,
-                source_message_id,
-                claim,
-                lane,
-                author,
-                date,
-                status,
-                evidence_quote,
-                evidence_start,
-                evidence_end,
-                evidence_verified,
-                replaces_fact_id,
-                conflict_group_id,
-                embedding
+        if v3:
+            cur.execute(
+                """
+                INSERT INTO facts (
+                    id,
+                    card_id,
+                    source_id,
+                    source_message_id,
+                    claim,
+                    lane,
+                    author,
+                    date,
+                    status,
+                    evidence_quote,
+                    evidence_start,
+                    evidence_end,
+                    evidence_verified,
+                    replaces_fact_id,
+                    conflict_group_id,
+                    confirms_fact_id,
+                    confidence,
+                    embedding_model,
+                    embedding_dim,
+                    embedding
+                )
+                SELECT
+                    id,
+                    %s,
+                    source_id,
+                    source_message_id,
+                    claim,
+                    lane,
+                    author,
+                    fact_date,
+                    status,
+                    evidence_quote,
+                    evidence_start,
+                    evidence_end,
+                    evidence_verified,
+                    replaces_fact_id,
+                    conflict_group_id,
+                    confirms_fact_id,
+                    confidence,
+                    %s,
+                    %s,
+                    embedding::vector
+                FROM UNNEST(
+                    %s::uuid[],
+                    %s::uuid[],
+                    %s::uuid[],
+                    %s::text[],
+                    %s::text[],
+                    %s::text[],
+                    %s::date[],
+                    %s::text[],
+                    %s::text[],
+                    %s::int[],
+                    %s::int[],
+                    %s::bool[],
+                    %s::uuid[],
+                    %s::uuid[],
+                    %s::uuid[],
+                    %s::real[],
+                    %s::text[]
+                ) AS t(
+                    id,
+                    source_id,
+                    source_message_id,
+                    claim,
+                    lane,
+                    author,
+                    fact_date,
+                    status,
+                    evidence_quote,
+                    evidence_start,
+                    evidence_end,
+                    evidence_verified,
+                    replaces_fact_id,
+                    conflict_group_id,
+                    confirms_fact_id,
+                    confidence,
+                    embedding
+                )
+                """,
+                (
+                    card_id,
+                    settings.embedding_model,
+                    settings.embedding_dim,
+                    insert_ids,
+                    insert_source_ids,
+                    insert_message_ids,
+                    insert_claims,
+                    insert_lanes,
+                    insert_authors,
+                    insert_dates,
+                    insert_statuses,
+                    insert_quotes,
+                    insert_ev_starts,
+                    insert_ev_ends,
+                    insert_ev_verifieds,
+                    insert_replaces_ids,
+                    insert_conflict_group_ids,
+                    insert_confirms_ids,
+                    insert_confidences,
+                    insert_embeddings,
+                ),
             )
-            SELECT
-                id,
-                %s,
-                source_id,
-                source_message_id,
-                claim,
-                lane,
-                author,
-                fact_date,
-                status,
-                evidence_quote,
-                evidence_start,
-                evidence_end,
-                evidence_verified,
-                replaces_fact_id,
-                conflict_group_id,
-                embedding::vector
-            FROM UNNEST(
-                %s::uuid[],
-                %s::uuid[],
-                %s::uuid[],
-                %s::text[],
-                %s::text[],
-                %s::text[],
-                %s::date[],
-                %s::text[],
-                %s::text[],
-                %s::int[],
-                %s::int[],
-                %s::bool[],
-                %s::uuid[],
-                %s::uuid[],
-                %s::text[]
-            ) AS t(
-                id,
-                source_id,
-                source_message_id,
-                claim,
-                lane,
-                author,
-                fact_date,
-                status,
-                evidence_quote,
-                evidence_start,
-                evidence_end,
-                evidence_verified,
-                replaces_fact_id,
-                conflict_group_id,
-                embedding
+        else:
+            cur.execute(
+                """
+                INSERT INTO facts (
+                    id,
+                    card_id,
+                    source_id,
+                    source_message_id,
+                    claim,
+                    lane,
+                    author,
+                    date,
+                    status,
+                    evidence_quote,
+                    evidence_start,
+                    evidence_end,
+                    evidence_verified,
+                    replaces_fact_id,
+                    conflict_group_id,
+                    embedding
+                )
+                SELECT
+                    id,
+                    %s,
+                    source_id,
+                    source_message_id,
+                    claim,
+                    lane,
+                    author,
+                    fact_date,
+                    status,
+                    evidence_quote,
+                    evidence_start,
+                    evidence_end,
+                    evidence_verified,
+                    replaces_fact_id,
+                    conflict_group_id,
+                    embedding::vector
+                FROM UNNEST(
+                    %s::uuid[],
+                    %s::uuid[],
+                    %s::uuid[],
+                    %s::text[],
+                    %s::text[],
+                    %s::text[],
+                    %s::date[],
+                    %s::text[],
+                    %s::text[],
+                    %s::int[],
+                    %s::int[],
+                    %s::bool[],
+                    %s::uuid[],
+                    %s::uuid[],
+                    %s::text[]
+                ) AS t(
+                    id,
+                    source_id,
+                    source_message_id,
+                    claim,
+                    lane,
+                    author,
+                    fact_date,
+                    status,
+                    evidence_quote,
+                    evidence_start,
+                    evidence_end,
+                    evidence_verified,
+                    replaces_fact_id,
+                    conflict_group_id,
+                    embedding
+                )
+                """,
+                (
+                    card_id,
+                    insert_ids,
+                    insert_source_ids,
+                    insert_message_ids,
+                    insert_claims,
+                    insert_lanes,
+                    insert_authors,
+                    insert_dates,
+                    insert_statuses,
+                    insert_quotes,
+                    insert_ev_starts,
+                    insert_ev_ends,
+                    insert_ev_verifieds,
+                    insert_replaces_ids,
+                    insert_conflict_group_ids,
+                    insert_embeddings,
+                ),
             )
-            """,
-            (
-                card_id,
-                insert_ids,
-                insert_source_ids,
-                insert_message_ids,
-                insert_claims,
-                insert_lanes,
-                insert_authors,
-                insert_dates,
-                insert_statuses,
-                insert_quotes,
-                insert_ev_starts,
-                insert_ev_ends,
-                insert_ev_verifieds,
-                insert_replaces_ids,
-                insert_conflict_group_ids,
-                insert_embeddings,
-            ),
-        )
 
         for op, target_uuid, ref_uuid, reason, killed_on_date in typed_updates:
             if op == "kill":
@@ -429,5 +606,35 @@ def commit_accepted_proposals(
                 )
                 if cur.rowcount == 0:
                     _rollback_stale(conn)
+            elif op == "confirm" and v3:
+                cur.execute(
+                    """
+                    UPDATE facts
+                    SET confirmed_count = confirmed_count + 1,
+                        last_confirmed_at = now()
+                    WHERE id = %s
+                      AND status IN ('live', 'conflict')
+                    """,
+                    (target_uuid,),
+                )
+                if cur.rowcount == 0:
+                    _rollback_stale(conn)
+
+        if v3 and audit_rows:
+            cur.execute(
+                """
+                INSERT INTO facts_audit (fact_id, card_id, event_type, actor, detail)
+                SELECT fact_id, %s, event_type, actor, detail::jsonb
+                FROM UNNEST(%s::uuid[], %s::text[], %s::text[], %s::text[])
+                    AS t(fact_id, event_type, actor, detail)
+                """,
+                (
+                    card_id,
+                    [r[0] for r in audit_rows],
+                    [r[1] for r in audit_rows],
+                    [r[2] for r in audit_rows],
+                    [r[3] for r in audit_rows],
+                ),
+            )
 
     conn.commit()
