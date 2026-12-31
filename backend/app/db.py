@@ -28,6 +28,14 @@ def has_v3_schema(conn: psycopg.Connection) -> bool:
     return row is not None and row[0] is True
 
 
+def has_v4_schema(conn: psycopg.Connection) -> bool:
+    """Return True when migration 0004 objects are visible in the current transaction."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.ingest_runs') IS NOT NULL")
+        row = cur.fetchone()
+    return row is not None and row[0] is True
+
+
 def create_pool(
     database_url: str,
     *,
