@@ -23,6 +23,7 @@ class Settings:
     judgment_model: str | None = None
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 1536
+    extract_batch_size: int = 2
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
 
     @property
@@ -65,6 +66,14 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     if embedding_dim <= 0:
         raise RuntimeError("EMBEDDING_DIM must be positive")
 
+    raw_extract_batch_size = os.getenv("EXTRACTION_BATCH_SIZE", "2").strip()
+    try:
+        extract_batch_size = int(raw_extract_batch_size)
+    except ValueError as exc:
+        raise RuntimeError("EXTRACTION_BATCH_SIZE must be an integer") from exc
+    if extract_batch_size <= 0:
+        raise RuntimeError("EXTRACTION_BATCH_SIZE must be positive")
+
     chat_api_url = os.getenv("CHAT_API_URL", "").strip() or GROQ_CHAT_URL
     github_token = os.getenv("GITHUB_TOKEN", "").strip() or None
     extraction_model = os.getenv("EXTRACTION_MODEL", "").strip() or None
@@ -82,5 +91,6 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         judgment_model=judgment_model,
         embedding_model=embedding_model,
         embedding_dim=embedding_dim,
+        extract_batch_size=extract_batch_size,
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
     )
