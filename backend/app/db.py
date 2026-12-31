@@ -36,6 +36,7 @@ def create_pool(
         max_size=max_size,
         timeout=timeout,
         open=open,
+        check=ConnectionPool.check_connection,
         kwargs={
             "prepare_threshold": None,
             "connect_timeout": connect_timeout,

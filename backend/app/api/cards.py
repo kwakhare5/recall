@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Iterator
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 
@@ -73,11 +75,26 @@ def create_card(
     return card
 
 
+def _etag_json_response(request: Request, payload: dict[str, Any]) -> Response:
+    body = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
+    etag = f'"{hashlib.sha256(body).hexdigest()}"'
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match:
+        candidates = [token.strip() for token in if_none_match.split(",")]
+        if etag in candidates or f"W/{etag}" in candidates or "*" in candidates:
+            return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
+
+
 @router.get("/cards/{card_id}")
 def get_card(
     card_id: str,
+    request: Request,
     conn: psycopg.Connection = Depends(get_db),
-) -> dict[str, Any]:
+) -> Response:
     parsed_id = parse_uuid(card_id)
     if parsed_id is None:
         raise HTTPException(status_code=404, detail="Card not found")
@@ -85,16 +102,17 @@ def get_card(
     detail = fetch_card_detail(conn, parsed_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="Card not found")
-    return detail
+    return _etag_json_response(request, detail)
 
 
 @router.get("/cards/{card_id}/live")
 def get_card_live(
     card_id: str,
+    request: Request,
     lane: str | None = None,
     include_dead: bool = False,
     conn: psycopg.Connection = Depends(get_db),
-) -> dict[str, Any]:
+) -> Response:
     parsed_id = parse_uuid(card_id)
     if parsed_id is None:
         raise HTTPException(status_code=404, detail="Card not found")
@@ -102,7 +120,7 @@ def get_card_live(
     payload = fetch_card_live(conn, parsed_id, lane=lane, include_dead=include_dead)
     if payload is None:
         raise HTTPException(status_code=404, detail="Card not found")
-    return payload
+    return _etag_json_response(request, payload)
 
 
 @router.post("/conflicts/{group_id}/resolve")

@@ -590,6 +590,26 @@ class _FakeCursor:
             ]
             return
 
+        if "FROM facts f LEFT JOIN source_messages sm" in norm and "WHERE f.card_id = %s" in norm:
+            for f in self._db.facts.values():
+                if f["card_id"] != params[0]:
+                    continue
+                m = self._db.messages.get(f["source_message_id"])
+                self._rows.append(
+                    (
+                        f["id"], f["card_id"], f["source_id"], f["claim"], f["lane"], f["author"],
+                        f["date"], f["status"], f["evidence_quote"], f["evidence_verified"],
+                        f["replaces_fact_id"], f["killed_by_fact_id"], f["killed_at"],
+                        f["resolved_by"], f["conflict_group_id"], f["killed_reason"], f["killed_on_date"],
+                        f["evidence_start"], f["evidence_end"],
+                        m["body"] if m else None,
+                        m["author"] if m else None,
+                        m["posted_at"] if m else None,
+                        m["external_message_id"] if m else None,
+                    )
+                )
+            return
+
         if "killed_reason, killed_on_date FROM facts WHERE card_id = %s" in norm:
             self._rows = [
                 (

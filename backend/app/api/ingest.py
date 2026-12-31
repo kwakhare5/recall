@@ -20,21 +20,19 @@ from app.ingest.service import (
     prepare_github_ingest,
     prepare_raw_text_ingest,
 )
-from app.ingest.workflow import (
+from app.ingest.commit import (
     StaleTargetError,
-    build_proposals,
-    cache_key,
     commit_accepted_proposals,
-    embed_claims,
-    embedding_cache,
     validate_proposal_basics,
 )
+from app.ingest.embedding_cache import EmbeddingCacheKey, cache_key, embedding_cache
+from app.ingest.workflow import build_proposals, embed_claims
 
 router = APIRouter()
 
 
-def get_http_client() -> httpx.Client | None:
-    return None
+def get_http_client(request: Request) -> httpx.Client | None:
+    return getattr(request.app.state, "http_client", None)
 
 
 @contextmanager
@@ -307,10 +305,10 @@ def commit_proposals(
             validate_proposal_basics(proposal)
 
         precomputed_embeddings: list[list[float]] = [[] for _ in accepted]
-        missing_indices: dict[tuple[str, str, str, int], list[int]] = {}
-        missing_claims: dict[tuple[str, str, str, int], str] = {}
+        missing_indices: dict[EmbeddingCacheKey, list[int]] = {}
+        missing_claims: dict[EmbeddingCacheKey, str] = {}
         for idx, proposal in enumerate(accepted):
-            key = cache_key(parsed_card_id, proposal.claim, settings)
+            key = cache_key(proposal.claim, settings)
             cached = embedding_cache.get(key)
             if cached is not None:
                 precomputed_embeddings[idx] = cached

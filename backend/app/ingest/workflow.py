@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import threading
 import time
-from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
@@ -14,100 +12,53 @@ from uuid import UUID, uuid4
 import httpx
 import psycopg
 
-from app.formatting import format_date_label, parse_uuid
 from app.config import Settings
 from app.extract.client import CandidateFact, extract_facts
-from app.extract.verify import verify_evidence_span
+from app.formatting import format_date_label, parse_uuid
 from app.groq import accumulate_usage
+from app.ingest.commit import (
+    StaleTargetError,
+    _promote_orphan_conflict_member,
+    commit_accepted_proposals,
+    validate_proposal_basics,
+)
+from app.ingest.embedding_cache import (
+    EmbeddingCache,
+    EmbeddingCacheKey,
+    cache_key,
+    embedding_cache,
+    get_or_embed_claim,
+)
+from app.ingest.overlay import (
+    _BatchEntry,
+    _merge_neighbors,
+    _partition_components,
+    _promote_orphan_in_state,
+)
 from app.ingest.service import StoredMessage
 from app.judge import (
     DEFAULT_SIMILARITY_THRESHOLD,
     DEFAULT_TOP_K,
     JudgmentResult,
     NeighborFact,
-    cosine_similarity,
     derive_message_kind,
     embed_text,
     embed_texts,
     find_candidate_facts,
-    format_vector,
     judge_fact,
 )
 
-class StaleTargetError(RuntimeError):
-    """Raised when a commit targets a fact that is no longer live or conflicting."""
-
-
-EmbeddingCacheKey = tuple[str, str, str, int]
 _MAX_EMBED_WORKERS = 4
 _MAX_JUDGE_WORKERS = 4
 
-
-class _EmbeddingCache:
-    """Thread-safe bounded TTL/LRU cache keyed by (card_id, claim, model, dim)."""
-
-    def __init__(self, *, max_size: int = 1024, ttl_seconds: float = 3600.0) -> None:
-        self._max_size = max_size
-        self._ttl_seconds = ttl_seconds
-        self._lock = threading.Lock()
-        self._items: OrderedDict[EmbeddingCacheKey, tuple[float, list[float]]] = OrderedDict()
-
-    def get(self, key: EmbeddingCacheKey) -> list[float] | None:
-        now = time.monotonic()
-        with self._lock:
-            entry = self._items.get(key)
-            if entry is None:
-                return None
-            expires_at, vec = entry
-            if expires_at <= now:
-                del self._items[key]
-                return None
-            self._items.move_to_end(key)
-            return list(vec)
-
-    def set(self, key: EmbeddingCacheKey, vec: list[float]) -> None:
-        expires_at = time.monotonic() + self._ttl_seconds
-        copied = list(vec)
-        with self._lock:
-            self._items[key] = (expires_at, copied)
-            self._items.move_to_end(key)
-            while len(self._items) > self._max_size:
-                self._items.popitem(last=False)
-
-    def clear(self) -> None:
-        with self._lock:
-            self._items.clear()
-
-
-_embedding_cache = _EmbeddingCache()
+# Backward-compat alias for callers/tests importing private names from app.ingest.workflow.
+_embedding_cache = embedding_cache
 
 
 def _cache_key(card_id: UUID | str, claim: str, settings: Settings) -> EmbeddingCacheKey:
-    normalized = " ".join(claim.strip().lower().split())
-    return (str(card_id), normalized, settings.embedding_model, settings.embedding_dim)
-
-
-def get_or_embed_claim(
-    *,
-    card_id: UUID | str,
-    claim: str,
-    settings: Settings,
-    http_client: httpx.Client | None = None,
-) -> list[float]:
-    """Return a cached embedding for (card_id, claim, model, dim) or compute and cache it."""
-    key = _cache_key(card_id, claim, settings)
-    cached = _embedding_cache.get(key)
-    if cached is not None:
-        return cached
-    vec = embed_text(
-        claim,
-        api_key=settings.gemini_api_key,
-        model=settings.embedding_model,
-        output_dimensionality=settings.embedding_dim,
-        client=http_client,
-    )
-    _embedding_cache.set(key, vec)
-    return vec
+    """Backward-compat wrapper; card_id is ignored because cache keys are global."""
+    del card_id
+    return cache_key(claim, settings)
 
 
 def _parse_fact_date(raw: str) -> date:
@@ -115,178 +66,6 @@ def _parse_fact_date(raw: str) -> date:
         return date.fromisoformat(raw.strip())
     except ValueError:
         return date.today()
-
-
-@dataclass
-class _BatchEntry:
-    id: str
-    claim: str
-    lane: str
-    author: str
-    date: date
-    status: str
-    evidence_quote: str
-    conflict_group_id: str | None
-    embedding: list[float]
-    message_kind: str = "raw"
-
-
-def _merge_neighbors(
-    db_neighbors: list[NeighborFact],
-    batch_overlay: list[_BatchEntry],
-    embedding: list[float],
-    *,
-    killed_db_ids: set[str],
-    promoted_db_ids: set[str] | None = None,
-    top_k: int = DEFAULT_TOP_K,
-    min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
-) -> list[NeighborFact]:
-    promoted = promoted_db_ids or set()
-    merged: list[NeighborFact] = []
-    for n in db_neighbors:
-        if n.id in killed_db_ids:
-            continue
-        if n.id in promoted:
-            merged.append(replace(n, status="live", conflict_group_id=None))
-        else:
-            merged.append(n)
-    for entry in batch_overlay:
-        if entry.status not in ("live", "conflict"):
-            continue
-        sim = cosine_similarity(embedding, entry.embedding)
-        if sim >= min_similarity:
-            merged.append(
-                NeighborFact(
-                    id=entry.id,
-                    claim=entry.claim,
-                    lane=entry.lane,
-                    author=entry.author,
-                    date=entry.date,
-                    status=entry.status,
-                    evidence_quote=entry.evidence_quote,
-                    conflict_group_id=entry.conflict_group_id,
-                    similarity=sim,
-                    message_kind=entry.message_kind,
-                )
-            )
-    merged.sort(key=lambda n: n.similarity, reverse=True)
-    return merged[:top_k]
-
-
-embedding_cache = _embedding_cache
-
-
-def cache_key(card_id: UUID | str, claim: str, settings: Settings) -> EmbeddingCacheKey:
-    return _cache_key(card_id, claim, settings)
-
-
-def _promote_orphan_in_state(
-    batch_overlay: list[_BatchEntry],
-    db_neighbors: list[NeighborFact],
-    group_id: str,
-    *,
-    killed_db_ids: set[str],
-    promoted_db_ids: set[str],
-    db_group_member_counts: dict[str, int] | None = None,
-) -> None:
-    overlay_survivors = [
-        e for e in batch_overlay if e.conflict_group_id == group_id and e.status != "dead"
-    ]
-    if db_group_member_counts is not None and group_id in db_group_member_counts:
-        killed_in_group = sum(
-            1
-            for n in db_neighbors
-            if n.conflict_group_id == group_id and n.id in killed_db_ids
-        )
-        promoted_in_group = sum(
-            1
-            for n in db_neighbors
-            if n.conflict_group_id == group_id and n.id in promoted_db_ids
-        )
-        remaining_db = max(
-            0, db_group_member_counts[group_id] - killed_in_group - promoted_in_group
-        )
-        if len(overlay_survivors) + remaining_db == 1:
-            if overlay_survivors:
-                overlay_survivors[0].status = "live"
-                overlay_survivors[0].conflict_group_id = None
-            else:
-                for n in db_neighbors:
-                    if (
-                        n.conflict_group_id == group_id
-                        and n.id not in killed_db_ids
-                        and n.id not in promoted_db_ids
-                        and n.status != "dead"
-                    ):
-                        promoted_db_ids.add(n.id)
-                        break
-        return
-
-    db_survivors = [
-        n
-        for n in db_neighbors
-        if n.conflict_group_id == group_id
-        and n.id not in killed_db_ids
-        and n.id not in promoted_db_ids
-        and n.status != "dead"
-    ]
-    if len(overlay_survivors) + len(db_survivors) == 1:
-        if overlay_survivors:
-            overlay_survivors[0].status = "live"
-            overlay_survivors[0].conflict_group_id = None
-        else:
-            promoted_db_ids.add(db_survivors[0].id)
-
-
-def _partition_components(
-    vectors: list[list[float]],
-    min_similarity: float,
-    db_neighbors_by_idx: list[list[NeighborFact]] | None = None,
-) -> list[list[int]]:
-    """Group candidate indices into connected components by similarity and shared DB neighbors/groups."""
-    n = len(vectors)
-    parent = list(range(n))
-
-    def _find(x: int) -> int:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    def _union(a: int, b: int) -> None:
-        ra, rb = _find(a), _find(b)
-        if ra != rb:
-            if ra < rb:
-                parent[rb] = ra
-            else:
-                parent[ra] = rb
-
-    for i in range(n):
-        for j in range(i + 1, n):
-            if cosine_similarity(vectors[i], vectors[j]) >= min_similarity:
-                _union(i, j)
-
-    if db_neighbors_by_idx is not None:
-        owner_by_db_id: dict[str, int] = {}
-        owner_by_group: dict[str, int] = {}
-        for i, neighbors in enumerate(db_neighbors_by_idx):
-            for neighbor in neighbors:
-                prev = owner_by_db_id.get(neighbor.id)
-                if prev is not None:
-                    _union(prev, i)
-                else:
-                    owner_by_db_id[neighbor.id] = i
-                if neighbor.conflict_group_id is not None:
-                    prev_group = owner_by_group.get(neighbor.conflict_group_id)
-                    if prev_group is not None:
-                        _union(prev_group, i)
-                    else:
-                        owner_by_group[neighbor.conflict_group_id] = i
-
-    groups: dict[int, list[int]] = {}
-    for i in range(n):
-        groups.setdefault(_find(i), []).append(i)
-    return list(groups.values())
 
 
 def embed_claims(
@@ -329,24 +108,6 @@ def embed_claims(
         return [_embed_one(claims[0])]
     with ThreadPoolExecutor(max_workers=min(_MAX_EMBED_WORKERS, len(claims))) as executor:
         return list(executor.map(_embed_one, claims))
-
-
-def validate_proposal_basics(proposal: Any) -> tuple[UUID, UUID, date, str, str, str]:
-    """Validate and normalize proposal references and required text fields."""
-    source_id = parse_uuid(proposal.sourceId)
-    message_id = parse_uuid(proposal.sourceMessageId)
-    if source_id is None or message_id is None:
-        raise ValueError("Invalid sourceId or sourceMessageId")
-    try:
-        fact_date = date.fromisoformat(proposal.date.strip())
-    except ValueError as exc:
-        raise ValueError(f"Invalid ISO date: {proposal.date}") from exc
-    claim = proposal.claim.strip()
-    lane = proposal.lane.strip().lower()
-    author = proposal.author.strip()
-    if not claim or not lane or not author:
-        raise ValueError("claim, lane, and author are required")
-    return source_id, message_id, fact_date, claim, lane, author
 
 
 def build_proposals(
@@ -442,7 +203,7 @@ def build_proposals(
         embed_fn=embed_fn,
     )
     for candidate, vec in zip(ordered_candidates, vectors, strict=True):
-        _embedding_cache.set(_cache_key(card_id, candidate.claim, settings), vec)
+        embedding_cache.set(cache_key(candidate.claim, settings), vec)
 
     # Fetch DB neighbors and full conflict-group counts in one short DB scope before any judge LLM call.
     db_group_member_counts: dict[str, int] = {}
@@ -673,259 +434,22 @@ def build_proposals(
     return [proposals_by_idx[i] for i in range(len(ordered_candidates))]
 
 
-def _promote_orphan_conflict_member(cur: psycopg.Cursor[Any], group_id: UUID) -> UUID | None:
-    cur.execute(
-        """
-        SELECT id
-        FROM facts
-        WHERE conflict_group_id = %s
-          AND status <> 'dead'
-        """,
-        (group_id,),
-    )
-    survivors = cur.fetchall()
-    if len(survivors) == 1:
-        survivor_id: UUID = survivors[0][0]
-        cur.execute(
-            """
-            UPDATE facts
-            SET status = 'live',
-                conflict_group_id = NULL
-            WHERE id = %s
-            """,
-            (survivor_id,),
-        )
-        return survivor_id
-    return None
-
-
-def commit_accepted_proposals(
-    conn: psycopg.Connection,
-    *,
-    card_id: UUID,
-    proposals: list[Any],
-    settings: Settings,
-    http_client: httpx.Client | None = None,
-    precomputed_embeddings: list[list[float]] | None = None,
-    rejected_proposal_ids: set[str] | None = None,
-) -> None:
-    """Persist accepted proposals with server-side verbatim span verification.
-
-    Raises ValueError on invalid proposal references or fields.
-    """
-    if precomputed_embeddings is not None and len(precomputed_embeddings) != len(proposals):
-        raise ValueError("precomputed_embeddings length must match proposals length")
-    if not proposals:
-        return
-
-    validated = [validate_proposal_basics(proposal) for proposal in proposals]
-    rejected_ids = rejected_proposal_ids or set()
-    seen_in_batch_ids: set[str] = set()
-    db_target_uuids: set[UUID] = set()
-    message_ids: set[UUID] = set()
-
-    for idx, proposal in enumerate(proposals):
-        _source_id, message_id, *_ = validated[idx]
-        message_ids.add(message_id)
-        if proposal.judgment in ("kill", "conflict") and proposal.targetFactId:
-            target_ref = proposal.targetFactId
-            if target_ref not in rejected_ids and target_ref not in seen_in_batch_ids:
-                parsed_target = parse_uuid(target_ref)
-                if parsed_target is None:
-                    raise ValueError("Invalid targetFactId")
-                db_target_uuids.add(parsed_target)
-        proposal_id = getattr(proposal, "id", None)
-        if proposal_id:
-            seen_in_batch_ids.add(proposal_id)
-
-    proposal_id_to_fact_id: dict[str, UUID] = {}
-
-    with conn.cursor() as cur:
-        msg_bodies: dict[tuple[UUID, UUID], str] = {}
-        if message_ids:
-            cur.execute(
-                """
-                SELECT sm.source_id, sm.id, sm.body
-                FROM source_messages sm
-                JOIN sources s ON s.id = sm.source_id
-                WHERE sm.id = ANY(%s)
-                  AND s.card_id = %s
-                """,
-                (list(message_ids), card_id),
-            )
-            for src_id, msg_id, body in cur.fetchall():
-                msg_bodies[(src_id, msg_id)] = body
-
-        target_groups: dict[UUID, UUID | None] = {}
-        target_statuses: dict[UUID, str] = {}
-        if db_target_uuids:
-            cur.execute(
-                """
-                SELECT id, conflict_group_id, status
-                FROM facts
-                WHERE id = ANY(%s)
-                  AND card_id = %s
-                FOR UPDATE
-                """,
-                (list(db_target_uuids), card_id),
-            )
-            for fact_id, group_id, fact_status_db in cur.fetchall():
-                target_groups[fact_id] = group_id
-                target_statuses[fact_id] = fact_status_db
-
-        for source_id, message_id, *_ in validated:
-            if (source_id, message_id) not in msg_bodies:
-                raise ValueError("sourceMessageId does not belong to this source and card")
-        for parsed_target in db_target_uuids:
-            if parsed_target not in target_groups:
-                raise ValueError("targetFactId does not belong to this card")
-            if target_statuses[parsed_target] not in ("live", "conflict"):
-                raise StaleTargetError(
-                    "A target fact was already changed or killed. Refresh the card and try again."
-                )
-
-        for idx, proposal in enumerate(proposals):
-            source_id, message_id, fact_date, claim, lane, author = validated[idx]
-            ev_start, ev_end, ev_verified = verify_evidence_span(
-                msg_bodies[(source_id, message_id)],
-                proposal.evidenceQuote,
-            )
-
-            target_uuid: UUID | None = None
-            target_conflict_group: UUID | None = None
-            if proposal.judgment in ("kill", "conflict") and proposal.targetFactId:
-                if proposal.targetFactId in rejected_ids:
-                    target_uuid = None
-                    target_conflict_group = None
-                else:
-                    if proposal.targetFactId in proposal_id_to_fact_id:
-                        parsed_target = proposal_id_to_fact_id[proposal.targetFactId]
-                    else:
-                        parsed_target = parse_uuid(proposal.targetFactId)
-                    if parsed_target is None:
-                        raise ValueError("Invalid targetFactId")
-                    if parsed_target not in target_groups:
-                        raise ValueError("targetFactId does not belong to this card")
-                    target_uuid = parsed_target
-                    target_conflict_group = target_groups[parsed_target]
-
-            if precomputed_embeddings is not None:
-                vec = precomputed_embeddings[idx]
-            else:
-                vec = get_or_embed_claim(
-                    card_id=card_id,
-                    claim=claim,
-                    settings=settings,
-                    http_client=http_client,
-                )
-
-            fact_status = "live"
-            replaces_fact_id: UUID | None = None
-            conflict_group_id: UUID | None = None
-            kill_target = False
-
-            if proposal.judgment == "kill" and not proposal.keepBoth and target_uuid is not None:
-                replaces_fact_id = target_uuid
-                kill_target = True
-            elif proposal.judgment == "conflict" and target_uuid is not None:
-                fact_status = "conflict"
-                conflict_group_id = target_conflict_group or uuid4()
-
-            cur.execute(
-                """
-                INSERT INTO facts (
-                    card_id,
-                    source_id,
-                    source_message_id,
-                    claim,
-                    lane,
-                    author,
-                    date,
-                    status,
-                    evidence_quote,
-                    evidence_start,
-                    evidence_end,
-                    evidence_verified,
-                    replaces_fact_id,
-                    conflict_group_id,
-                    embedding
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::vector)
-                RETURNING id
-                """,
-                (
-                    card_id,
-                    source_id,
-                    message_id,
-                    claim,
-                    lane,
-                    author,
-                    fact_date,
-                    fact_status,
-                    proposal.evidenceQuote,
-                    ev_start,
-                    ev_end,
-                    ev_verified,
-                    replaces_fact_id,
-                    conflict_group_id,
-                    format_vector(vec),
-                ),
-            )
-            new_fact_id: UUID = cur.fetchone()[0]
-            target_groups[new_fact_id] = conflict_group_id
-
-            proposal_id = getattr(proposal, "id", None)
-            if proposal_id:
-                proposal_id_to_fact_id[proposal_id] = new_fact_id
-
-            if kill_target and target_uuid is not None:
-                raw_reason = getattr(proposal, "reason", None)
-                killed_reason = (
-                    raw_reason.strip()
-                    if isinstance(raw_reason, str) and raw_reason.strip()
-                    else None
-                )
-                cur.execute(
-                    """
-                    UPDATE facts
-                    SET status = 'dead',
-                        conflict_group_id = NULL,
-                        killed_by_fact_id = %s,
-                        killed_at = now(),
-                        killed_reason = %s,
-                        killed_on_date = %s,
-                        resolved_by = 'ai'
-                    WHERE id = %s
-                      AND status IN ('live', 'conflict')
-                    """,
-                    (new_fact_id, killed_reason, fact_date, target_uuid),
-                )
-                if cur.rowcount == 0:
-                    conn.rollback()
-                    raise StaleTargetError(
-                        "A target fact was already changed or killed. Refresh the card and try again."
-                    )
-                target_groups[target_uuid] = None
-                if target_conflict_group is not None:
-                    promoted_id = _promote_orphan_conflict_member(cur, target_conflict_group)
-                    if promoted_id is not None:
-                        target_groups[promoted_id] = None
-            elif fact_status == "conflict" and target_uuid is not None and conflict_group_id is not None:
-                cur.execute(
-                    """
-                    UPDATE facts
-                    SET status = 'conflict',
-                        conflict_group_id = %s
-                    WHERE id = %s
-                      AND status IN ('live', 'conflict')
-                    """,
-                    (conflict_group_id, target_uuid),
-                )
-                if cur.rowcount == 0:
-                    conn.rollback()
-                    raise StaleTargetError(
-                        "A target fact was already changed or killed. Refresh the card and try again."
-                    )
-                target_groups[target_uuid] = conflict_group_id
-
-    conn.commit()
+__all__ = [
+    "EmbeddingCache",
+    "EmbeddingCacheKey",
+    "StaleTargetError",
+    "_BatchEntry",
+    "_cache_key",
+    "_embedding_cache",
+    "_merge_neighbors",
+    "_partition_components",
+    "_promote_orphan_conflict_member",
+    "_promote_orphan_in_state",
+    "build_proposals",
+    "cache_key",
+    "commit_accepted_proposals",
+    "embed_claims",
+    "embedding_cache",
+    "get_or_embed_claim",
+    "validate_proposal_basics",
+]

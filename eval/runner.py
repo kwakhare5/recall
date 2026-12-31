@@ -25,7 +25,8 @@ from app.extract.verify import verify_evidence_span
 from app.groq import GROQ_CHAT_URL, groq_chat_json
 from app.ingest.github import parse_iso_datetime
 from app.ingest.service import StoredMessage
-from app.ingest.workflow import _cache_key, _embedding_cache, build_proposals
+from app.ingest.embedding_cache import cache_key, embedding_cache
+from app.ingest.workflow import build_proposals
 from app.judge.embeddings import cosine_similarity, embed_text
 from app.judge.engine import JudgmentResult, judge_fact
 from app.judge.lookup import (
@@ -269,8 +270,8 @@ def replay_thread_recall(
                     judgment_reason=proposal["reason"],
                 )
                 if use_default_embedder:
-                    cached_vec = _embedding_cache.get(
-                        _cache_key(card_id, proposal["claim"], settings)
+                    cached_vec = embedding_cache.get(
+                        cache_key(proposal["claim"], settings)
                     )
                     vec = (
                         cached_vec
