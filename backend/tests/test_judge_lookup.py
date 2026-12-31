@@ -13,7 +13,8 @@ from dotenv import load_dotenv
 
 from app.config import load_settings
 from app.db import connect
-from app.judge.embeddings import embed_text, format_vector
+from app.judge import embed_texts as reexported_embed_texts
+from app.judge.embeddings import embed_text, embed_texts, format_vector
 from app.judge.lookup import find_candidate_facts
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
@@ -52,11 +53,14 @@ def test_load_settings_judgment_model_fallback_and_override(monkeypatch: pytest.
 
 def test_embed_text_sends_output_dimensionality_and_validates_length() -> None:
     seen_body: dict[str, object] = {}
+    seen_url = ""
 
     def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal seen_url
+        seen_url = str(request.url)
         seen_body.update(json.loads(request.content.decode("utf-8")))
         assert request.headers.get("x-goog-api-key") == "test-key"
-        return httpx.Response(200, json={"embedding": {"values": [0.1, 0.2, 0.3, 0.4]}})
+        return httpx.Response(200, json={"embeddings": [{"values": [0.1, 0.2, 0.3, 0.4]}]})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         vec = embed_text(
@@ -70,14 +74,20 @@ def test_embed_text_sends_output_dimensionality_and_validates_length() -> None:
     expected_norm = math.sqrt(0.1**2 + 0.2**2 + 0.3**2 + 0.4**2)
     assert vec == pytest.approx([v / expected_norm for v in [0.1, 0.2, 0.3, 0.4]])
     assert math.isclose(math.sqrt(sum(v * v for v in vec)), 1.0, rel_tol=1e-9)
-    assert seen_body["outputDimensionality"] == 4
-    assert seen_body["model"] == "models/gemini-embedding-001"
-    assert "taskType" not in seen_body
+    assert seen_url == (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents"
+    )
+    requests = seen_body["requests"]
+    assert isinstance(requests, list) and len(requests) == 1
+    assert requests[0]["outputDimensionality"] == 4
+    assert requests[0]["model"] == "models/gemini-embedding-001"
+    assert requests[0]["content"] == {"parts": [{"text": "Use session cookies for auth"}]}
+    assert "taskType" not in requests[0]
 
 
 def test_embed_text_handles_zero_norm_vector_safely() -> None:
     def handler(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"embedding": {"values": [0.0, 0.0, 0.0, 0.0]}})
+        return httpx.Response(200, json={"embeddings": [{"values": [0.0, 0.0, 0.0, 0.0]}]})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         vec = embed_text(
@@ -95,7 +105,7 @@ def test_embed_text_task_type_inclusion_and_omission() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         bodies.append(json.loads(request.content.decode("utf-8")))
-        return httpx.Response(200, json={"embedding": {"values": [3.0, 4.0]}})
+        return httpx.Response(200, json={"embeddings": [{"values": [3.0, 4.0]}]})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         embed_text("a", api_key="test-key", output_dimensionality=2, client=client)
@@ -108,9 +118,9 @@ def test_embed_text_task_type_inclusion_and_omission() -> None:
             client=client,
         )
 
-    assert "taskType" not in bodies[0]
-    assert "taskType" not in bodies[1]
-    assert bodies[2]["taskType"] == "SEMANTIC_SIMILARITY"
+    assert "taskType" not in bodies[0]["requests"][0]  # type: ignore[index]
+    assert "taskType" not in bodies[1]["requests"][0]  # type: ignore[index]
+    assert bodies[2]["requests"][0]["taskType"] == "SEMANTIC_SIMILARITY"  # type: ignore[index]
 
 
 def test_embed_text_retries_429_503_and_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -128,7 +138,7 @@ def test_embed_text_retries_429_503_and_timeout(monkeypatch: pytest.MonkeyPatch)
             return httpx.Response(503)
         if calls == 3:
             raise httpx.ReadTimeout("timed out")
-        return httpx.Response(200, json={"embedding": {"values": [3.0, 4.0]}})
+        return httpx.Response(200, json={"embeddings": [{"values": [3.0, 4.0]}]})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         vec = embed_text("retry me", api_key="test-key", output_dimensionality=2, client=client)
@@ -180,7 +190,7 @@ def test_embed_text_does_not_retry_non_transient_4xx(monkeypatch: pytest.MonkeyP
 
 def test_embed_text_rejects_wrong_dimension_and_bad_shape() -> None:
     def wrong_len(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"embedding": {"values": [0.1, 0.2]}})
+        return httpx.Response(200, json={"embeddings": [{"values": [0.1, 0.2]}]})
 
     with httpx.Client(transport=httpx.MockTransport(wrong_len)) as client:
         with pytest.raises(ValueError, match="Expected embedding length 4, got 2"):
@@ -195,6 +205,182 @@ def test_embed_text_rejects_wrong_dimension_and_bad_shape() -> None:
 
     with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
         embed_text("hello", api_key="")
+
+    with pytest.raises(RuntimeError, match="EMBEDDING_MODEL"):
+        embed_text("hello", api_key="test-key", model="  ")
+
+    with pytest.raises(ValueError, match="output_dimensionality must be positive"):
+        embed_text("hello", api_key="test-key", output_dimensionality=0)
+
+    with pytest.raises(ValueError, match="Cannot embed empty text"):
+        embed_text("   ", api_key="test-key")
+
+
+def test_embed_texts_batch_shape_order_and_reexport() -> None:
+    assert reexported_embed_texts is embed_texts
+    assert embed_texts([], api_key="test-key") == []
+
+    seen_requests: list[tuple[str, dict[str, object]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_requests.append((str(request.url), body))
+        assert request.headers.get("x-goog-api-key") == "test-key"
+        return httpx.Response(
+            200,
+            json={
+                "embeddings": [
+                    {"values": [3.0, 4.0]},
+                    {"values": [0.0, 5.0]},
+                    {"values": [6.0, 8.0]},
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        vectors = embed_texts(
+            [" first ", "second", "third"],
+            api_key="test-key",
+            model="gemini-embedding-001",
+            output_dimensionality=2,
+            task_type="RETRIEVAL_DOCUMENT",
+            client=client,
+        )
+
+    assert len(seen_requests) == 1
+    url, body = seen_requests[0]
+    assert url == (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents"
+    )
+    assert body == {
+        "requests": [
+            {
+                "model": "models/gemini-embedding-001",
+                "content": {"parts": [{"text": "first"}]},
+                "outputDimensionality": 2,
+                "taskType": "RETRIEVAL_DOCUMENT",
+            },
+            {
+                "model": "models/gemini-embedding-001",
+                "content": {"parts": [{"text": "second"}]},
+                "outputDimensionality": 2,
+                "taskType": "RETRIEVAL_DOCUMENT",
+            },
+            {
+                "model": "models/gemini-embedding-001",
+                "content": {"parts": [{"text": "third"}]},
+                "outputDimensionality": 2,
+                "taskType": "RETRIEVAL_DOCUMENT",
+            },
+        ]
+    }
+    assert vectors[0] == pytest.approx([0.6, 0.8])
+    assert vectors[1] == pytest.approx([0.0, 1.0])
+    assert vectors[2] == pytest.approx([0.6, 0.8])
+
+
+def test_embed_texts_chunks_over_100_and_preserves_order() -> None:
+    chunk_sizes: list[int] = []
+    seen_texts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        reqs = body["requests"]
+        chunk_sizes.append(len(reqs))
+        embeddings = []
+        for req in reqs:
+            text = req["content"]["parts"][0]["text"]
+            seen_texts.append(text)
+            idx = int(text.split("-")[1])
+            embeddings.append({"values": [float(idx + 1), 1.0]})
+        return httpx.Response(200, json={"embeddings": embeddings})
+
+    texts = [f"item-{i}" for i in range(205)]
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        ordered = embed_texts(texts, api_key="test-key", output_dimensionality=2, client=client)
+
+    assert chunk_sizes == [100, 100, 5]
+    assert seen_texts == texts
+    assert len(ordered) == 205
+    for idx, vec in enumerate(ordered):
+        norm = math.sqrt((idx + 1) ** 2 + 1.0)
+        assert vec == pytest.approx([(idx + 1) / norm, 1.0 / norm])
+
+
+def test_embed_texts_validation_and_bad_response_shapes() -> None:
+    with pytest.raises(ValueError, match="Cannot embed empty text"):
+        embed_texts(["ok", "   "], api_key="test-key", output_dimensionality=2)
+
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
+        embed_texts(["ok"], api_key="", output_dimensionality=2)
+
+    with pytest.raises(RuntimeError, match="EMBEDDING_MODEL"):
+        embed_texts(["ok"], api_key="test-key", model=" ", output_dimensionality=2)
+
+    with pytest.raises(ValueError, match="output_dimensionality must be positive"):
+        embed_texts(["ok"], api_key="test-key", output_dimensionality=-1)
+
+    def count_mismatch(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"embeddings": [{"values": [1.0, 0.0]}]})
+
+    with httpx.Client(transport=httpx.MockTransport(count_mismatch)) as client:
+        with pytest.raises(ValueError, match="Expected 2 embeddings in batch response, got 1"):
+            embed_texts(["a", "b"], api_key="test-key", output_dimensionality=2, client=client)
+
+    def bad_embeddings_type(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"embeddings": {"values": [1.0, 0.0]}})
+
+    with httpx.Client(transport=httpx.MockTransport(bad_embeddings_type)) as client:
+        with pytest.raises(ValueError, match="Unexpected Gemini embedding response shape"):
+            embed_texts(["a"], api_key="test-key", output_dimensionality=2, client=client)
+
+    def missing_values(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"embeddings": [{}]})
+
+    with httpx.Client(transport=httpx.MockTransport(missing_values)) as client:
+        with pytest.raises(ValueError, match="Unexpected Gemini embedding response shape"):
+            embed_texts(["a"], api_key="test-key", output_dimensionality=2, client=client)
+
+    def non_list_values(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"embeddings": [{"values": "nope"}]})
+
+    with httpx.Client(transport=httpx.MockTransport(non_list_values)) as client:
+        with pytest.raises(ValueError, match="Unexpected Gemini embedding values type"):
+            embed_texts(["a"], api_key="test-key", output_dimensionality=2, client=client)
+
+    def non_numeric_values(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"embeddings": [{"values": [1.0, "bad"]}]})
+
+    with httpx.Client(transport=httpx.MockTransport(non_numeric_values)) as client:
+        with pytest.raises(ValueError, match="Gemini embedding contains non-numeric value"):
+            embed_texts(["a"], api_key="test-key", output_dimensionality=2, client=client)
+
+
+def test_embed_texts_retries_429_and_timeout_per_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr("app.judge.embeddings.time.sleep", sleeps.append)
+
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(429, headers={"Retry-After": "1.0"})
+        if calls == 2:
+            raise httpx.ReadTimeout("timeout")
+        body = json.loads(request.content.decode("utf-8"))
+        return httpx.Response(
+            200,
+            json={"embeddings": [{"values": [3.0, 4.0]} for _ in body["requests"]]},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        vectors = embed_texts(["a", "b"], api_key="test-key", output_dimensionality=2, client=client)
+
+    assert calls == 3
+    assert sleeps == [1.0, 1.0]
+    assert vectors == [pytest.approx([0.6, 0.8]), pytest.approx([0.6, 0.8])]
 
 
 def test_find_candidate_facts_orders_by_cosine_distance_for_hnsw() -> None:
