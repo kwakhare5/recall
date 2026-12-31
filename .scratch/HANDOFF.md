@@ -32,4 +32,8 @@
 3. **Flip Wave 3 accuracy flags ON** only after Ticket `13` `held_out` proof passes.
 
 ### Post-v1 / out of scope
-- User accounts/teams/key vault, distributed Redis rate limiting, delete-card endpoint, SSE worker cancellation on disconnect, live Slack/email sync, GitHub/Notion writeback, and fact merging.
+- **User accounts / teams / permissions / encrypted key vault:** out of scope for v1 (`PRD.md`, `ADR 0006`).
+- **BYOK status (`ADR 0006`):** self-host env vars (`CHAT_API_URL`, `EXTRACTION_MODEL`, `JUDGMENT_MODEL`, `RECALL_API_KEY`, `MODEL_PRICING_JSON`) work today, and `facts` + `embedding_cache` tag `(embedding_model, embedding_dim)`. Deferred post-v1: stateless per-request BYOK headers, `/app` key/model drawer, non-Gemini embed providers (`backend/app/judge/embeddings.py` is Gemini-only), and a per-**Card** `embedding_model` lock column on `cards`.
+- **Optional cleanup after Tickets `08`/`13` finish:** delete `.scratch/embed_cache.json` (`49.8 MB`, keep until evals finish to save Gemini embed quota) and partial `eval/results/ablation-train-j065-base/` (`191.5 KB`).
+- **Optional future splits (only if touched again):** `backend/app/api/facts.py` (`771` lines), `backend/app/ingest/workflow.py` (`729` lines), `backend/app/judge/lookup.py` (`669` lines), and `backend/tests/test_api_ingest_commit.py` (`1675` lines).
+- Other post-v1 items: distributed Redis rate limiting, delete-card endpoint, SSE worker cancellation on disconnect, live Slack/email sync, GitHub/Notion writeback, and fact merging.
