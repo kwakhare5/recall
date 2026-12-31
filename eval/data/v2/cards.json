@@ -1,0 +1,75 @@
+{
+  "notes": "Eval v2 multi-thread Card draft cases (review_status='draft'). Combine v2 fetched fixtures (eval/data/v2/threads) with existing v1 fixtures (eval/data/threads) for cross-thread replacement/conflict evaluation once labeled.",
+  "review_status": "draft",
+  "cards": [
+    {
+      "card_id": "uv-indexes",
+      "repo": "astral-sh/uv",
+      "topic": "Index URLs, named/explicit indexes, and auth-failure defaults",
+      "threads": [
+        { "slug": "astral-sh__uv__issue-6349", "dataset": "v2" },
+        { "slug": "astral-sh__uv__pr-7481", "dataset": "v2" },
+        { "slug": "astral-sh__uv__pr-12805", "dataset": "v2" }
+      ]
+    },
+    {
+      "card_id": "uv-groups",
+      "repo": "astral-sh/uv",
+      "topic": "--group flag across uv pip and comma-separated support",
+      "threads": [
+        { "slug": "astral-sh__uv__pr-11686", "dataset": "v2" },
+        { "slug": "astral-sh__uv__pr-15343", "dataset": "v1" }
+      ]
+    },
+    {
+      "card_id": "ruff-config",
+      "repo": "astral-sh/ruff",
+      "topic": "target-version fallback to requires-python and config rules",
+      "threads": [
+        { "slug": "astral-sh__ruff__issue-13976", "dataset": "v1" },
+        { "slug": "astral-sh__ruff__issue-8926", "dataset": "v1" },
+        { "slug": "astral-sh__ruff__pr-16319", "dataset": "v2" }
+      ]
+    },
+    {
+      "card_id": "fastapi-lifespan",
+      "repo": "fastapi/fastapi",
+      "topic": "Startup/shutdown events to dependency caching to lifespan scope",
+      "threads": [
+        { "slug": "fastapi__fastapi__issue-617", "dataset": "v2" },
+        { "slug": "fastapi__fastapi__pr-3516", "dataset": "v2" },
+        { "slug": "fastapi__fastapi__pr-12529", "dataset": "v1" }
+      ]
+    },
+    {
+      "card_id": "pydantic-computed-serialization",
+      "repo": "pydantic/pydantic",
+      "topic": "@property serialization to computed fields to union serializer",
+      "threads": [
+        { "slug": "pydantic__pydantic__issue-935", "dataset": "v2" },
+        { "slug": "pydantic__pydantic__pr-2625", "dataset": "v2" },
+        { "slug": "pydantic__pydantic__issue-6830", "dataset": "v1" }
+      ]
+    },
+    {
+      "card_id": "nextjs-routing-and-caching",
+      "repo": "vercel/next.js",
+      "topic": "Trailing slashes, revalidate = 0 caching, and prerender manifest",
+      "threads": [
+        { "slug": "vercel__next.js__pr-13333", "dataset": "v2" },
+        { "slug": "vercel__next.js__issue-51788", "dataset": "v2" },
+        { "slug": "vercel__next.js__pr-102670", "dataset": "v1" }
+      ]
+    },
+    {
+      "card_id": "langchain-structured-tools",
+      "repo": "langchain-ai/langchain",
+      "topic": "Tool calling and structured output evolution",
+      "threads": [
+        { "slug": "langchain-ai__langchain__pr-20881", "dataset": "v2" },
+        { "slug": "langchain-ai__langchain__issue-36957", "dataset": "v1" },
+        { "slug": "langchain-ai__langchain__pr-39252", "dataset": "v1" }
+      ]
+    }
+  ]
+}

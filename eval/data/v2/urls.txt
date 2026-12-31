@@ -1,0 +1,38 @@
+# Eval v2 reversal/conflict-heavy draft candidates (24 threads: 16 PRs / 8 issues across 6 repos)
+# Zero-LLM fetch; all labels remain review_status="draft" pending human/quota-assisted review.
+
+# astral-sh/uv (3 PRs, 2 issues)
+https://github.com/astral-sh/uv/pull/12805
+https://github.com/astral-sh/uv/pull/11686
+https://github.com/astral-sh/uv/pull/7481
+https://github.com/astral-sh/uv/issues/6349
+https://github.com/astral-sh/uv/issues/6298
+
+# astral-sh/ruff (3 PRs, 1 issue)
+https://github.com/astral-sh/ruff/pull/16319
+https://github.com/astral-sh/ruff/pull/21157
+https://github.com/astral-sh/ruff/pull/18041
+https://github.com/astral-sh/ruff/issues/3711
+
+# fastapi/fastapi (1 PR, 1 issue)
+https://github.com/fastapi/fastapi/pull/3516
+https://github.com/fastapi/fastapi/issues/617
+
+# pydantic/pydantic (4 PRs, 2 issues)
+https://github.com/pydantic/pydantic/pull/10537
+https://github.com/pydantic/pydantic/pull/10484
+https://github.com/pydantic/pydantic/pull/2625
+https://github.com/pydantic/pydantic/pull/2557
+https://github.com/pydantic/pydantic/issues/935
+https://github.com/pydantic/pydantic/issues/619
+
+# vercel/next.js (3 PRs, 1 issue)
+https://github.com/vercel/next.js/pull/13333
+https://github.com/vercel/next.js/pull/14746
+https://github.com/vercel/next.js/pull/99267
+https://github.com/vercel/next.js/issues/51788
+
+# langchain-ai/langchain (2 PRs, 1 issue)
+https://github.com/langchain-ai/langchain/pull/20881
+https://github.com/langchain-ai/langchain/pull/29063
+https://github.com/langchain-ai/langchain/issues/7887

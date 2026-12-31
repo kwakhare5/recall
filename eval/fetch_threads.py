@@ -35,12 +35,22 @@ def thread_to_fixture(thread: GitHubThread) -> ThreadFixture:
         title=thread.title,
         author=thread.author,
         date=thread.date.isoformat(),
+        pr_merged=thread.pr_merged,
+        pr_draft=thread.pr_draft,
+        merged_by=thread.merged_by,
+        closed_at=thread.closed_at.isoformat() if thread.closed_at is not None else None,
         messages=[
             FixtureMessage(
                 external_message_id=msg.external_message_id,
                 author=msg.author,
                 posted_at=msg.posted_at.isoformat(),
                 body=msg.body,
+                path=msg.path,
+                diff_hunk=msg.diff_hunk,
+                html_url=msg.html_url,
+                author_association=msg.author_association,
+                review_state=msg.review_state,
+                content_hash=msg.content_hash,
             )
             for msg in ordered
         ],
