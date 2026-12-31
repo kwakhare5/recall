@@ -1,0 +1,140 @@
+{
+  "slug": "astral-sh__ruff__issue-13976",
+  "url": "https://github.com/astral-sh/ruff/issues/13976",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2620111947",
+      "claim": "Add a `type-checking` section to `tool.ruff.lint.isort.section-order` defaulting to last after all other imports.",
+      "lane": "isort",
+      "status": "dead",
+      "evidence_quote": "I would expect the default value for [[tool.ruff.lint.isort.section-order]](https://docs.astral.sh/ruff/settings/#lint_isort_section-order) to be `[\"future\", \"standard-library\", \"first-party\", \"local-folder\", \"third-party\", \"type-checking\"]`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2443353398",
+      "claim": "GitHub code search samples generally keep `from typing import TYPE_CHECKING` grouped with other standard-library imports.",
+      "lane": "isort",
+      "status": "live",
+      "evidence_quote": "the samples I found all have the `typing` imports together with the other standard library imports.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2445469205",
+      "claim": "The new `isort.section-order` section name could be `if-type-checking` for clarity.",
+      "lane": "isort",
+      "status": "dead",
+      "evidence_quote": "maybe `if-type-checking` is a clearer section name",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2445746378",
+      "claim": "`TCH001-003` autofixes only insert a `TYPE_CHECKING` block at the end when introducing a new block.",
+      "lane": "type-checking",
+      "status": "live",
+      "evidence_quote": "I think this only happens when the rules autofix would introduce a `TYPE_CHECKING` block like `TCH001-003`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2445965114",
+      "claim": "Positioning `if TYPE_CHECKING:` blocks should not be part of `isort` because `isort` only sorts imports.",
+      "lane": "type-checking",
+      "status": "live",
+      "evidence_quote": "I don't think this should be part of `isort`. `isort` is only concerned with sorting imports and what I understand is that you want to configure the position of the `if TYPE_CHECKING` block.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2445965114",
+      "claim": "Ruff is open to iterating on the `TCH` autofix to place the `TYPE_CHECKING` block directly after all imports when safe.",
+      "lane": "type-checking",
+      "status": "live",
+      "evidence_quote": "I'm open to iterating on the `TCH` fix to placing the `TYPE_CHECKING` block directly after all imports, if it is safe to do so.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2446044275",
+      "claim": "Supporting complex typing import layouts (grouping runtime typing imports with `if TYPE_CHECKING:` separated by two blank lines) would likely require template-based section layouts.",
+      "lane": "isort",
+      "status": "live",
+      "evidence_quote": "it would likely involve having to switch to a template string for defining the layout of the sections",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2449187735",
+      "claim": "Ruff's `isort`, `TCH`, and `E402` rules do not flag an `if TYPE_CHECKING:` block placed between standard-library and third-party imports.",
+      "lane": "rules",
+      "status": "live",
+      "evidence_quote": "It was unexpected to me, that, e.g., the following order is not flagged by isort (or any other rule like TCH or E402):",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2453504019",
+      "claim": "`E402` could be extended to flag module-level imports that appear after a top-level `if TYPE_CHECKING:` block.",
+      "lane": "rules",
+      "status": "live",
+      "evidence_quote": "\"Module level import not at top of file\" could trigger for imports found after top-level `if TYPE_CHECKING` blocks.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2460916241",
+      "claim": "@fraser-langton agreed that `if TYPE_CHECKING:` placement belongs in `TCH` rather than `isort` since it only belongs at the end.",
+      "lane": "type-checking",
+      "status": "live",
+      "evidence_quote": "`TCH` does make a lot of sense to me, as it already inserts a `TYPE_CHECKING` block after all imports.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:6740258321",
+      "claim": "Users sometimes write code between regular imports and `if TYPE_CHECKING:` blocks, motivating a rule that keeps regular imports first and typing imports directly after them.",
+      "lane": "type-checking",
+      "status": "live",
+      "evidence_quote": "it would be nice to have a rule for enforce all imports being on top in a consistent manner - regular imports first and typing imports after them.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:6749332021",
+      "claim": "Some files contain more than one `if TYPE_CHECKING:` block.",
+      "lane": "type-checking",
+      "status": "live",
+      "evidence_quote": "Also I have seen files with more than one `if TYPE_CHECKING:` blocks.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

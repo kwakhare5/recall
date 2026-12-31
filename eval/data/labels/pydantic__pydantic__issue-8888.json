@@ -1,0 +1,261 @@
+{
+  "slug": "pydantic__pydantic__issue-8888",
+  "url": "https://github.com/pydantic/pydantic/issues/8888",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2152560467",
+      "claim": "Issue author proposes migrating JSON Schema output of multiple literal values from enum to oneOf + const.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "Migrate JSON Schema output of multiple literal values from `enum` to `oneOf` + `const`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:2152560467",
+      "claim": "Issue author proposes sourcing JSON Schema literal descriptions from enum members' __doc__ attribute when available.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "Source `description`s for literal values from enum attributes' `__doc__` when available",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:2152560467",
+      "claim": "Pydantic previously moved from anyOf + const to enum in PR #2348 to better support OpenAPI.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "Pydantic [moved from `anyOf` + `const` to `enum`](https://github.com/pydantic/pydantic/pull/2348) to better support OpenAPI.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:2152560467",
+      "claim": "Pydantic added support in PR #6563 for parsing PEP 224-style attribute docstrings on model fields.",
+      "lane": "docstrings",
+      "status": "live",
+      "evidence_quote": "Pydantic [recently added support](https://github.com/pydantic/pydantic/pull/6563) for parsing PEP 224-style attribute docstrings in Model Fields.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1966674737",
+      "claim": "Sydney Runkle says enum member docstring support in JSON Schema should be opt-in to avoid breaking changes.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "We'd want to make sure that this is opt in, as to avoid breaking changes for other users.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1991946875",
+      "claim": "Sydney Runkle says the feature could ship in Pydantic 2.7 if the PR lands before the next week's release.",
+      "lane": "release",
+      "status": "dead",
+      "evidence_quote": "We're going to release 2.7 next week, so if you get it in before then, we can get it into this next release :)",
+      "evidence_verified": true,
+      "killed_by_id": "gold-13",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2002051337",
+      "claim": "The issue author opened PR #9029 to implement enum member docstring rendering.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "I've opened #9029 to implement this",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2005499567",
+      "claim": "Pydantic re-added enum even for single-item literals because orval mishandled schemas specifying const without enum.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "we recently re-added `enum` even when it is a single item (where we used `const` alone previously) because the `orval` API client generator mishandled the case where `const` was specified and `enum` was not.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2005499567",
+      "claim": "David Montague opposes emitting oneOf + const by default because it may not play nicely with third-party JSON Schema tooling.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "The main reason I don't want to necessarily do that _by default_ is that it may not play nice with third party JSON schema tooling.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2005544277",
+      "claim": "The issue author initially agrees to implement enum member descriptions via a GenerateJsonSchema subclass instead of changing Pydantic.",
+      "lane": "json-schema",
+      "status": "dead",
+      "evidence_quote": "Happy to just go that route if this isn't valuable to have in the library. Feel free to close if so.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-12",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2005546772",
+      "claim": "Emitting both oneOf + const and enum together could cause unpredictable behavior in third-party JSON Schema tools.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "I think it would be reasonable for third-party tools to produce unpredictable behavior in this case, whether or not they cause issues today.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2016658048",
+      "claim": "The issue author reverses course and concludes subclassing GenerateJsonSchema is not an option for rendering enum member docstrings.",
+      "lane": "json-schema",
+      "status": "dead",
+      "evidence_quote": "Apologies for the back and forth here, but on a closer look I [don't think `GenerateJsonSchema` subclassing is an option here](https://github.com/pydantic/pydantic/pull/9029#issuecomment-2016657650).",
+      "evidence_verified": true,
+      "killed_by_id": "gold-14",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2155013394",
+      "claim": "Sydney Runkle closes issue #8888 based on PR #9029 without shipping the feature in Pydantic 2.7.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "Closing based on https://github.com/pydantic/pydantic/pull/9029#issuecomment-2155012411",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:5737267787",
+      "claim": "Pydantic AI implemented and shipped a GenerateJsonSchema subclass for enum member docstrings in pydantic/pydantic-ai#8479.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "we have just implemented the `GenerateJsonSchema` subclass from [Sydney's comment above](https://github.com/pydantic/pydantic/pull/9029#issuecomment-2155012411) and shipped it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:5737267787",
+      "claim": "DouweM proposes emitting anyOf of consts automatically whenever at least one enum member has a docstring, arguing this is opt-in by authorship rather than a breaking change.",
+      "lane": "json-schema",
+      "status": "conflict",
+      "evidence_quote": "Emit `anyOf` of `const`s **only when at least one member has a docstring**. An enum whose members carry no docstrings renders exactly as it does today, byte for byte. So the behaviour is opted into by authorship rather than by config",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:5737267787",
+      "claim": "Gating enum docstrings on use_attribute_docstrings does not work today because it is a model config and is not pushed during JSON schema generation for enums.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "the config is pushed while the core schema is built and nothing pushes it during JSON schema generation, so an enum reached from a tool's parameters never sees it even when it is set.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:5737267787",
+      "claim": "Enum member aliases share the same member object, so docstrings on aliases must be resolved through __members__.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "The declared names have to be resolved through `__members__`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:5737267787",
+      "claim": "Enums with a None member should retain the plain enum list because {'const': None} can drop the constraint in consumers.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "A member whose value is `None` has no `const` a schema can carry — `{'const': None}` reads as \"no const\" to anything that looks the key up with a default, silently dropping the constraint. Such an enum should keep the plain `enum` list.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:5737267787",
+      "claim": "When inspect.getsource fails for functional or REPL-defined enums, JSON schema generation must fall back to the existing enum list instead of raising.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "`inspect.getsource` fails for a functional enum, or one defined in a REPL. That has to degrade to today's behaviour rather than raise.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:5737267787",
+      "claim": "Type inference for const alternatives needs to inspect the const value's own type to avoid mistyping float values as string.",
+      "lane": "json-schema",
+      "status": "live",
+      "evidence_quote": "Consumers that infer a type from the alternatives need the `const`'s own type; we had a bug where a `float` const was typed as a string because the check was `bool`/`int`/else.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:5744902874",
+      "claim": "Viicos rejects opting into anyOf of consts solely by adding enum member docstrings, arguing it is still a breaking JSON Schema change between versions.",
+      "lane": "json-schema",
+      "status": "conflict",
+      "evidence_quote": "This doesn't make sense to me. It would still be a change between versions. We learn the hard way that JSON Schema changes are hard to handle for users with recent changes we did",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:5744902874",
+      "claim": "Viicos proposes applying enum member docstrings when use_attribute_docstrings is configured on the referencing model, dataclass, or TypeAdapter, targeting Pydantic v3 after v2.14.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "Any model/dataclass/TypeAdapter/whatever that has the `use_attribute_docstrings` config which references an enum -> we apply the behavior to enums too. Change in behavior, but can ship in v3 which we plan to work on right after the next 2.14 release that will come out soon.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "comment:5744902874",
+      "claim": "Another option suggested by Viicos is to allow setting configuration directly on enums.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "We figure out a way to have configuration settable on enums",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

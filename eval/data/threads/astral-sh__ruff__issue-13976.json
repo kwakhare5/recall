@@ -1,0 +1,95 @@
+{
+  "slug": "astral-sh__ruff__issue-13976",
+  "url": "https://github.com/astral-sh/ruff/issues/13976",
+  "repo": "astral-sh/ruff",
+  "kind": "github_issue",
+  "title": "add if TYPE_CHECKING section to isort section order",
+  "author": "@fraser-langton",
+  "date": "2024-10-29",
+  "messages": [
+    {
+      "external_message_id": "issue:2620111947",
+      "author": "@fraser-langton",
+      "posted_at": "2024-10-29T04:42:26+00:00",
+      "body": "I am not sure if I just can't find the docs, because I expected this to be included in either I (isort) or TCH (flake8-type-checking).\r\n\r\nAlthough no PEP recommends where `if TYPE_CHECKING` import blocks should go I think it's pretty standard to put after all other imports \r\n\r\neg \r\n```python\r\nimport os\r\nfrom typing import TYPE_CHECKING\r\n\r\nimport pydantic\r\n\r\nimport my_package\r\n\r\nif TYPE_CHECKING:\r\n    from requests import Request\r\n```\r\n\r\nie I would expect the default value for [[tool.ruff.lint.isort.section-order]](https://docs.astral.sh/ruff/settings/#lint_isort_section-order) to be `[\"future\", \"standard-library\", \"first-party\", \"local-folder\", \"third-party\", \"type-checking\"]`\r\n\r\n(sorry if this is already included, I cannot find it anywhere)"
+    },
+    {
+      "external_message_id": "comment:2443353398",
+      "author": "@MichaReiser",
+      "posted_at": "2024-10-29T06:53:47+00:00",
+      "body": "Hi @fraser-langton \r\n\r\n>  I think it's pretty standard to put after all other imports\r\n\r\nCould you share some reference suggesting that putting `TYPE_CHECKING` last is the standard? I did a quick [github code search](https://github.com/search?q=from+typing+import+TYPE_CHECKING&type=code) and the samples I found all have the `typing` imports together with the other standard library imports. \r\n\r\nWhat sorting do you suggest when there are other typing imports besides `TYPE_CHECKING`, e.g. `typing`?\r\n\r\n"
+    },
+    {
+      "external_message_id": "comment:2445469205",
+      "author": "@fraser-langton",
+      "posted_at": "2024-10-29T22:52:17+00:00",
+      "body": "I think maybe I wasn't as clear as I should have been, is mean the `if TYPE_CHECKING:` block.\r\n\r\nFor example TCH --fix --unsafe-fixes put them last. \r\n\r\nMaybe the isort rules don't have a default, but it would be good to at least configure [[tool.ruff.lint.isort.section-order]](https://docs.astral.sh/ruff/settings/#lint_isort_section-order) = `[\"future\", \"standard-library\", \"first-party\", \"local-folder\", \"third-party\", \"type-checking\"]` - maybe `if-type-checking` is a clearer section name"
+    },
+    {
+      "external_message_id": "comment:2445746378",
+      "author": "@dhruvmanila",
+      "posted_at": "2024-10-30T03:19:09+00:00",
+      "body": "> For example TCH --fix --unsafe-fixes put them last.\r\n\r\nI think this only happens when the rules autofix would introduce a `TYPE_CHECKING` block like `TCH001-003`.\r\n\r\nIs the feature request to allow configuring the position of this insertion of `TYPE_CHECKING` block?"
+    },
+    {
+      "external_message_id": "comment:2445751009",
+      "author": "@fraser-langton",
+      "posted_at": "2024-10-30T03:23:51+00:00",
+      "body": "@dhruvmanila not inserting it, configure how it should be sorted in [[tool.ruff.lint.isort.section-order]](https://docs.astral.sh/ruff/settings/#lint_isort_section-order) - ie so it must always be after all imports if you want"
+    },
+    {
+      "external_message_id": "comment:2445965114",
+      "author": "@MichaReiser",
+      "posted_at": "2024-10-30T06:18:13+00:00",
+      "body": "I don't think this should be part of `isort`. `isort` is only concerned with sorting imports and what I understand is that you want to configure the position of the `if TYPE_CHECKING` block. \r\n\r\nI'm open to iterating on the `TCH` fix to placing the `TYPE_CHECKING` block directly after all imports, if it is safe to do so.\r\n"
+    },
+    {
+      "external_message_id": "comment:2446044275",
+      "author": "@Daverball",
+      "posted_at": "2024-10-30T07:15:22+00:00",
+      "body": "There is a particular style I use for typing imports I would like to enforce that has always stopped me from enabling isort and it's somewhat related to this request. I generally use the following style:\r\n\r\n```python\r\nfrom decimal import Decimal\r\n\r\nfrom third_party import Foo\r\n\r\nfrom my_module import Bar\r\n\r\n\r\nfrom typing import Any\r\nfrom typing import TYPE_CHECKING\r\nif TYPE_CHECKING:\r\n    from collections.abc import Sequence\r\n    from typing_extensions import Self\r\n\r\n    from typing_only_third_party import FooType\r\n\r\n    from my_typing_only import BarType\r\n```\r\n\r\ni.e. the typing imports are all grouped together with the first `if TYPE_CHECKING` block and separated by two spaces from the other sections to clearly show which part of the import block is relevant for runtime and which part is only used for type hints.\r\n\r\nSo adding the ability to define some more complex layouts like this one would be appreciated, but it would likely involve having to switch to a template string for defining the layout of the sections and some smart logic for collapsing white space between missing sections and allowing the sections within an `if TYPE_CHECKING:` block to be different. Note how in my example `typing` and `typing_extensions` are in their own section in runtime scope but are folded into `standard-library` within typing only scope."
+    },
+    {
+      "external_message_id": "comment:2449187735",
+      "author": "@kdebrab",
+      "posted_at": "2024-10-31T07:20:31+00:00",
+      "body": "It was unexpected to me, that, e.g., the following order is not flagged by isort (or any other rule like TCH or E402):\r\n\r\n```python\r\nimport os\r\nfrom typing import TYPE_CHECKING\r\n\r\nif TYPE_CHECKING:\r\n    from my_package import my_function\r\n\r\nimport pydantic\r\n\r\nimport my_package\r\n```"
+    },
+    {
+      "external_message_id": "comment:2453504019",
+      "author": "@Avasam",
+      "posted_at": "2024-11-03T17:27:46+00:00",
+      "body": "Looking at this from a different angle: Could this be related to `E402` instead ? \"Module level import not at top of file\" could trigger for imports found after top-level `if TYPE_CHECKING` blocks."
+    },
+    {
+      "external_message_id": "comment:2460916241",
+      "author": "@fraser-langton",
+      "posted_at": "2024-11-06T22:26:00+00:00",
+      "body": "@MichaReiser \r\n\r\n> I don't think this should be part of `isort`. `isort` is only concerned with sorting imports and what I understand is that you want to configure the position of the `if TYPE_CHECKING` block.\r\n> \r\n\r\nI agree with this, probably not in isort as you really only want it to be last (ie you wouldn't configure something like `[\"future\", \"standard-library\", \"first-party\", \"type-checking\", \"local-folder\", \"third-party\"]`\r\n\r\n> I'm open to iterating on the `TCH` fix to placing the `TYPE_CHECKING` block directly after all imports, if it is safe to do so.\r\n>\r\n\r\n`TCH` does make a lot of sense to me, as it already inserts a `TYPE_CHECKING` block after all imports.  "
+    },
+    {
+      "external_message_id": "comment:2537720447",
+      "author": "@fraser-langton",
+      "posted_at": "2024-12-12T03:19:52+00:00",
+      "body": "@MichaReiser have you had any other thoughts regarding this? "
+    },
+    {
+      "external_message_id": "comment:2616077969",
+      "author": "@Sxderp",
+      "posted_at": "2025-01-27T15:31:14+00:00",
+      "body": "Yeah, I would also like TYPE_CHECKING to be at the end. "
+    },
+    {
+      "external_message_id": "comment:6740258321",
+      "author": "@ashrub-holvi",
+      "posted_at": "2026-11-09T12:38:40+00:00",
+      "body": "yes, sometimes people writing some code between regular imports and `if TYPE_CHECKING:` block, like\n```\nimport os\nfrom typing import TYPE_CHECKING\n\nimport pydantic\n\n<any code here>\n\nif TYPE_CHECKING:\n    from requests import Request\n```\nso, as requested here initially, it would be nice to have a rule for enforce all imports being on top in a consistent manner - regular imports first and typing imports after them."
+    },
+    {
+      "external_message_id": "comment:6749332021",
+      "author": "@ashrub-holvi",
+      "posted_at": "2026-11-09T19:27:39+00:00",
+      "body": "> people writing some code between regular imports and `if TYPE_CHECKING:` block,\n\nWhich basically means that import are not on top of the file.\nAlso I have seen files with more than one `if TYPE_CHECKING:` blocks."
+    }
+  ]
+}

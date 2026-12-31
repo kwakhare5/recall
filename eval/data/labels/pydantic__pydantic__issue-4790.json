@@ -1,0 +1,261 @@
+{
+  "slug": "pydantic__pydantic__issue-4790",
+  "url": "https://github.com/pydantic/pydantic/issues/4790",
+  "review_status": "verified",
+  "notes": "Independently labeled from frozen thread JSON (no Recall extractor used).",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1465141440",
+      "claim": "Issue author proposes Pydantic be usable and installable in pure-Python mode and fail safely if the native extension is unavailable.",
+      "lane": "packaging",
+      "status": "dead",
+      "evidence_quote": "the project should be usablemand installable in pure-python mode and fail safely if the native extension is unavailable",
+      "evidence_verified": true,
+      "killed_by_id": "gold-12",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:1465141440",
+      "claim": "Issue author proposes calling the native module via ctypes instead of PyO3.",
+      "lane": "architecture",
+      "status": "dead",
+      "evidence_quote": "The module should be used through `ctypes`, not through `pyO3`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-13",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:1465141440",
+      "claim": "Issue author proposes building the native component with setuptools_rust instead of maturin.",
+      "lane": "build",
+      "status": "dead",
+      "evidence_quote": "If one wants to build the native component while building a python package, `setuptools_rust` should be used, not `maturin`.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-14",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:1465141440",
+      "claim": "Issue author proposes removing Rust completely in favor of C and/or C++.",
+      "lane": "architecture",
+      "status": "dead",
+      "evidence_quote": "it may make sense to get rid of Rust completely innfavour of C and/or C++.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-15",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1328086417",
+      "claim": "Pydantic <2 has no Rust dependency, is written in Python compiled with Cython for ~50% speedup, and falls back to a pure-Python wheel when no binary exists.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "Pydantic <2 (e.g. all pydantic releases up until now) have no rust dependency whatsoever, they're written entirely in python.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1328086417",
+      "claim": "Pydantic 2 and future releases require pydantic-core, which is written mostly in Rust and distributed as prebuilt PyPI binaries for most OSs.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "Pydantic 2 (and probably all future releases) will be a pure python package with a required dependency of `pydantic-core` which is written mostly in rust and available on PyPI as binaries for most OSs (see below).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1328086417",
+      "claim": "Maintaining a pure-Python pydantic-core-vanilla is estimated to cost over $500,000 over 5 years.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "Overall, I would estimate the 5 year cost of `pydantic-core-vanilla` at >$500,000.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1328086417",
+      "claim": "pip and Python packaging do not currently support removing a required dependency using optional-dependency groups.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "there's currently no way to remove a required dependency with optional-dependency groups in pip/python",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:1328086417",
+      "claim": "Some pydantic-core behaviors such as rust-url and Rust regexes cannot be exactly duplicated in pure Python.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "some parts of pydantic-core would be very hard or impossible to exactly duplicate in python, e.g. there's no python package to exactly match the behaviour of `rust-url`, similarly python's regexes are somewhat different to rust regexes",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:1328086417",
+      "claim": "Across 275,550,643 Pydantic PyPI downloads in 2022, prebuilt binaries would have been available for 99.9895%.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "Binaries would have been available for 99.9895%",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:1328086417",
+      "claim": "pydantic-core does not have a bloated (~90) dependency tree according to Samuel Colvin's review.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "`pydantic-core` doesn't have that many dependencies, I've looked at all of them.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:1328086417",
+      "claim": "Samuel Colvin rejects pure-Python fallback mode as not possible.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "> the project should be usablemand installable in pure-python mode and fail safely if the native extension is unavailable\r\n\r\nNot possible as explained above.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:1328086417",
+      "claim": "Samuel Colvin rejects using ctypes instead of PyO3.",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "> The module should be used through ctypes, not through pyO3\r\n\r\nThis is a laughable idea.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:1328086417",
+      "claim": "Samuel Colvin rejects replacing maturin with setuptools_rust.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "Again I disagree strongly, maturin has been great to use and its maintainers have been very helpful.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:1328086417",
+      "claim": "Samuel Colvin rejects dropping Rust in favor of C and/or C++.",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "> it may make sense to get rid of Rust completely innfavour of C and/or C++.\r\n\r\nWhat!? This is for the birds.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:1328310760",
+      "claim": "Pydantic chose maturin over setuptools_rust because maturin supports cross compilation to many targets without QEMU.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "It supports cross compilation to many different targets without all the mess of QEMU",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:1328310760",
+      "claim": "Pydantic chose maturin over setuptools_rust because Pydantic uses pyproject.toml while setuptools_rust only supports setup.py.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "We use `pyproject.toml` and `setuptools_rust` only supports `setup.py`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:2420260563",
+      "claim": "A user reports Rust fails when running Pydantic on iOS via the iSH 32-bit x86 emulator.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "I'm trying to run it on iOS using iSH (a 32bit x86 emulator) and rust fails there :)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2516595746",
+      "claim": "When compiling libpython statically with musl (e.g. for Nuitka), dynamic libraries like _pydantic-core.so cannot be loaded.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "when compiling `libpython` statically with `musl` (for further translating my python app into C and building with `Nuitka`) - there is a problem that you can't load dynamic libs anymore, such as `_pydantic-core.so`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:2617245581",
+      "claim": "A user reports pydantic-core 2.27.2 could not be natively installed on WSL or Cygwin, only on native Linux.",
+      "lane": "packaging",
+      "status": "live",
+      "evidence_quote": "I wanted to install fhir.resources, which depends upon pydantic-core==2.27.2.  And this means it cannot be natively installed on (A) WSL, or (B) Cygwin, only (C) Native Linux",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:3193836113",
+      "claim": "Breaking API changes between Pydantic v1 and v2 disincentivize upstream libraries from maintaining v1 compatibility for platforms where Rust fails.",
+      "lane": "compatibility",
+      "status": "live",
+      "evidence_quote": "Vastly divergent APIs mean that upstreams are hugely disincentivized to maintain compatibility with 1.x branch, so while pure-Python branch exists, there is a problem that software for it does not.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:4351294877",
+      "claim": "A user reports being unable to build maturin on an Android phone.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "Can't build maturin on my android phone. Any possibility to remove this dependency?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "comment:4351806086",
+      "claim": "Samuel Colvin confirms Pydantic will not remove the maturin dependency.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "no.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
+}

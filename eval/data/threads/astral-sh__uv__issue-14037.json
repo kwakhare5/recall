@@ -1,0 +1,95 @@
+{
+  "slug": "astral-sh__uv__issue-14037",
+  "url": "https://github.com/astral-sh/uv/issues/14037",
+  "repo": "astral-sh/uv",
+  "kind": "github_issue",
+  "title": "Support Git scm-based versioning in `uv` build backend",
+  "author": "@blueraft",
+  "date": "2025-06-14",
+  "messages": [
+    {
+      "external_message_id": "issue:3145876222",
+      "author": "@blueraft",
+      "posted_at": "2025-06-14T09:25:44+00:00",
+      "body": "### Summary\n\nIt would be helpful if `uv` build-backend supported Git-based versioning out of the box, similar to:\n\n- [`setuptools-scm`](https://github.com/pypa/setuptools_scm) – [20k+ references](https://github.com/search?q=tool.setuptools_scm++path%3A**%2Fpyproject.toml&type=code&p=3)\n- [`hatch-vcs`](https://github.com/ofek/hatch-vcs) – [6k+ references](https://github.com/search?q=hatch-vcs++path%3A**%2Fpyproject.toml&type=code)\n- [`poetry-dynamic-versioning`](https://github.com/mtkennerly/poetry-dynamic-versioning) – [2k+ references](https://github.com/search?q=tool.poetry-dynamic-versioning++path%3A**%2Fpyproject.toml&type=code)\n\nThese tools infer versions from Git tags/commits and are widely used in Python packaging workflows.\n\nRelated to https://github.com/astral-sh/uv/issues/11718\n\n### Example\n\n_No response_"
+    },
+    {
+      "external_message_id": "comment:3039289561",
+      "author": "@paveldikov",
+      "posted_at": "2025-07-05T16:21:50+00:00",
+      "body": "IIRC `pdm-backend` allows for dynamic versions to be wired using a [fairly simple entrypoint-like `package.module:function` syntax](https://backend.pdm-project.org/metadata/#get-with-a-specific-function).\n\nI think such a solution would work very nicely as a MVP (if not even a final solution), as the community can easily come up with a whole host of build system plugins. In fact I reckon a lot of pre-existing plugins could be upcycled with no extra work."
+    },
+    {
+      "external_message_id": "comment:3112610362",
+      "author": "@winwinashwin",
+      "posted_at": "2025-07-24T08:49:50+00:00",
+      "body": "Hi,\n\nIs this feature on the roadmap? This is our last hurdle in ditching setuptools_scm and completely moving to uv build backend "
+    },
+    {
+      "external_message_id": "comment:3391950581",
+      "author": "@winwinashwin",
+      "posted_at": "2025-10-10T19:14:38+00:00",
+      "body": "Any update on this feature? "
+    },
+    {
+      "external_message_id": "comment:3517436479",
+      "author": "@czechnology",
+      "posted_at": "2025-11-11T15:23:49+00:00",
+      "body": "Would be great to see this supported, it would simplify build&deploy pipelines. Calling `uv version` is an extra step which causes changes to the codebase and just unnecessary extra complexity.\nIt is blocking us from migrating our libraries to `uv_build`. I have also seen OSS projects which are migrating to `uv` but in the process need to use `setuptools` or `hatchling` instead of `uv_build` because of this missing feature, seems like a missed opportunity for uv [build] :)"
+    },
+    {
+      "external_message_id": "comment:3736637654",
+      "author": "@mcarans",
+      "posted_at": "2026-01-12T01:55:51+00:00",
+      "body": "I'm surprised this feature is missing. I was in the process of trying to switch from Hatch to uv and did not expect this hurdle. Now I'm unsure about migrating and considering waiting until Git versioning is available. "
+    },
+    {
+      "external_message_id": "comment:3738244308",
+      "author": "@madig",
+      "posted_at": "2026-01-12T12:06:49+00:00",
+      "body": "> I'm surprised this feature is missing. I was in the process of trying to switch from Hatch to uv and did not expect this hurdle. Now I'm unsure about migrating and considering waiting until Git versioning is available.\n\nYou can switch to uv and keep hatchling around as the build backend."
+    },
+    {
+      "external_message_id": "comment:3770574523",
+      "author": "@mcarans",
+      "posted_at": "2026-01-20T00:50:19+00:00",
+      "body": "> > I'm surprised this feature is missing. I was in the process of trying to switch from Hatch to uv and did not expect this hurdle. Now I'm unsure about migrating and considering waiting until Git versioning is available.\n> \n> You can switch to uv and keep hatchling around as the build backend.\n\nI have made that switch, but wonder what niche uv_build is meant to fill if hatchling provides a decent backend for uv?"
+    },
+    {
+      "external_message_id": "comment:3771059346",
+      "author": "@zanieb",
+      "posted_at": "2026-01-20T05:06:40+00:00",
+      "body": "> [...], but wonder what niche uv_build is meant to fill if hatchling provides a decent backend for uv?\n\nThe first niche it's intended to fill is good out of the box user experience for basic project workflows, i.e., not even necessarily cases where you're publishing packages or worrying about version management techniques. The initial goal was to build something that integrates well with uv and addresses early pain points for users who aren't used to having a build system. We'll be exploring expanding the use cases it serves — it already has most of the common settings you'd need, but there are more advanced stories we haven't solved yet. This particular feature is hard because it introduces dynamic project metadata, which is broadly problematic in the packaging ecosystem and not something we want to casually embrace."
+    },
+    {
+      "external_message_id": "comment:4897993580",
+      "author": "@ryancurrah",
+      "posted_at": "2026-07-06T22:00:37+00:00",
+      "body": "I work on a Developer Experience team supporting 3,000+ engineers, and we are in the process of rolling out Python support. Our build tool of choice for the ecosystem is `uv` because it's fast and modern. During implementation, we ran into this static versioning obstacle and would love a `uv`-native way of handling it.\n\nWe come from Go, where the toolchain detects the version from the currently checked-out code and automatically stamps it into the binary (accessible via `runtime/debug.BuildInfo`). For an engineering org of our size, relying on this native VCS stamping has made versioning a completely frictionless, zero-thought process.\n\nIf you are curious how Go implemented this natively without introducing the broader ecosystem problems associated with dynamic metadata, they do it by strictly decoupling the baseline package version from the final build artifact's metadata.\n\nIn the Go toolchain:\n\n1. The VCS probing is built directly into the compiler (`src/cmd/go/internal/vcs/vcs.go`).\n2. To keep tooling and static analysis happy, a local Git repo simply reports its module version as `(devel)`. The baseline metadata remains static.\n3. However, during the build step, the toolchain extracts the Git commit hash, timestamp, and a `dirty` modified flag, and statically stamps them into the final compiled artifact's metadata (`src/cmd/go/internal/load/pkg.go`).\n\nGo mitigates failure by defaulting to a `-buildvcs=auto` flag. If Git isn't installed or the `.git` folder isn't present, it gracefully falls back without crashing the build.\n\nPerhaps `uv` could adopt a similar philosophy? We completely understand the hesitation to embrace dynamic project metadata, given how it complicates the broader packaging ecosystem. But instead of fully dynamic project versions, what if `uv build` offered a native mechanism (like a flag) to extract the current VCS tag and stamp it into the final `.whl`/`sdist` strictly at the moment of creation?\n\nThis would allow teams at our scale to keep a static development baseline in `pyproject.toml`, preserve ecosystem stability, and still output Git-accurate release artifacts without requiring us to eject to `hatchling` or write shell scripts to mutate files in CI pipelines."
+    },
+    {
+      "external_message_id": "comment:7759008293",
+      "author": "@bbehjoo",
+      "posted_at": "2026-12-16T04:16:04+00:00",
+      "body": "I made a small add-on for this: https://github.com/bbehjoo/uv-build-vcs. It gets the version from your git tag and still builds with uv_build. You change three lines in pyproject.toml. Builds are a bit slower than plain uv_build. If it picks the wrong version for your repo, open an issue and I'll look."
+    },
+    {
+      "external_message_id": "comment:7759195735",
+      "author": "@Jackenmen",
+      "posted_at": "2026-12-16T04:26:11+00:00",
+      "body": "> Builds are a bit slower than plain uv_build\n\nAre all other, already well-established, build backends (other than uv_build, of course) actually slower than yours or would it make more sense to use one of those alternatives instead?"
+    },
+    {
+      "external_message_id": "comment:7759783540",
+      "author": "@zanieb",
+      "posted_at": "2026-12-16T04:58:08+00:00",
+      "body": "@Jackenmen that seems like a question for their issue tracker, let's keep this issue focused on uv, thanks!"
+    },
+    {
+      "external_message_id": "comment:7909219522",
+      "author": "@jessekv",
+      "posted_at": "2026-12-21T10:33:18+00:00",
+      "body": "I've switched to uv for most things but still need to rely on setuptools and setuptools_scm for the build system. It's one of the last places we need to power up a full python interpreter during a build."
+    }
+  ]
+}

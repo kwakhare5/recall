@@ -1,0 +1,119 @@
+{
+  "slug": "astral-sh__uv__issue-7676",
+  "url": "https://github.com/astral-sh/uv/issues/7676",
+  "repo": "astral-sh/uv",
+  "kind": "github_issue",
+  "title": "Feature Request - uv publish recognizes .pypirc file",
+  "author": "@geozeke",
+  "date": "2024-09-24",
+  "messages": [
+    {
+      "external_message_id": "issue:2546449177",
+      "author": "@geozeke",
+      "posted_at": "2024-09-24T21:44:49+00:00",
+      "body": "<!--\r\nThank you for taking the time to report an issue! We're glad to have you involved with uv.\r\n\r\nIf you're filing a bug report, please consider including the following information:\r\n\r\n* A minimal code snippet that reproduces the bug.\r\n* The command you invoked (e.g., `uv pip sync requirements.txt`), ideally including the `--verbose` flag.\r\n* The current uv platform.\r\n* The current uv version (`uv --version`).\r\n-->\r\n\r\nThanks soooooooo much for the work on this amazing tool! I'm in the process of migrating the toolchain for all my Python projects to uv & ruff!\r\n\r\nThe recently-released `publish` command is a really welcome addition. When I run it, it's listed as \"experimental\", so I'm hoping there's still an opportunity for input on the feature. Definitely not an urgent feature need, but It would be great if `publish` recognized the `.pypirc` toml file, as specified in the [Python Packaging User Guide](https://packaging.python.org/en/latest/specifications/pypirc/). Namely:\r\n\r\n```toml\r\n[distutils]\r\nindex-servers =\r\n    pypi\r\n    testpypi\r\n    private-repository\r\n\r\n[pypi]\r\nusername = __token__\r\npassword = <PyPI token>\r\n\r\n[testpypi]\r\nusername = __token__\r\npassword = <TestPyPI token>\r\n\r\n[private-repository]\r\nrepository = <private-repository URL>\r\nusername = <private-repository username>\r\npassword = <private-repository password>\r\n```\r\n\r\nThis would be like `twine`, but maybe add a new `-r, --repository` option that takes the shorthand name from the index servers listed in `.pypirc`. In that case, with a properly-configured `.pypirc` file like the one above in the user's home directory, publishing would be handled something like this:\r\n\r\nTo publish to `pypi` (the default), enter:\r\n\r\n```shell\r\nuv publish\r\n```\r\n\r\nTo publish to `test.pypi`, enter:\r\n\r\n```shell\r\nuv publish -r testpypi\r\n```\r\n\r\nPrivate repos/others look like this:\r\n\r\n```shell\r\nuv publish -r private-repository\r\n```\r\n\r\n"
+    },
+    {
+      "external_message_id": "comment:2372466325",
+      "author": "@zanieb",
+      "posted_at": "2024-09-24T22:03:19+00:00",
+      "body": "I guess we probably should since it's a standardized file though it seems a bit behind-the-times as there are several warnings suggesting alternative methods for authentication. It's also weird that it has a `[distutils]` section. We're generally very hesitant to read from other tool's configuration i.e. https://github.com/astral-sh/uv/issues/1404"
+    },
+    {
+      "external_message_id": "comment:2372471471",
+      "author": "@geozeke",
+      "posted_at": "2024-09-24T22:07:40+00:00",
+      "body": "Fair points. Definitely an only-if-it-makes-sense feature request 😊"
+    },
+    {
+      "external_message_id": "comment:2372473841",
+      "author": "@zanieb",
+      "posted_at": "2024-09-24T22:09:21+00:00",
+      "body": "I'm actually not sure this is a standard it might just be recommended by the PyPA? I'll follow up on that.\r\n\r\nAdded to the guide in https://github.com/pypa/packaging.python.org/pull/734 and it looks like twine just used distutils to parse it originally per https://github.com/pypa/twine/pull/15\r\n\r\nThere's an open pull request from 2017 that updates the guide to discourage use of pypirc? https://github.com/pypa/packaging.python.org/issues/297"
+    },
+    {
+      "external_message_id": "comment:2372502012",
+      "author": "@geozeke",
+      "posted_at": "2024-09-24T22:31:31+00:00",
+      "body": "Thanks for the link. Interesting conversation in the PR from 2017. Some talk of keyring support being a little \"flaky\" on linux [at that time], so maybe `.pypirc` use was kept around. Much has changed since then, so maybe its use is considered legacy at this point.\r\n"
+    },
+    {
+      "external_message_id": "comment:2373233305",
+      "author": "@raayu83",
+      "posted_at": "2024-09-25T07:09:23+00:00",
+      "body": "I think support for `.pypirc` would still be useful.\r\nThere are people who work in environments where `.pypirc` is set up automatically in the CI/CD environment and changing that to support new authentication methods would take some time and need to be prioritized first.\r\nTherefore I believe supporting `.pypirc` would help increase adoption of uv."
+    },
+    {
+      "external_message_id": "comment:2373725655",
+      "author": "@bulletmark",
+      "posted_at": "2024-09-25T10:42:20+00:00",
+      "body": "I created a wrapper for this: https://github.com/bulletmark/uv-publish."
+    },
+    {
+      "external_message_id": "comment:2378567611",
+      "author": "@cthoyt",
+      "posted_at": "2024-09-27T07:15:06+00:00",
+      "body": "Big agree on this! My workflow uses `twine upload --skip-existing dist/*` locally and relies on the `.pypirc` file. I'm very excited to replace this with `uv publish` if it doesn't require me having to reengineer my local environment.\r\n\r\nThe other benefit of the config file is it lets you keep track of multiple index’s credentials \r\n\r\n(yes, I know that everyone is moving over to using trusted publishing, but I'm not ready for that yet)"
+    },
+    {
+      "external_message_id": "comment:2593076726",
+      "author": "@spapanik",
+      "posted_at": "2025-01-15T14:54:05+00:00",
+      "body": "My 2p: The .pypirc is extremely annoying that uses the distutils name, and the format is outdated, as [pypi] doesn't even accept a username anymore. But copying and pasting the token is not great, and also having tokens in env vars is not generally recommended (for example the Postgres documentation has this about the PGPASSWORD variable: PGPASSWORD behaves the same as the [password](https://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNECT-PASSWORD) connection parameter. Use of this environment variable is not recommended for security reasons, as some operating systems allow non-root users to see process environment variables via ps; instead consider using a password file)"
+    },
+    {
+      "external_message_id": "comment:2752289364",
+      "author": "@eriktaubeneck",
+      "posted_at": "2025-03-25T19:16:12+00:00",
+      "body": "The hesitation to rely on the `.pypirc` is reasonable. In the meantime, would it be possible to allow these to be included in the `uv.toml` config file?"
+    },
+    {
+      "external_message_id": "comment:2788202169",
+      "author": "@jhadida",
+      "posted_at": "2025-04-09T03:42:33+00:00",
+      "body": "An equivalent of `.pypirc` would be very useful, I agree with @cthoyt.\n\nIt doesn't have to follow the exact same format, but IMO it should not be a `uv.toml` setting unless it could keep track of multiple indexes. Even then it would still feel clumsy because credentials for these different indexes would need to be stored somewhere else. \n\nThe change of authentication for publishing over time is not an issue I think. The `username` and `password` properties will become obsolete over time, and they can simply be replaced by new properties like `token` or whatever else is needed. "
+    },
+    {
+      "external_message_id": "comment:3181906651",
+      "author": "@hemna",
+      "posted_at": "2025-08-13T01:35:42+00:00",
+      "body": "Just ran into this problem trying to publish for the first time with uv. "
+    },
+    {
+      "external_message_id": "comment:3461462398",
+      "author": "@frobnitzem",
+      "posted_at": "2025-10-29T13:15:46+00:00",
+      "body": "I worked around this with a custom make rule:\n\n```\npublish: build ## Publish to pypi\n    @echo \"🚀 Publishing project\"\n    $(eval user := $(shell sed -ne 's/username *= *//p' $(HOME)/.pypirc))\n    $(eval pass := $(shell sed -ne 's/password *= *//p' $(HOME)/.pypirc))\n    uv run --isolated --no-project --with dist/*.whl tests/smoke_test.py\n    uv run --isolated --no-project --with dist/*.tar.gz tests/smoke_test.py\n    uv publish -u $(user) -p $(pass)\n\n.PHONY: build\nbuild: clean-build ## Build wheel file\n    @echo \"🚀 Creating wheel file\"\n    uv build\n\n.PHONY: clean-build\nclean-build: ## Clean build artifacts\n    @echo \"🚀 Removing build artifacts\"\n    uv run python -c \"import shutil; import os; shutil.rmtree('dist') if os.path.exists('dist') else None\"\n```"
+    },
+    {
+      "external_message_id": "comment:3863713992",
+      "author": "@PeterTheobald",
+      "posted_at": "2026-02-07T06:27:38+00:00",
+      "body": "I just ran into the same issue. I set up my package to use @bulletmark 's `uv-publish` wrapper. Works great until we have a more 'official' way to do authentication."
+    },
+    {
+      "external_message_id": "comment:4002141999",
+      "author": "@Spillium",
+      "posted_at": "2026-03-05T04:39:13+00:00",
+      "body": "Really hope this is implemented "
+    },
+    {
+      "external_message_id": "comment:4050414186",
+      "author": "@EricDuminil",
+      "posted_at": "2026-03-12T21:49:54+00:00",
+      "body": "I have different tokens for different servers, so I use configparser inside python inside a makefile in order to parse the correct token from ~/.pypirc.\n\nIf no token is found, an error is thrown and uv publish isn't called.\n\n```makefile\nhelp:     ## Show this help.\n\t@egrep -h '(\\s##\\s|^##\\s)' $(MAKEFILE_LIST) | egrep -v '^--' | awk 'BEGIN {FS = \":.*?## \"}; {printf \"\\033[32m  %-35s\\033[0m %s\\n\", $$1, $$2}'\n\ntests: ## Run detailed tests\n\tuv run pytest -v\n\nclean: ## Remove pyc and pycache\n\tfind . -type f -name '*.py[co]' -delete -o -type d -name __pycache__ -delete\n\trm -f dist/*.tar.gz\n\trm -f dist/*.whl\n\nbuild: clean tests ## Build PyPI package\n\tuv build\n\tunzip -l dist/*.whl\n\n_check_upload:\n\t@echo -n \"Are you sure you want to upload the package to PyPI? [y/N] \" && read ans && [ $${ans:-N} = y ]\n\nupload_package_to_testpypi: _check_upload build ## Upload PyPI package to https://test.pypi.org/\n\t$(MAKE) _upload SERVER=testpypi URL=https://test.pypi.org/legacy/\n\nupload_package_to_pypi: _check_upload build ## Upload PyPI package to https://pypi.org/\n\t$(MAKE) _upload SERVER=pypi\n\n_upload:\n\t@token=$$(python3 -c \"import configparser, os; c=configparser.ConfigParser(); c.read(os.path.expanduser('~/.pypirc')); print(c.get('$(SERVER)', 'password', fallback=''))\"); \\\n\t[ -n \"$$token\" ] || { echo \"No token found for [$(SERVER)] in ~/.pypirc\"; exit 1; }; \\\n\tUV_PUBLISH_TOKEN=$$token uv publish --verbose $(if $(URL),--publish-url $(URL),)\n\n.PHONY: help tests build\n```\n\nRunning `make` lists the available targets:\n\n```\n❯ make\n  help                                Show this help.\n  tests                               Run detailed tests\n  clean                               Remove pyc and pycache\n  build                               Build PyPI package\n  upload_package_to_testpypi          Upload PyPI package to https://test.pypi.org/\n  upload_package_to_pypi              Upload PyPI package to https://pypi.org/\n```"
+    },
+    {
+      "external_message_id": "comment:4254834170",
+      "author": "@mandeep",
+      "posted_at": "2026-04-15T19:24:35+00:00",
+      "body": "Has a decision been made on this feature? "
+    },
+    {
+      "external_message_id": "comment:7618737426",
+      "author": "@nerdoc",
+      "posted_at": "2026-12-11T11:19:27+00:00",
+      "body": "Many people (including me) are using different workarounds to \"solve\" this problem - fact is: we need a way of handing the per-project used correct pypi token to uv somehow. this could be done in a local .env file, reading ~/.pypirc or finding another format.\nBUT: it should be done, as wasting more time would only make the \"solutions\" more divergent.\nIn times of AI anyone will just vibecode together some script that \"solves\" the problem by parsing the .pypirc or the like - but it should be solved centrally, in uv.\n\n- uv.toml is not a good idea IMHO, as it looks like a file that wants to get checked into a VCS.\n- many working checkouts / branches of the same repo could be in different dirs, so putting it into a file of one directory won't help.\n\nthy .pypirc may be old-fashionned, but a simple\n```\n[target-project]\nusername = __token__\npassword = ...\n```\nis easily parseable.\n\nSo what exactly speaks strictly against at least *supporting* this way?"
+    }
+  ]
+}
