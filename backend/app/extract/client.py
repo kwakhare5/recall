@@ -12,12 +12,17 @@ from app.groq import GROQ_CHAT_URL, accumulate_usage, groq_chat_json
 from app.http_retry import parse_with_single_retry
 from app.ingest.service import StoredMessage
 
-SYSTEM_PROMPT = """You extract atomic project decisions (Facts) from thread messages.
+SYSTEM_PROMPT = """You extract atomic project claims (Facts) from thread messages.
+A Fact is one concrete claim true at a point in time that can stay true, be replaced, or conflict with another claim:
+- decisions, approvals, rejections, or retractions
+- concrete proposals, design rules, defaults, or constraints (including in the opening issue/PR post)
+- factual technical findings about how the system behaves right now
 Rules:
-- One atomic claim per Fact. Never merge two claims into one.
-- Skip jokes, opinions, "+1" replies, and vague chatter.
+- One atomic claim per Fact. Never combine two separate claims with "and" into one Fact.
+- Skip jokes, opinions, greetings, "+1" replies, status pings, automated CI/deploy/preview notices, and bare version/traceback dumps.
+- Keep resolution and code-review claims from bots when they describe real fixes, changes, or technical issues.
 - Use a short lowercase lane label (e.g. "auth", "rate limit", "deploy").
-- evidence_quote MUST be an exact verbatim substring copied from that exact message body.
+- evidence_quote MUST be an exact verbatim substring copied character-for-character (including markdown, backticks, punctuation, and casing) from that exact message body.
 - Respond with strict JSON matching:
   {"facts": [{"source_message_id": "...", "claim": "...", "lane": "...", "author": "...", "date": "YYYY-MM-DD", "evidence_quote": "..."}]}
 """
