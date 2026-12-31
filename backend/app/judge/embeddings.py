@@ -5,13 +5,25 @@ import time
 
 import httpx
 
-from app.http_retry import RETRYABLE_STATUS_CODES, retry_delay_seconds
+from app.http_retry import RETRYABLE_ERRORS, RETRYABLE_STATUS_CODES, retry_delay_seconds
 
 GEMINI_BATCH_EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
 _MAX_BATCH_SIZE = 100
 _MAX_RETRIES = 3
 _BASE_BACKOFF_SECONDS = 0.5
 _MAX_BACKOFF_SECONDS = 8.0
+
+
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    """Compute cosine similarity between two equal-length vectors."""
+    if len(a) != len(b) or not a:
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
 
 
 def format_vector(embedding: list[float]) -> str:
@@ -37,7 +49,7 @@ def _post_with_retry(
     for attempt in range(_MAX_RETRIES + 1):
         try:
             response = http_client.post(url, headers=headers, json=json_body)
-        except httpx.TimeoutException:
+        except RETRYABLE_ERRORS:
             if attempt >= _MAX_RETRIES:
                 raise
             time.sleep(

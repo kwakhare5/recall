@@ -83,6 +83,52 @@ class IngestRequest(BaseModel):
     date: str | None = None
 
 
+MAX_RAW_TEXT_CHARS = 200_000
+
+
+def _upstream_http_error(exc: Exception, *, service: str) -> HTTPException:
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code == 429:
+            return HTTPException(
+                status_code=429,
+                detail=f"{service} rate limit reached. Try again shortly.",
+            )
+        if code == 404 and service == "GitHub":
+            return HTTPException(
+                status_code=404,
+                detail="GitHub issue or PR not found.",
+            )
+        if code in (401, 403) and service == "GitHub":
+            return HTTPException(
+                status_code=502,
+                detail="GitHub rejected the request (check token or rate limit).",
+            )
+        if code in (500, 502, 503, 504):
+            return HTTPException(
+                status_code=503,
+                detail=f"{service} is temporarily unavailable. Try again shortly.",
+            )
+        return HTTPException(
+            status_code=502,
+            detail=f"{service} returned HTTP {code}.",
+        )
+    if isinstance(exc, httpx.TimeoutException):
+        return HTTPException(
+            status_code=503,
+            detail=f"{service} timed out. Try again shortly.",
+        )
+    if isinstance(exc, httpx.RequestError):
+        return HTTPException(
+            status_code=502,
+            detail=f"Could not reach {service}. Try again shortly.",
+        )
+    return HTTPException(
+        status_code=502,
+        detail=f"{service} returned an unexpected response.",
+    )
+
+
 class CommitProposal(BaseModel):
     id: str | None = None
     sourceId: str = Field(min_length=1)
@@ -149,6 +195,11 @@ def ingest_source(
     raw_text = (body.rawText or "").strip()
     if not github_url and not raw_text:
         raise HTTPException(status_code=400, detail="Provide either githubUrl or rawText")
+    if len(raw_text) > MAX_RAW_TEXT_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"rawText exceeds maximum length of {MAX_RAW_TEXT_CHARS} characters",
+        )
 
     settings = request.app.state.settings
     if github_url:
@@ -160,6 +211,8 @@ def ingest_source(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except (httpx.HTTPStatusError, httpx.RequestError) as exc:
+            raise _upstream_http_error(exc, service="GitHub") from exc
 
         with _db_connection(request) as conn:
             existing_source_id, existing_title, seen_ids = get_existing_source_messages(
@@ -195,16 +248,19 @@ def ingest_source(
             "proposals": [],
         }
 
-    proposals = build_proposals(
-        None,
-        card_id=parsed_card_id,
-        source_id=prepared.source_id,
-        source_label=prepared.title,
-        new_messages=prepared.new_messages,
-        settings=settings,
-        http_client=http_client,
-        conn_factory=lambda: _db_connection(request),
-    )
+    try:
+        proposals = build_proposals(
+            None,
+            card_id=parsed_card_id,
+            source_id=prepared.source_id,
+            source_label=prepared.title,
+            new_messages=prepared.new_messages,
+            settings=settings,
+            http_client=http_client,
+            conn_factory=lambda: _db_connection(request),
+        )
+    except (httpx.HTTPStatusError, httpx.RequestError, ValueError) as exc:
+        raise _upstream_http_error(exc, service="AI provider") from exc
 
     temp_to_external = {msg.id: msg.external_message_id for msg in prepared.new_messages}
     with _db_connection(request) as conn:
@@ -271,11 +327,14 @@ def commit_proposals(
 
         if missing_claims:
             keys = list(missing_claims.keys())
-            vectors = embed_claims(
-                [missing_claims[k] for k in keys],
-                settings=settings,
-                http_client=http_client,
-            )
+            try:
+                vectors = embed_claims(
+                    [missing_claims[k] for k in keys],
+                    settings=settings,
+                    http_client=http_client,
+                )
+            except (httpx.HTTPStatusError, httpx.RequestError) as exc:
+                raise _upstream_http_error(exc, service="Embedding provider") from exc
             for key, vec in zip(keys, vectors, strict=True):
                 _embedding_cache.set(key, vec)
                 for idx in missing_indices[key]:

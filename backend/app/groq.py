@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from app.http_retry import RETRYABLE_STATUS_CODES, retry_delay_seconds
+from app.http_retry import RETRYABLE_ERRORS, RETRYABLE_STATUS_CODES, retry_delay_seconds
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 _BASE_BACKOFF_SECONDS = 2.0
@@ -89,7 +89,7 @@ def groq_chat_json(
         while True:
             try:
                 response = http_client.post(api_url, headers=headers, json=body)
-            except httpx.TimeoutException:
+            except RETRYABLE_ERRORS:
                 if attempt < max_retries:
                     time.sleep(
                         retry_delay_seconds(

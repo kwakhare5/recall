@@ -47,6 +47,7 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     groq_api_key = os.getenv("GROQ_API_KEY", "").strip()
     gemini_chat_api_key = os.getenv("GEMINI_CHAT_API_KEY", "").strip() or None
     gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    extraction_model = os.getenv("EXTRACTION_MODEL", "").strip() or None
 
     missing: list[str] = []
     if not database_url:
@@ -55,6 +56,8 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         missing.append("GEMINI_CHAT_API_KEY or GROQ_API_KEY")
     if not gemini_api_key:
         missing.append("GEMINI_API_KEY")
+    if not extraction_model:
+        missing.append("EXTRACTION_MODEL")
     if missing:
         raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
 
@@ -76,7 +79,6 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
 
     chat_api_url = os.getenv("CHAT_API_URL", "").strip() or GROQ_CHAT_URL
     github_token = os.getenv("GITHUB_TOKEN", "").strip() or None
-    extraction_model = os.getenv("EXTRACTION_MODEL", "").strip() or None
     judgment_model = os.getenv("JUDGMENT_MODEL", "").strip() or extraction_model
     embedding_model = os.getenv("EMBEDDING_MODEL", "").strip() or "gemini-embedding-001"
 

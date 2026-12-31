@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 import threading
 import time
 from collections import OrderedDict
@@ -26,6 +25,7 @@ from app.judge import (
     DEFAULT_TOP_K,
     JudgmentResult,
     NeighborFact,
+    cosine_similarity,
     derive_message_kind,
     embed_text,
     embed_texts,
@@ -106,17 +106,6 @@ def get_or_embed_claim(
     return vec
 
 
-def _cosine_similarity(a: list[float], b: list[float]) -> float:
-    if len(a) != len(b) or not a:
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b, strict=True))
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(y * y for y in b))
-    if norm_a == 0.0 or norm_b == 0.0:
-        return 0.0
-    return dot / (norm_a * norm_b)
-
-
 def _parse_fact_date(raw: str) -> date:
     try:
         return date.fromisoformat(raw.strip())
@@ -160,7 +149,7 @@ def _merge_neighbors(
     for entry in batch_overlay:
         if entry.status not in ("live", "conflict"):
             continue
-        sim = _cosine_similarity(embedding, entry.embedding)
+        sim = cosine_similarity(embedding, entry.embedding)
         if sim >= min_similarity:
             merged.append(
                 NeighborFact(
@@ -232,7 +221,7 @@ def _partition_components(
 
     for i in range(n):
         for j in range(i + 1, n):
-            if _cosine_similarity(vectors[i], vectors[j]) >= min_similarity:
+            if cosine_similarity(vectors[i], vectors[j]) >= min_similarity:
                 _union(i, j)
 
     if db_neighbors_by_idx is not None:

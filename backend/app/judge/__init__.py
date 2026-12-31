@@ -1,4 +1,4 @@
-from app.judge.embeddings import embed_text, embed_texts, format_vector
+from app.judge.embeddings import cosine_similarity, embed_text, embed_texts, format_vector
 from app.judge.engine import JudgmentKind, JudgmentResult, judge_fact
 from app.judge.lookup import (
     DEFAULT_SIMILARITY_THRESHOLD,
@@ -14,6 +14,7 @@ __all__ = [
     "JudgmentKind",
     "JudgmentResult",
     "NeighborFact",
+    "cosine_similarity",
     "derive_message_kind",
     "embed_text",
     "embed_texts",

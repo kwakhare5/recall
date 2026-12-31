@@ -4,11 +4,13 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import math
+import time
 from typing import TypeVar
 
 import httpx
 
-RETRYABLE_STATUS_CODES = frozenset({429, 503})
+RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+RETRYABLE_ERRORS = (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError)
 _T = TypeVar("_T")
 
 
@@ -40,6 +42,45 @@ def retry_delay_seconds(
                     if not math.isnan(seconds):
                         return min(max(seconds, 0.0), max_seconds)
     return min(max(base_seconds * (2**attempt), 0.0), max_seconds)
+
+
+def request_with_retry(
+    send: Callable[[], httpx.Response],
+    *,
+    max_retries: int = 3,
+    base_seconds: float = 0.5,
+    max_seconds: float = 30.0,
+) -> httpx.Response:
+    """Execute an HTTP request callable with bounded retry on transient statuses/errors."""
+    for attempt in range(max_retries + 1):
+        try:
+            response = send()
+        except RETRYABLE_ERRORS:
+            if attempt >= max_retries:
+                raise
+            time.sleep(
+                retry_delay_seconds(
+                    None,
+                    attempt,
+                    base_seconds=base_seconds,
+                    max_seconds=max_seconds,
+                )
+            )
+            continue
+
+        if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_retries:
+            time.sleep(
+                retry_delay_seconds(
+                    response,
+                    attempt,
+                    base_seconds=base_seconds,
+                    max_seconds=max_seconds,
+                )
+            )
+            continue
+
+        return response
+    raise RuntimeError("Unreachable retry loop exit")  # pragma: no cover
 
 
 def parse_with_single_retry(

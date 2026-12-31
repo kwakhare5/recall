@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.http_retry import request_with_retry
+
 SourceKind = Literal["github_issue", "github_pr"]
 
 _GITHUB_PATH_RE = re.compile(r"^/([^/]+)/([^/]+)/(issues|pull)/(\d+)/?$")
@@ -34,6 +36,8 @@ class IngestedMessage:
     author: str
     posted_at: datetime
     body: str
+    path: str | None = None
+    diff_hunk: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,15 +93,24 @@ def _format_author(user: dict | None) -> str:
     return "@unknown"
 
 
-def _fetch_paginated(client: httpx.Client, url: str) -> list[dict]:
+def _fetch_paginated(
+    client: httpx.Client,
+    url: str,
+    *,
+    headers: dict[str, str],
+) -> list[dict]:
     items: list[dict] = []
     next_url: str | None = url
     while next_url is not None:
-        response = client.get(next_url, params={"per_page": 100} if next_url == url else None)
+        current_url = next_url
+        params = {"per_page": 100} if current_url == url else None
+        response = request_with_retry(
+            lambda u=current_url, p=params: client.get(u, headers=headers, params=p)
+        )
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, list):
-            raise ValueError(f"Expected list response from GitHub endpoint: {next_url}")
+            raise ValueError(f"Expected list response from GitHub endpoint: {current_url}")
         items.extend(payload)
         next_url = _next_link(response.headers.get("Link"))
     return items
@@ -125,7 +138,9 @@ def fetch_github_thread(
     headers = _build_headers(github_token)
 
     def _run(http_client: httpx.Client) -> GitHubThread:
-        issue_resp = http_client.get(f"{base}/issues/{ref.number}")
+        issue_resp = request_with_retry(
+            lambda: http_client.get(f"{base}/issues/{ref.number}", headers=headers)
+        )
         issue_resp.raise_for_status()
         issue_data = issue_resp.json()
 
@@ -134,31 +149,46 @@ def fetch_github_thread(
         main_body = issue_data.get("body") or ""
         title = issue_data.get("title") or f"{ref.owner}/{ref.repo}#{ref.number}"
 
-        messages: list[IngestedMessage] = [
-            IngestedMessage(
-                external_message_id=f"issue:{issue_data['id']}",
-                author=main_author,
-                posted_at=main_posted_at,
-                body=main_body,
+        messages: list[IngestedMessage] = []
+        if main_body.strip():
+            messages.append(
+                IngestedMessage(
+                    external_message_id=f"issue:{issue_data['id']}",
+                    author=main_author,
+                    posted_at=main_posted_at,
+                    body=main_body,
+                )
             )
-        ]
 
         if ref.kind == "github_pr":
             with ThreadPoolExecutor(max_workers=3) as executor:
                 comments_future = executor.submit(
-                    _fetch_paginated, http_client, f"{base}/issues/{ref.number}/comments"
+                    _fetch_paginated,
+                    http_client,
+                    f"{base}/issues/{ref.number}/comments",
+                    headers=headers,
                 )
                 reviews_future = executor.submit(
-                    _fetch_paginated, http_client, f"{base}/pulls/{ref.number}/reviews"
+                    _fetch_paginated,
+                    http_client,
+                    f"{base}/pulls/{ref.number}/reviews",
+                    headers=headers,
                 )
                 review_comments_future = executor.submit(
-                    _fetch_paginated, http_client, f"{base}/pulls/{ref.number}/comments"
+                    _fetch_paginated,
+                    http_client,
+                    f"{base}/pulls/{ref.number}/comments",
+                    headers=headers,
                 )
                 comments = comments_future.result()
                 reviews = reviews_future.result()
                 review_comments = review_comments_future.result()
         else:
-            comments = _fetch_paginated(http_client, f"{base}/issues/{ref.number}/comments")
+            comments = _fetch_paginated(
+                http_client,
+                f"{base}/issues/{ref.number}/comments",
+                headers=headers,
+            )
             reviews = []
             review_comments = []
 
@@ -199,6 +229,8 @@ def fetch_github_thread(
                     author=_format_author(review_comment.get("user")),
                     posted_at=_parse_datetime(review_comment.get("created_at")),
                     body=body,
+                    path=review_comment.get("path") or None,
+                    diff_hunk=review_comment.get("diff_hunk") or None,
                 )
             )
 
@@ -215,5 +247,5 @@ def fetch_github_thread(
 
     if client is not None:
         return _run(client)
-    with httpx.Client(headers=headers, timeout=30.0) as managed_client:
+    with httpx.Client(timeout=30.0) as managed_client:
         return _run(managed_client)

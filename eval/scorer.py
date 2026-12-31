@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -17,6 +16,7 @@ from eval.schemas import (
 )
 
 from app.extract.verify import verify_evidence_span
+from app.judge.embeddings import cosine_similarity
 
 ClaimMatcher = Callable[[str, str], bool]
 EmbedTextFn = Callable[[str], list[float]]
@@ -89,17 +89,6 @@ def _content_tokens(text: str) -> set[str]:
     return {w for w in words if w not in _STOPWORDS and len(w) > 1}
 
 
-def _cosine_similarity(a: list[float], b: list[float]) -> float:
-    if len(a) != len(b) or not a:
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b))
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(y * y for y in b))
-    if norm_a == 0.0 or norm_b == 0.0:
-        return 0.0
-    return dot / (norm_a * norm_b)
-
-
 def make_embedding_matcher(
     embed_fn: EmbedTextFn,
     *,
@@ -121,7 +110,7 @@ def make_embedding_matcher(
             return g.lower() == p.lower()
         if g.lower() == p.lower():
             return True
-        return _cosine_similarity(_embed_cached(g), _embed_cached(p)) >= min_similarity
+        return cosine_similarity(_embed_cached(g), _embed_cached(p)) >= min_similarity
 
     return _match
 

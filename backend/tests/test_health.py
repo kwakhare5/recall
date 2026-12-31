@@ -20,9 +20,11 @@ def test_load_settings_fails_loud_when_required_env_missing(monkeypatch: pytest.
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_CHAT_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("EXTRACTION_MODEL", raising=False)
 
     with pytest.raises(
-        RuntimeError, match="DATABASE_URL, GEMINI_CHAT_API_KEY or GROQ_API_KEY, GEMINI_API_KEY"
+        RuntimeError,
+        match="DATABASE_URL, GEMINI_CHAT_API_KEY or GROQ_API_KEY, GEMINI_API_KEY, EXTRACTION_MODEL",
     ):
         load_settings(env_file=None)
 
@@ -41,7 +43,7 @@ def test_load_settings_fails_loud_without_leaking_values(monkeypatch: pytest.Mon
     assert secret_url not in str(exc_info.value)
 
 
-def test_load_settings_leaves_extraction_model_unset_by_default(
+def test_load_settings_fails_loud_when_extraction_model_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/recall")
@@ -49,9 +51,8 @@ def test_load_settings_leaves_extraction_model_unset_by_default(
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     monkeypatch.delenv("EXTRACTION_MODEL", raising=False)
 
-    settings = load_settings(env_file=None)
-    assert settings.extraction_model is None
-    assert settings.embedding_model == "gemini-embedding-001"
+    with pytest.raises(RuntimeError, match="EXTRACTION_MODEL"):
+        load_settings(env_file=None)
 
 
 def test_health_returns_200_when_db_reachable() -> None:

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import threading
 import time
 from dataclasses import dataclass
@@ -27,7 +26,7 @@ from app.groq import GROQ_CHAT_URL, groq_chat_json
 from app.ingest.github import parse_iso_datetime
 from app.ingest.service import StoredMessage
 from app.ingest.workflow import build_proposals
-from app.judge.embeddings import embed_text
+from app.judge.embeddings import cosine_similarity, embed_text
 from app.judge.engine import JudgmentResult, judge_fact
 from app.judge.lookup import DEFAULT_SIMILARITY_THRESHOLD, DEFAULT_TOP_K, NeighborFact
 
@@ -35,17 +34,6 @@ BASELINE_SYSTEM_PROMPT = """You read an entire GitHub discussion thread and list
 Respond with strict JSON matching:
 {"facts": [{"source_message_id": "...", "claim": "...", "lane": "...", "author": "...", "date": "YYYY-MM-DD", "status": "live|dead|conflict", "evidence_quote": "..."}]}
 """
-
-
-def _cosine_similarity(a: list[float], b: list[float]) -> float:
-    if len(a) != len(b) or not a:
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b))
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(y * y for y in b))
-    if norm_a == 0.0 or norm_b == 0.0:
-        return 0.0
-    return dot / (norm_a * norm_b)
 
 
 @dataclass
@@ -84,7 +72,7 @@ class InMemoryFactStore:
         for entry in self._items:
             if entry.fact.status not in ("live", "conflict"):
                 continue
-            sim = _cosine_similarity(embedding, entry.embedding)
+            sim = cosine_similarity(embedding, entry.embedding)
             if sim >= min_similarity:
                 scored.append((sim, entry.fact))
 
