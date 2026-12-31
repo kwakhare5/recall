@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 import json
+import math
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -251,11 +252,11 @@ def commit_accepted_proposals(
                 confirms_fact_id = target_uuid
 
             raw_conf = getattr(proposal, "confidence", None)
-            confidence_val = (
-                max(0.0, min(1.0, float(raw_conf)))
-                if isinstance(raw_conf, (int, float)) and not isinstance(raw_conf, bool)
-                else None
-            )
+            confidence_val: float | None = None
+            if isinstance(raw_conf, (int, float)) and not isinstance(raw_conf, bool):
+                float_conf = float(raw_conf)
+                if math.isfinite(float_conf):
+                    confidence_val = max(0.0, min(1.0, float_conf))
 
             new_fact_id = uuid4()
             insert_ids.append(new_fact_id)

@@ -21,10 +21,19 @@ from app.ingest.commit import commit_accepted_proposals
 from app.ingest.github import GitHubThread, IngestedMessage
 from app.ingest.service import StoredMessage, persist_prepared_ingest, prepare_github_ingest
 from app.ingest.workflow import _embedding_cache, build_proposals
-from app.judge.engine import JudgmentResult, judge_fact, should_escalate_to_frontier
+from app.judge.engine import (
+    BATCH_SYSTEM_PROMPT,
+    FRONTIER_SYSTEM_PROMPT,
+    JudgmentResult,
+    _finalize_judgment,
+    judge_fact,
+    should_escalate_to_frontier,
+)
 from app.judge.lookup import (
     NeighborFact,
+    _build_or_tsquery,
     find_candidate_facts,
+    find_candidate_facts_batch,
     load_sibling_conflict_claims,
     rrf_fuse,
 )
@@ -166,6 +175,135 @@ def test_load_settings_ticket_12_flags(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.enable_hybrid_rrf is True
     assert s.rrf_lane_boost == pytest.approx(0.01)
     assert s.frontier_model == "frontier-x"
+
+
+def test_prompt_consistency_and_non_finite_confidence() -> None:
+    for field in (
+        "evidence_quote",
+        "evidence_verified",
+        "lane",
+        "message_kind",
+        "author_association",
+        "review_state",
+        "pr_merged",
+        "replaces_fact_id",
+        "sibling_conflict_claims",
+    ):
+        assert field in BATCH_SYSTEM_PROMPT
+    assert '"confidence": 0.0' in FRONTIER_SYSTEM_PROMPT
+
+    res_nan = _finalize_judgment(
+        judgment="confirm",
+        target_fact_id="n-1",
+        reason="ok",
+        candidate_ids={"n-1"},
+        confidence=float("nan"),
+    )
+    res_inf = _finalize_judgment(
+        judgment="confirm",
+        target_fact_id="n-1",
+        reason="ok",
+        candidate_ids={"n-1"},
+        confidence=float("inf"),
+    )
+    assert res_nan.confidence is None
+    assert res_inf.confidence is None
+    assert _build_or_tsquery("Switch default cache TTL from 60s to 300s!!") == (
+        "switch | default | cache | ttl | from | 60s | to | 300s"
+    )
+
+
+def test_zero_new_comment_pr_reimport_refreshes_pr_metadata() -> None:
+    url = _get_database_url()
+    pr_url = f"https://github.com/acme/repo/pull/{uuid4().int % 900000 + 1000}"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/comments") or path.endswith("/reviews"):
+            return httpx.Response(200, json=[])
+        if "/pulls/" in path:
+            return httpx.Response(
+                200,
+                json={
+                    "merged": True,
+                    "draft": False,
+                    "merged_by": {"login": "lead"},
+                    "closed_at": "2026-02-05T10:00:00Z",
+                },
+            )
+        return httpx.Response(
+            200,
+            headers={"ETag": '"etag-updated"'},
+            json={
+                "id": 991,
+                "title": "PR metadata refresh",
+                "body": "Keep Redis.",
+                "user": {"login": "maya"},
+                "created_at": "2026-02-01T10:00:00Z",
+            },
+        )
+
+    settings = Settings(
+        database_url="postgres://unused",
+        groq_api_key="g",
+        gemini_api_key="e",
+        extraction_model="ext",
+        judgment_model="judge",
+    )
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO cards (name, subtitle) VALUES (%s, '') RETURNING id",
+                    (f"pr-refresh-{uuid4().hex[:8]}",),
+                )
+                card_id = cur.fetchone()[0]
+                cur.execute(
+                    """
+                    INSERT INTO sources (card_id, kind, title, author, date, url, body, pr_merged, external_etag)
+                    VALUES (%s, 'github_pr', 'PR metadata refresh', '@maya', %s, %s, 'Keep Redis.', false, '"etag-old"')
+                    RETURNING id
+                    """,
+                    (card_id, date(2026, 2, 1), pr_url),
+                )
+                src_id = cur.fetchone()[0]
+                cur.execute(
+                    """
+                    INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
+                    VALUES (%s, 'issue:991', '@maya', %s, 'Keep Redis.')
+                    """,
+                    (src_id, datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc)),
+                )
+
+            app = create_app(settings=settings, db_ping=lambda: None)
+            mock_http = httpx.Client(transport=httpx.MockTransport(handler))
+
+            def _override_db() -> Iterator[psycopg.Connection]:
+                yield conn
+
+            from app.api import get_http_client
+
+            app.dependency_overrides[get_db] = _override_db
+            app.dependency_overrides[get_http_client] = lambda: mock_http
+            try:
+                client = TestClient(app)
+                resp = client.post(f"/cards/{card_id}/ingest", json={"githubUrl": pr_url})
+                assert resp.status_code == 200
+                assert resp.json()["proposals"] == []
+                assert resp.json()["reusedSource"] is True
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT pr_merged, merged_by, external_etag FROM sources WHERE id = %s",
+                        (src_id,),
+                    )
+                    assert cur.fetchone() == (True, "@lead", '"etag-updated"')
+            finally:
+                mock_http.close()
+        finally:
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()
 
 
 def test_frontier_escalation_opt_in_via_build_proposals() -> None:
@@ -452,6 +590,23 @@ def test_ticket_12_v3_neon_rrf_adr0006_confirm_provenance_audit_and_human_resolv
                 assert emb_model == "gemini-embedding-001"
                 assert emb_dim == 1536
 
+            # Seed a legacy pre-0003 fact with NULL embedding_model/embedding_dim
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO facts (
+                        card_id, source_id, source_message_id, claim, lane, author, date,
+                        status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                        embedding_model, embedding_dim, embedding
+                    )
+                    VALUES (%s, %s, %s, 'Default cache TTL is 60s', 'cache', '@a', %s,
+                            'live', 'Default cache TTL is 60s', 0, 24, true, NULL, NULL, %s::vector)
+                    RETURNING id
+                    """,
+                    (card_id, src_id, msg_id, date(2026, 2, 1), "[" + ",".join(f"{v:.7f}" for v in _basis_vec(6)) + "]"),
+                )
+                legacy_fact_id = cur.fetchone()[0]
+
             # Hybrid RRF finds fact A via FTS even with orthogonal vector (sim=0.0 < 0.95) and excludes other-embed-model
             rrf_hits = find_candidate_facts(
                 conn,
@@ -470,6 +625,23 @@ def test_ticket_12_v3_neon_rrf_adr0006_confirm_provenance_audit_and_human_resolv
             assert rrf_hits[0].author_association == "OWNER"
             assert rrf_hits[0].review_state == "APPROVED"
             assert rrf_hits[0].pr_merged is True
+
+            # Batched hybrid RRF uses OR-tsquery and keeps NULL-metadata legacy facts visible
+            batch_hits = find_candidate_facts_batch(
+                conn,
+                card_id=str(card_id),
+                embeddings=[_basis_vec(5), _basis_vec(7)],
+                top_k=5,
+                min_similarity=0.95,
+                embedding_model="gemini-embedding-001",
+                embedding_dim=1536,
+                query_texts=["X_RETRY_POLICY_V2", "Switch default cache TTL from 60s to 300s"],
+                query_lanes=["retry", "cache"],
+                use_hybrid_rrf=True,
+                lane_boost=0.01,
+            )
+            assert [h.id for h in batch_hits[0]] == [str(fact_a_id)]
+            assert [h.id for h in batch_hits[1]] == [str(legacy_fact_id)]
 
             # Seed conflict pair, verify sibling enrichment + human resolve audit + exact lane filter
             gid = uuid4()

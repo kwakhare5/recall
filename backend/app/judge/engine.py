@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -30,7 +31,21 @@ Rules:
   {"judgment": "kill|confirm|conflict|unrelated", "target_fact_id": "<id or null>", "reason": "..."}
 """
 
-FRONTIER_SYSTEM_PROMPT = SYSTEM_PROMPT + """- Also include "confidence" between 0.0 and 1.0 (null only if unsure).
+FRONTIER_SYSTEM_PROMPT = """You compare one new atomic project decision (Fact) against existing Facts in the same Card.
+Choose exactly one judgment:
+- "kill": ONLY when the new Fact explicitly supersedes, replaces, or reverses an existing Fact with clear intent or authority.
+- "confirm": The new Fact agrees with or reinforces an existing Fact.
+- "conflict": The new Fact clashes with an existing Fact AND it is unclear which one wins, OR it is a close call, OR authority/scope is ambiguous. NEVER guess a kill.
+- "unrelated": The new Fact is about a different decision or topic despite similar wording.
+
+Rules:
+- Check evidence_quote, evidence_verified, lane, message_kind, author_association, review_state, pr_merged, replaces_fact_id, and sibling_conflict_claims for scope or authority differences before flagging a "kill" or "conflict".
+- When judgment is "kill", "confirm", or "conflict", target_fact_id MUST be copied verbatim from the provided candidate fact ids.
+- When judgment is "unrelated", target_fact_id MUST be null.
+- Keep reason short and plain (one sentence).
+- Include "confidence" between 0.0 and 1.0 (null only if unsure).
+- Respond with strict JSON matching:
+  {"judgment": "kill|confirm|conflict|unrelated", "target_fact_id": "<id or null>", "reason": "...", "confidence": 0.0}
 """
 
 JUDGMENT_SCHEMA: dict[str, Any] = {
@@ -71,7 +86,7 @@ For every item in "items", choose exactly one judgment:
 
 Rules:
 - Return exactly one judgment per input item, copying each item's "id" verbatim.
-- Check evidence_quote and message_kind for scope or authority differences before flagging a "kill" or "conflict".
+- Check evidence_quote, evidence_verified, lane, message_kind, author_association, review_state, pr_merged, replaces_fact_id, and sibling_conflict_claims for scope or authority differences before flagging a "kill" or "conflict".
 - When judgment is "kill", "confirm", or "conflict", target_fact_id MUST be copied verbatim from THAT item's existing_candidates ids.
 - When judgment is "unrelated", target_fact_id MUST be null.
 - Keep reason short and plain (one sentence).
@@ -198,9 +213,11 @@ def _finalize_judgment(
     confidence: float | None = None,
 ) -> JudgmentResult:
     clean_reason = reason.strip()
-    clamped_conf = (
-        max(0.0, min(1.0, float(confidence))) if confidence is not None else None
-    )
+    clamped_conf: float | None = None
+    if confidence is not None:
+        raw_conf = float(confidence)
+        if math.isfinite(raw_conf):
+            clamped_conf = max(0.0, min(1.0, raw_conf))
     if judgment == "unrelated":
         return JudgmentResult(
             judgment="unrelated",

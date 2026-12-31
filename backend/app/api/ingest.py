@@ -241,6 +241,23 @@ def ingest_source(
         )
 
     if not prepared.new_messages:
+        if prepared.reused_source and any(
+            val is not None
+            for val in (
+                prepared.etag,
+                prepared.pr_merged,
+                prepared.pr_draft,
+                prepared.merged_by,
+                prepared.closed_at,
+            )
+        ):
+            with open_db(request) as conn:
+                persist_prepared_ingest(
+                    conn,
+                    card_id=str(parsed_card_id),
+                    prepared=prepared,
+                )
+                conn.commit()
         return {
             "sourceId": prepared.source_id,
             "reusedSource": prepared.reused_source,

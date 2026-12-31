@@ -32,7 +32,7 @@ Global rules: follow `C:\Users\kwakh\.agents\AGENTS.md` first. This file adds pr
 - Copy style: Simple, YC-style copy everywhere (all pages, whole project): use short, plain sentences and limited words so any visitor understands it in seconds. No unnecessary jargon, model names, internal flags, or dense technical terms unless essential.
 - Domain vocabulary: follow `GLOSSARY.md` (**Card**, **Source**, **Fact**, **Lane**, **Judgment**, **Live**, **Dead**, **Conflict**, **Evidence Span**).
 - Data / domain contracts:
-  - Facts are strictly atomic and never merged or auto-deleted. Dead facts stay with `killed_by_fact_id` and date.
+  - Facts are strictly atomic and never merged or auto-deleted. Dead facts stay with the date they died and, when replaced, `killed_by_fact_id` (human retractions may leave `killed_by_fact_id` null).
   - Every **Evidence Span** must match its **Source** verbatim so character offsets are verified server-side; mismatches are flagged `unverified`.
   - When a **Judgment** is uncertain between two clashing **Facts**, mark both **Conflict** and show both — never guess.
   - Human conflict resolution marks the losing **Fact** **Dead** with `killed_by` and `resolved_by = human`.
