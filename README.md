@@ -35,22 +35,15 @@
 ## Architecture
 
 ```mermaid
-flowchart TD
-    U["User"] --> FE["Next.js App (Vercel)"]
-    A["AI Agent"] -->|"read-only / MCP"| API["FastAPI Backend (Render)"]
-    FE -->|"HTTP JSON"| API
-
-    subgraph PIPE["Recall Pipeline"]
-        direction LR
-        ING["Ingest"] --> EXT["Extract & Verify"] --> JDG["Judge"] --> CMT["Commit"]
-    end
-
-    API --> ING
-    ING -->|"PR threads"| GH["GitHub REST API"]
-    EXT -->|"chunks"| LLM["Groq / Gemini"]
-    JDG -->|"embeddings + chat"| LLM
-    JDG -->|"neighbors"| DB[("Neon Postgres + pgvector")]
-    CMT --> DB
+flowchart LR
+    U["User"] --> FE["Next.js"]
+    A["AI Agent"] --> API
+    FE --> API["FastAPI"]
+    API --> ING["Ingest"] --> EXT["Extract"] --> JDG["Judge"] --> CMT["Commit"]
+    ING -.-> GH["GitHub"]
+    EXT -.-> LLM["Groq / Gemini"]
+    JDG -.-> LLM
+    JDG & CMT --> DB[("Postgres + pgvector")]
 ```
 
 - **Ingest:** Skips already-seen GitHub message IDs and fetches PR comments, reviews, and review comments in parallel.
