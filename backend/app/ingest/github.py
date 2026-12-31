@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Literal
@@ -142,7 +143,26 @@ def fetch_github_thread(
             )
         ]
 
-        for comment in _fetch_paginated(http_client, f"{base}/issues/{ref.number}/comments"):
+        if ref.kind == "github_pr":
+            with ThreadPoolExecutor(max_workers=3) as executor:
+                comments_future = executor.submit(
+                    _fetch_paginated, http_client, f"{base}/issues/{ref.number}/comments"
+                )
+                reviews_future = executor.submit(
+                    _fetch_paginated, http_client, f"{base}/pulls/{ref.number}/reviews"
+                )
+                review_comments_future = executor.submit(
+                    _fetch_paginated, http_client, f"{base}/pulls/{ref.number}/comments"
+                )
+                comments = comments_future.result()
+                reviews = reviews_future.result()
+                review_comments = review_comments_future.result()
+        else:
+            comments = _fetch_paginated(http_client, f"{base}/issues/{ref.number}/comments")
+            reviews = []
+            review_comments = []
+
+        for comment in comments:
             body = comment.get("body") or ""
             if not body.strip():
                 continue
@@ -155,33 +175,32 @@ def fetch_github_thread(
                 )
             )
 
-        if ref.kind == "github_pr":
-            # Skip empty bodies such as bare approvals
-            for review in _fetch_paginated(http_client, f"{base}/pulls/{ref.number}/reviews"):
-                body = review.get("body") or ""
-                if not body.strip():
-                    continue
-                messages.append(
-                    IngestedMessage(
-                        external_message_id=f"review:{review['id']}",
-                        author=_format_author(review.get("user")),
-                        posted_at=_parse_datetime(review.get("submitted_at") or review.get("created_at")),
-                        body=body,
-                    )
+        # Skip empty bodies such as bare approvals
+        for review in reviews:
+            body = review.get("body") or ""
+            if not body.strip():
+                continue
+            messages.append(
+                IngestedMessage(
+                    external_message_id=f"review:{review['id']}",
+                    author=_format_author(review.get("user")),
+                    posted_at=_parse_datetime(review.get("submitted_at") or review.get("created_at")),
+                    body=body,
                 )
+            )
 
-            for review_comment in _fetch_paginated(http_client, f"{base}/pulls/{ref.number}/comments"):
-                body = review_comment.get("body") or ""
-                if not body.strip():
-                    continue
-                messages.append(
-                    IngestedMessage(
-                        external_message_id=f"review_comment:{review_comment['id']}",
-                        author=_format_author(review_comment.get("user")),
-                        posted_at=_parse_datetime(review_comment.get("created_at")),
-                        body=body,
-                    )
+        for review_comment in review_comments:
+            body = review_comment.get("body") or ""
+            if not body.strip():
+                continue
+            messages.append(
+                IngestedMessage(
+                    external_message_id=f"review_comment:{review_comment['id']}",
+                    author=_format_author(review_comment.get("user")),
+                    posted_at=_parse_datetime(review_comment.get("created_at")),
+                    body=body,
                 )
+            )
 
         messages.sort(key=lambda msg: (msg.posted_at, msg.external_message_id))
         return GitHubThread(

@@ -104,6 +104,7 @@ def extract_facts(
     api_key: str,
     model: str | None,
     api_url: str = GROQ_CHAT_URL,
+    batch_size: int = 2,
     client: httpx.Client | None = None,
     usage_out: dict[str, int] | None = None,
 ) -> list[CandidateFact]:
@@ -112,49 +113,55 @@ def extract_facts(
         raise RuntimeError("Missing required environment variable: EXTRACTION_MODEL")
     if not api_key or not api_key.strip():
         raise RuntimeError("Missing required environment variable: GEMINI_CHAT_API_KEY or GROQ_API_KEY")
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
     if not messages:
         return []
 
-    messages_by_id = {msg.id: msg for msg in messages}
-    user_prompt = _build_user_prompt(messages)
-
-    def _call() -> str:
-        content, usage = groq_chat_json(
-            api_key=api_key,
-            model=model,
-            system_prompt=SYSTEM_PROMPT,
-            user_prompt=user_prompt,
-            api_url=api_url,
-            json_schema=FACT_BATCH_SCHEMA,
-            schema_name="fact_batch",
-            client=client,
-        )
-        accumulate_usage(usage_out, usage)
-        return content
-
-    parsed = parse_with_single_retry(
-        _call,
-        _RawFactBatch.model_validate_json,
-        "Chat API returned invalid fact JSON",
-    )
-
+    ordered_messages = sorted(messages, key=lambda msg: (msg.posted_at, msg.external_message_id))
     results: list[CandidateFact] = []
-    for raw in parsed.facts:
-        source_msg = messages_by_id.get(raw.source_message_id)
-        if source_msg is None:
-            continue
-        start, end, verified = verify_evidence_span(source_msg.body, raw.evidence_quote)
-        results.append(
-            CandidateFact(
-                source_message_id=raw.source_message_id,
-                claim=raw.claim.strip(),
-                lane=raw.lane.strip().lower(),
-                author=raw.author.strip(),
-                date=raw.date.strip(),
-                evidence_quote=raw.evidence_quote,
-                evidence_start=start,
-                evidence_end=end,
-                evidence_verified=verified,
+
+    for start_idx in range(0, len(ordered_messages), batch_size):
+        chunk = ordered_messages[start_idx : start_idx + batch_size]
+        chunk_by_id = {msg.id: msg for msg in chunk}
+        user_prompt = _build_user_prompt(chunk)
+
+        def _call(prompt: str = user_prompt) -> str:
+            content, usage = groq_chat_json(
+                api_key=api_key,
+                model=model,
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt,
+                api_url=api_url,
+                json_schema=FACT_BATCH_SCHEMA,
+                schema_name="fact_batch",
+                client=client,
             )
+            accumulate_usage(usage_out, usage)
+            return content
+
+        parsed = parse_with_single_retry(
+            _call,
+            _RawFactBatch.model_validate_json,
+            "Chat API returned invalid fact JSON",
         )
+
+        for raw in parsed.facts:
+            source_msg = chunk_by_id.get(raw.source_message_id)
+            if source_msg is None:
+                continue
+            start, end, verified = verify_evidence_span(source_msg.body, raw.evidence_quote)
+            results.append(
+                CandidateFact(
+                    source_message_id=raw.source_message_id,
+                    claim=raw.claim.strip(),
+                    lane=raw.lane.strip().lower(),
+                    author=raw.author.strip(),
+                    date=raw.date.strip(),
+                    evidence_quote=raw.evidence_quote,
+                    evidence_start=start,
+                    evidence_end=end,
+                    evidence_verified=verified,
+                )
+            )
     return results

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -168,6 +169,85 @@ def test_fetch_issue_only_hits_two_endpoints() -> None:
         "/repos/acme/recall/issues/7/comments",
     ]
     assert [m.external_message_id for m in thread.messages] == ["issue:70"]
+
+
+def test_fetch_pr_subfetches_run_concurrently_sort_deterministically_and_skip_empty_bodies() -> None:
+    barrier = threading.Barrier(3, timeout=2.0)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/repos/acme/recall/issues/11":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 110,
+                    "title": "Parallel fetch",
+                    "body": "Root PR body.",
+                    "user": {"login": "maya"},
+                    "created_at": "2026-01-10T10:00:00Z",
+                },
+            )
+        if path == "/repos/acme/recall/issues/11/comments":
+            barrier.wait()
+            return httpx.Response(
+                200,
+                json=[
+                    {"id": 112, "body": "   ", "user": {"login": "bot"}, "created_at": "2026-01-11T10:00:00Z"},
+                    {"id": 111, "body": "Late comment.", "user": {"login": "dev"}, "created_at": "2026-01-12T10:00:00Z"},
+                ],
+            )
+        if path == "/repos/acme/recall/pulls/11/reviews":
+            barrier.wait()
+            return httpx.Response(
+                200,
+                json=[
+                    {"id": 212, "body": "", "user": {"login": "bot"}, "submitted_at": "2026-01-11T09:00:00Z"},
+                    {"id": 211, "body": "Same timestamp review.", "user": {"login": "lead"}, "submitted_at": "2026-01-12T10:00:00Z"},
+                ],
+            )
+        if path == "/repos/acme/recall/pulls/11/comments":
+            barrier.wait()
+            return httpx.Response(
+                200,
+                json=[
+                    {"id": 312, "body": "\n\t", "user": {"login": "bot"}, "created_at": "2026-01-11T08:00:00Z"},
+                    {"id": 311, "body": "Earliest review comment.", "user": {"login": "sec"}, "created_at": "2026-01-11T10:00:00Z"},
+                ],
+            )
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        thread = fetch_github_thread("https://github.com/acme/recall/pull/11", client=client)
+
+    assert [m.external_message_id for m in thread.messages] == [
+        "issue:110",
+        "review_comment:311",
+        "comment:111",
+        "review:211",
+    ]
+
+
+def test_fetch_pr_propagates_subfetch_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/repos/acme/recall/issues/12":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 120,
+                    "title": "Error case",
+                    "body": "Root body.",
+                    "user": {"login": "maya"},
+                    "created_at": "2026-01-10T10:00:00Z",
+                },
+            )
+        if path == "/repos/acme/recall/pulls/12/reviews":
+            return httpx.Response(500, json={"message": "boom"})
+        return httpx.Response(200, json=[])
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            fetch_github_thread("https://github.com/acme/recall/pull/12", client=client)
 
 
 def test_ingest_raw_and_github_reimport_dedup_per_card() -> None:

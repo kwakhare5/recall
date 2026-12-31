@@ -7,6 +7,7 @@ from email.utils import format_datetime
 import httpx
 import pytest
 
+from app.config import load_settings
 from app.extract.client import FACT_BATCH_SCHEMA, GROQ_CHAT_URL, extract_facts
 from app.extract.verify import verify_evidence_span
 from app.groq import groq_chat_json
@@ -382,3 +383,183 @@ def test_groq_chat_json_parses_http_date_retry_after(monkeypatch: pytest.MonkeyP
     assert attempts == 2
     assert len(sleeps) == 1
     assert 0.0 <= sleeps[0] <= 5.5
+
+
+def test_load_settings_default_and_custom_extract_batch_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-test")
+    monkeypatch.delenv("EXTRACTION_BATCH_SIZE", raising=False)
+
+    assert load_settings(env_file=None).extract_batch_size == 2
+
+    monkeypatch.setenv("EXTRACTION_BATCH_SIZE", "4")
+    assert load_settings(env_file=None).extract_batch_size == 4
+
+
+@pytest.mark.parametrize("raw", ["0", "-2", "abc", ""])
+def test_load_settings_rejects_invalid_extract_batch_size(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-test")
+    monkeypatch.setenv("EXTRACTION_BATCH_SIZE", raw)
+
+    with pytest.raises(RuntimeError, match="EXTRACTION_BATCH_SIZE"):
+        load_settings(env_file=None)
+
+
+@pytest.mark.parametrize("bad_size", [0, -1])
+def test_extract_facts_rejects_non_positive_batch_size(bad_size: int) -> None:
+    with pytest.raises(ValueError, match="batch_size"):
+        extract_facts(_sample_messages(), api_key="test-key", model="test/model", batch_size=bad_size)
+
+
+def test_extract_facts_chunks_chronologically_preserves_bots_and_accumulates_usage() -> None:
+    t1 = datetime(2026, 1, 10, 12, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 1, 11, 12, 0, tzinfo=timezone.utc)
+    t3 = datetime(2026, 1, 12, 12, 0, tzinfo=timezone.utc)
+    # Intentionally unsorted; two messages share t2 and must tie-break on external_message_id.
+    messages = [
+        StoredMessage(
+            id="msg-5",
+            source_id="src-1",
+            external_message_id="comment:5",
+            author="@eve",
+            posted_at=t3,
+            body="Final decision: keep retries at 3.",
+        ),
+        StoredMessage(
+            id="msg-3",
+            source_id="src-1",
+            external_message_id="comment:3",
+            author="reviewer[bot]",
+            posted_at=t2,
+            body="Bot review: timeout should be 10s.",
+        ),
+        StoredMessage(
+            id="msg-1",
+            source_id="src-1",
+            external_message_id="comment:1",
+            author="@alice",
+            posted_at=t1,
+            body="Use Redis for rate limits.",
+        ),
+        StoredMessage(
+            id="msg-4",
+            source_id="src-1",
+            external_message_id="comment:4",
+            author="@dave",
+            posted_at=t2,
+            body="Agreed on 10s timeout for API calls.",
+        ),
+        StoredMessage(
+            id="msg-2",
+            source_id="src-1",
+            external_message_id="comment:2",
+            author="@bob",
+            posted_at=t1 + timedelta(hours=1),
+            body="Limit is 60 req/min.",
+        ),
+    ]
+
+    chunk_ids: list[list[str]] = []
+    chunk_authors: list[list[str]] = []
+    responses = [
+        {
+            "facts": [
+                {
+                    "source_message_id": "msg-1",
+                    "claim": "Rate limits use Redis",
+                    "lane": "rate limit",
+                    "author": "@alice",
+                    "date": "2026-01-10",
+                    "evidence_quote": "Use Redis for rate limits.",
+                },
+                {
+                    # Quote belongs to msg-1, not msg-2 -> must fail strict per-message verification.
+                    "source_message_id": "msg-2",
+                    "claim": "Wrong source quote",
+                    "lane": "rate limit",
+                    "author": "@bob",
+                    "date": "2026-01-10",
+                    "evidence_quote": "Use Redis for rate limits.",
+                },
+            ]
+        },
+        {
+            "facts": [
+                {
+                    "source_message_id": "msg-3",
+                    "claim": "Timeout should be 10s",
+                    "lane": "timeout",
+                    "author": "reviewer[bot]",
+                    "date": "2026-01-11",
+                    "evidence_quote": "timeout should be 10s.",
+                },
+                {
+                    # Cross-chunk message ID must be skipped.
+                    "source_message_id": "msg-1",
+                    "claim": "Cross chunk leak",
+                    "lane": "other",
+                    "author": "@alice",
+                    "date": "2026-01-10",
+                    "evidence_quote": "Use Redis for rate limits.",
+                },
+            ]
+        },
+        {
+            "facts": [
+                {
+                    "source_message_id": "msg-5",
+                    "claim": "Keep retries at 3",
+                    "lane": "retries",
+                    "author": "@eve",
+                    "date": "2026-01-12",
+                    "evidence_quote": "keep retries at 3.",
+                }
+            ]
+        },
+    ]
+    usages = [
+        {"prompt_tokens": 10, "completion_tokens": 5},
+        {"prompt_tokens": 20, "completion_tokens": 6},
+        {"prompt_tokens": 30, "completion_tokens": 7},
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        idx = len(chunk_ids)
+        body = json.loads(request.content.decode("utf-8"))
+        user_payload = json.loads(body["messages"][1]["content"])
+        chunk_ids.append([m["source_message_id"] for m in user_payload["messages"]])
+        chunk_authors.append([m["author"] for m in user_payload["messages"]])
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": json.dumps(responses[idx])}}],
+                "usage": usages[idx],
+            },
+        )
+
+    usage_total: dict[str, int] = {}
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        facts = extract_facts(
+            messages,
+            api_key="test-key",
+            model="test/model",
+            batch_size=2,
+            client=client,
+            usage_out=usage_total,
+        )
+
+    assert chunk_ids == [["msg-1", "msg-2"], ["msg-3", "msg-4"], ["msg-5"]]
+    assert chunk_authors[1] == ["reviewer[bot]", "@dave"]
+    assert usage_total == {"prompt_tokens": 60, "completion_tokens": 18, "total_tokens": 78}
+    assert [f.source_message_id for f in facts] == ["msg-1", "msg-2", "msg-3", "msg-5"]
+    assert facts[0].evidence_verified is True
+    assert facts[1].evidence_verified is False
+    assert facts[1].evidence_start is None and facts[1].evidence_end is None
+    assert facts[2].author == "reviewer[bot]"
+    assert facts[2].evidence_verified is True
+    assert facts[3].evidence_verified is True
