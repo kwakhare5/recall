@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowLeft, FileText } from "lucide-react";
-import type { Card, IngestResponse, ProposedFact } from "@/lib/types";
+import type { Card, ProposedFact } from "@/lib/types";
 import { ingestSource } from "@/lib/api";
 import { ProposalRow } from "./proposal-row";
 
@@ -41,10 +41,7 @@ export function AddThreadView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastFailedIngest, setLastFailedIngest] = useState<PendingIngest | null>(null);
-  const [ingestMeta, setIngestMeta] = useState<Pick<
-    IngestResponse,
-    "reusedSource" | "skippedCount"
-  > | null>(null);
+  const [skippedCount, setSkippedCount] = useState(0);
   const [proposals, setProposals] = useState<ProposedFact[] | null>(null);
 
   const runExtract = async (payload: PendingIngest) => {
@@ -59,10 +56,7 @@ export function AddThreadView({
         title: payload.githubUrl ? undefined : "pasted note",
         author: "you",
       });
-      setIngestMeta({
-        reusedSource: response.reusedSource,
-        skippedCount: response.skippedCount,
-      });
+      setSkippedCount(response.skippedCount);
       setProposals(response.proposals);
     } catch (err) {
       setError(toUiErrorMessage(err, "could not extract facts"));
@@ -129,7 +123,7 @@ export function AddThreadView({
             onChange={(e) => {
               setSelectedCardId(e.target.value);
               setProposals(null);
-              setIngestMeta(null);
+              setSkippedCount(0);
               setError(null);
               setLastFailedIngest(null);
             }}
@@ -209,10 +203,10 @@ export function AddThreadView({
       {proposals && proposals.length === 0 && (
         <div className="mt-5 px-6 py-6 bg-surface border border-line rounded-[16px] shadow-card text-center">
           <p className="text-[14.5px] font-medium text-ink">no new facts found</p>
-          {ingestMeta && ingestMeta.skippedCount > 0 && (
+          {skippedCount > 0 && (
             <p className="mt-1 text-[13px] text-ink-muted">
-              skipped {ingestMeta.skippedCount} already-imported GitHub{" "}
-              {ingestMeta.skippedCount === 1 ? "message" : "messages"}.
+              skipped {skippedCount} already-imported GitHub{" "}
+              {skippedCount === 1 ? "message" : "messages"}.
             </p>
           )}
         </div>
