@@ -1,0 +1,1261 @@
+[
+  {
+    "slug": "astral-sh__ruff__issue-13976",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.9105,
+    "prompt_tokens": 2821,
+    "completion_tokens": 273,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2445965114",
+        "claim": "isort should not handle the positioning of if TYPE_CHECKING blocks as it is only concerned with sorting imports.",
+        "lane": "isort",
+        "author": "@MichaReiser",
+        "date": "2024-10-30",
+        "status": "live",
+        "evidence_quote": "I don't think this should be part of `isort`. `isort` is only concerned with sorting imports and what I understand is that you want to configure the position of the `if TYPE_CHECKING` block.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:2445965114",
+        "claim": "Open to iterating on the TCH fix to place the TYPE_CHECKING block directly after all imports if safe.",
+        "lane": "flake8-type-checking",
+        "author": "@MichaReiser",
+        "date": "2024-10-30",
+        "status": "live",
+        "evidence_quote": "I'm open to iterating on the `TCH` fix to placing the `TYPE_CHECKING` block directly after all imports, if it is safe to do so.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__ruff__issue-1774",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.8679,
+    "prompt_tokens": 4524,
+    "completion_tokens": 118,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7780877968",
+        "claim": "Stabilize new rule categories in the next minor release without deprecating linter group selectors",
+        "lane": "rule-categorization",
+        "author": "@ntBre",
+        "date": "2026-12-16",
+        "status": "live",
+        "evidence_quote": "The plan is to stabilize the new categories in the next minor release, still without deprecating the linter group selectors, as Micha said.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__ruff__issue-8926",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.7427,
+    "prompt_tokens": 3626,
+    "completion_tokens": 9,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-14037",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.2379,
+    "prompt_tokens": 2697,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-14796",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.1661,
+    "prompt_tokens": 2796,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-17441",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 13.4881,
+    "prompt_tokens": 1008,
+    "completion_tokens": 111,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7847923554",
+        "claim": "The issue regarding using local file for highest resolution and package index for lowest-direct was addressed in PR #14910.",
+        "lane": "resolution",
+        "author": "@zaniebot",
+        "date": "2026-12-18",
+        "status": "live",
+        "evidence_quote": "It looks like this was addressed in #14910.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-1784",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.6079,
+    "prompt_tokens": 1299,
+    "completion_tokens": 167,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7181878603",
+        "claim": "Fixed by #22096 in 0.13.0 for new venvs on Python 3.10+, removing the virtualenv meta_path finder.",
+        "lane": "virtualenv implementation",
+        "author": "@sharifhsn",
+        "date": "2026-11-26",
+        "status": "live",
+        "evidence_quote": "Fixed by #22096 in 0.13.0 for new venvs on Python 3.10+.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-4056",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 5.8823,
+    "prompt_tokens": 3247,
+    "completion_tokens": 161,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7847863585",
+        "claim": "The issue regarding keyring cli calls differing from pip has been addressed in pull requests #4061 and #12651.",
+        "lane": "keyring",
+        "author": "@zaniebot",
+        "date": "2026-12-18",
+        "status": "live",
+        "evidence_quote": "It looks like this was addressed in [#4061](https://github.com/astral-sh/uv/pull/4061) and [#12651](https://github.com/astral-sh/uv/pull/12651).",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-4466",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.8896,
+    "prompt_tokens": 3338,
+    "completion_tokens": 115,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2539406410",
+        "claim": "A PR to update the environment lookup logic to use sys.path and avoid uninstalling packages from outside the virtual environment is welcome.",
+        "lane": "development",
+        "author": "@charliermarsh",
+        "date": "2024-12-12",
+        "status": "live",
+        "evidence_quote": "Definitely welcome. I\u2019s happy to answer questions too.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-7186",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.403,
+    "prompt_tokens": 5301,
+    "completion_tokens": 9,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__issue-7676",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.3685,
+    "prompt_tokens": 4067,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__pr-15343",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.7393,
+    "prompt_tokens": 3844,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "astral-sh__uv__pr-21376",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.7138,
+    "prompt_tokens": 4368,
+    "completion_tokens": 143,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:5525270075",
+        "claim": "Adapted the uninstall approach to support symlinks at arbitrary depth during uninstall based on feedback.",
+        "lane": "uninstall",
+        "author": "@charliermarsh",
+        "date": "2026-09-03",
+        "status": "live",
+        "evidence_quote": "@haampie -- nice, thank you for the great comment -- adapted the approach to support symlinks at arbitrary depth during uninstall!",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__issue-11215",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 7.585,
+    "prompt_tokens": 3406,
+    "completion_tokens": 112,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4477976729",
+        "claim": "Close the issue to prevent more automated AI-generated PRs.",
+        "lane": "issue management",
+        "author": "@tiangolo",
+        "date": "2026-05-18",
+        "status": "live",
+        "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__issue-13056",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.9927,
+    "prompt_tokens": 6779,
+    "completion_tokens": 120,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4478023283",
+        "claim": "Close the issue to prevent more automated AI generated PRs while continuing to track it internally.",
+        "lane": "issue management",
+        "author": "@tiangolo",
+        "date": "2026-05-18",
+        "status": "live",
+        "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead. \u2615",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__issue-13175",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 3.212,
+    "prompt_tokens": 2175,
+    "completion_tokens": 115,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4478027343",
+        "claim": "Closing the issue to prevent automated AI generated PRs while continuing to track internally.",
+        "lane": "issue management",
+        "author": "@tiangolo",
+        "date": "2026-05-18",
+        "status": "live",
+        "evidence_quote": "We'll continue tracking this internally, I'll close this one to prevent more automated AI generated PRs that only add to our overhead.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-12529",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 8.2431,
+    "prompt_tokens": 9663,
+    "completion_tokens": 115,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:6316923040",
+        "claim": "Close PR for lifespan dependency scope as the feature and implementation are complex and the maintainer prefers to tackle it directly later.",
+        "lane": "lifespan dependency scope",
+        "author": "@tiangolo",
+        "date": "2026-10-21",
+        "status": "dead",
+        "evidence_quote": "So, for now, I'll pass on this one, thanks! \u2615",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-14582",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.9766,
+    "prompt_tokens": 3532,
+    "completion_tokens": 145,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:3683765000",
+        "claim": "Close PR #14582 without merging, as the issue is to be resolved in Cadwyn instead.",
+        "lane": "response content serialization / pydantic v2 support",
+        "author": "@johnslavik",
+        "date": "2025-12-22",
+        "status": "dead",
+        "evidence_quote": "I understand that there's no need to go forward with this PR. I'll see if I can help fixing this in Cadwyn. If you'd like me to reopen, please let me know.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-2078",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.7558,
+    "prompt_tokens": 5440,
+    "completion_tokens": 112,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:4526250063",
+        "claim": "Add support for query parameter serialization styles pull request closed due to upcoming big refactors and features that might interact with this logic.",
+        "lane": "query parameter serialization styles",
+        "author": "@tiangolo",
+        "date": "2026-05-23",
+        "status": "dead",
+        "evidence_quote": "So, I'll close this one for now to keep things clean.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "fastapi__fastapi__pr-9700",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.4223,
+    "prompt_tokens": 4824,
+    "completion_tokens": 119,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2765392075",
+        "claim": "Update ReDoc version to use `@2` instead of a locked minor/patch version like `@2.4.0`",
+        "lane": "documentation",
+        "author": "@joakimnordling",
+        "date": "2025-03-31",
+        "status": "live",
+        "evidence_quote": "I've now updated to `@2` instead of `@2.4.0` in all places.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-30667",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 5.1098,
+    "prompt_tokens": 7960,
+    "completion_tokens": 9,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-36957",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.5998,
+    "prompt_tokens": 8470,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-40492",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 5.1143,
+    "prompt_tokens": 5332,
+    "completion_tokens": 145,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:5693992598",
+        "claim": "A middleware using documented jump_to=\"tools\" resolves directly to the tools node in _add_middleware_edge without passing through remaining post-model routing checks.",
+        "lane": "routing",
+        "author": "@jackjin1997",
+        "date": "2026-09-16",
+        "status": "live",
+        "evidence_quote": "Current master still resolves a middleware jump_to=\"tools\" directly to the tools node in _add_middleware_edge; that path does not pass through the remaining post-model routing checks.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__issue-40767",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.0707,
+    "prompt_tokens": 3482,
+    "completion_tokens": 125,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7749440282",
+        "claim": "PIIMiddleware apply_to_output parameter bug causing blanked parameters on tool calls is resolved via #41257.",
+        "lane": "bugfix",
+        "author": "@jclauson32",
+        "date": "2026-12-15",
+        "status": "live",
+        "evidence_quote": "@richardscarrott thank you for the fix in #41257. Marking this issue as resolved.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__pr-30802",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 5.0433,
+    "prompt_tokens": 3764,
+    "completion_tokens": 308,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2800032455",
+        "claim": "Remove the tool integration from langchain-community",
+        "lane": "tools",
+        "author": "@jamesliounis",
+        "date": "2025-04-13",
+        "status": "live",
+        "evidence_quote": "Removed the tool integration. Thanks for pointing this out.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "review_comment:2053127707",
+        "claim": "Remove the `enable_search_classifier` parameter and document it separately for users to pass themselves",
+        "lane": "parameters",
+        "author": "@jamesliounis",
+        "date": "2025-04-21",
+        "status": "live",
+        "evidence_quote": "I removed the `enable_search_classifier` param, it's better to add it to the Perplexity documentation directly and let users pass it themselves if needed.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "comment:3037026277",
+        "claim": "Close the pull request due to author being unresponsive",
+        "lane": "pull-request",
+        "author": "@ccurme",
+        "date": "2025-07-04",
+        "status": "live",
+        "evidence_quote": "Closing as author is unresponsive but please ping me if we want to keep iterating!",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__pr-33532",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.4439,
+    "prompt_tokens": 5052,
+    "completion_tokens": 356,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:3523081336",
+        "claim": "Add support for passing a callable function as the openai_api_key parameter in ChatOpenAI, OpenAI, and OpenAIEmbeddings classes to enable dynamic API key retrieval.",
+        "lane": "openai",
+        "author": "@marlenezw",
+        "date": "2025-10-16",
+        "status": "live",
+        "evidence_quote": "This PR adds support for passing a callable function as the openai_api_key parameter in ChatOpenAI, OpenAI, and OpenAIEmbeddings classes.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "review_comment:2440874544",
+        "claim": "Remove the environmental check for AZURE_OPENAI_API_KEY from standard ChatOpenAI classes to keep the implementation separate.",
+        "lane": "openai",
+        "author": "@marlenezw",
+        "date": "2025-10-17",
+        "status": "live",
+        "evidence_quote": "Sounds good! Let me remove that!",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "review:3361343510",
+        "claim": "Update implementation to support async callables for the async OpenAI client case.",
+        "lane": "openai",
+        "author": "@ccurme",
+        "date": "2025-10-21",
+        "status": "live",
+        "evidence_quote": "I've made some updates to support the async case, since the AsyncOpenAI client requires an async callable (otherwise await model.ainvoke(\"...\") errors out).",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "langchain-ai__langchain__pr-39252",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.3741,
+    "prompt_tokens": 4945,
+    "completion_tokens": 625,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "review_comment:3722080936",
+        "claim": "InternalCallTransformer detects tagged whole-BaseMessage events, clears the payload before downstream transformers run, and suppresses the raw event.",
+        "lane": "code",
+        "author": "@robin-agent[bot]",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "Fixed in the latest commit. InternalCallTransformer now detects tagged whole-BaseMessage events, clears the payload before downstream transformers run, and suppresses the raw event.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "review_comment:3722576844",
+        "claim": "The marker is a process-local random token checked by equality instead of a fixed True checked by truthiness to prevent user-supplied metadata injection attacks.",
+        "lane": "security",
+        "author": "@robin-agent[bot]",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "The marker is now a process-local random token (secrets.token_hex(16)) checked by equality instead of a fixed True checked by truthiness, so a caller can't forge it via config[\"metadata\"] without already running code in this process.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "review_comment:3723075621",
+        "claim": "Transformer factories are deduplicated by identity, allowing unhashable callable factories to remain valid.",
+        "lane": "code",
+        "author": "@robin-agent[bot]",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "Transformer factories are now deduplicated by identity, so unhashable callable factories remain valid; the new regression test covers this case.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-4",
+        "source_message_id": "review_comment:3723305494",
+        "claim": "Tagged internal calls are dropped from the raw event log entirely, and a namespace-scope guard ensures the transformer only touches events in its own scope.",
+        "lane": "code",
+        "author": "@robin-agent[bot]",
+        "date": "2026-08-05",
+        "status": "live",
+        "evidence_quote": "Reverted to dropping tagged internal calls from the raw event log entirely instead of publishing the mutated form... Also added a namespace-scope guard so this transformer only touches events in its own scope",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-11119",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 6.3251,
+    "prompt_tokens": 2796,
+    "completion_tokens": 267,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "issue:2740800088",
+        "claim": "In V3, change the behavior so that final fields with a default value are not considered class variables, and update the mypy plugin.",
+        "lane": "v3-behavior-change",
+        "author": "@Viicos",
+        "date": "2024-12-15",
+        "status": "live",
+        "evidence_quote": "In V3, change the behavior, and update the mypy plugin as necessary.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:6544471789",
+        "claim": "Removed the deprecated behavior for final fields with a default value being considered class variables.",
+        "lane": "v3-behavior-change",
+        "author": "@Viicos",
+        "date": "2026-10-31",
+        "status": "live",
+        "evidence_quote": "https://github.com/pydantic/pydantic/pull/14158 removed the deprecated behavior, and https://github.com/pydantic/pydantic/pull/14159 infers the type from the default is using a bare Final qualifier.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-11455",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.6687,
+    "prompt_tokens": 6528,
+    "completion_tokens": 126,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2669252428",
+        "claim": "Close the issue regarding Allow a WithConfig Annotation and track further discussion in a separate issue.",
+        "lane": "model config",
+        "author": "@Viicos",
+        "date": "2025-02-19",
+        "status": "dead",
+        "evidence_quote": "I opened this issue(https://github.com/pydantic/pydantic/issues/11467) to discuss it further. Closing this one for now.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-12548",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.1798,
+    "prompt_tokens": 10989,
+    "completion_tokens": 304,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:3588523145",
+        "claim": "Will not document the custom __init__ with Unpack and TypedDict approach in Pydantic docs, and will not add validation_types feature.",
+        "lane": "documentation",
+        "author": "@Viicos",
+        "date": "2025-11-28",
+        "status": "live",
+        "evidence_quote": "For the rest, you are free to implement it in your code but I'm not going to document it for the reasons I mentioned.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:3588523145",
+        "claim": "Will update the type checking integration page in Pydantic docs to mention defining `__init__()` inside an `if TYPE_CHECKING:` block.",
+        "lane": "documentation",
+        "author": "@Viicos",
+        "date": "2025-11-28",
+        "status": "live",
+        "evidence_quote": "I'll update the type checking integration page when I have some time, mentioning the `__init__()` in an `if TYPE_CHECKING:` block.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-2255",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.702,
+    "prompt_tokens": 5821,
+    "completion_tokens": 176,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:1971669989",
+        "claim": "Marking this as complete via https://github.com/pydantic/pydantic/pull/8237. This will be one of our highlight features for 2.7.0",
+        "lane": "deprecated field support",
+        "author": "@sydney-runkle",
+        "date": "2024-02-29",
+        "status": "live",
+        "evidence_quote": "Marking this as complete via https://github.com/pydantic/pydantic/pull/8237.\n\nThanks for the awesome work, @Viicos!!! This will be one of our highlight features for 2.7.0 \ud83d\ude80 !!",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-4790",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 3.5861,
+    "prompt_tokens": 5752,
+    "completion_tokens": 465,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:1328086417",
+        "claim": "Pydantic 2 will use a required dependency on pydantic-core which is written mostly in rust, and will not provide a pure-python version or remove the rust dependency.",
+        "lane": "rust-component",
+        "author": "@samuelcolvin",
+        "date": "2022-11-26",
+        "status": "live",
+        "evidence_quote": "Pydantic 2 (and probably all future releases) will be a pure python package with a required dependency of `pydantic-core` which is written mostly in rust... We can't just release `pydantic-core` as a pure python package because almost all the logic is written in rust.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:1328310760",
+        "claim": "The project uses maturin instead of setuptools_rust because maturin supports cross compilation without QEMU and supports pyproject.toml.",
+        "lane": "build-tooling",
+        "author": "@samuelcolvin",
+        "date": "2022-11-27",
+        "status": "live",
+        "evidence_quote": "It supports cross compilation to many different targets without all the mess of QEMU... We use `pyproject.toml` and `setuptools_rust` only supports `setup.py`",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "comment:4351806086",
+        "claim": "Rejecting requests to remove the maturin/Rust dependency.",
+        "lane": "rust-component",
+        "author": "@samuelcolvin",
+        "date": "2026-04-30",
+        "status": "live",
+        "evidence_quote": "no.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-6830",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 8.1715,
+    "prompt_tokens": 12335,
+    "completion_tokens": 99,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:3786615784",
+        "claim": "The original issue with the wrong serializer picked on union fields is resolved and working in recent versions of Pydantic.",
+        "lane": "serialization",
+        "author": "@Viicos",
+        "date": "2026-01-22",
+        "status": "live",
+        "evidence_quote": "The original issue is indeed working.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-7071",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.2395,
+    "prompt_tokens": 2397,
+    "completion_tokens": 9,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-7142",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.2464,
+    "prompt_tokens": 4171,
+    "completion_tokens": 176,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:8074659073",
+        "claim": "Private attributes are instantiated after validation, which is expected behavior; if tweaked before super().__init__(), they are not yet initialized, and if tweaked after, validators have already run.",
+        "lane": "validation and private attributes lifecycle",
+        "author": "@Viicos",
+        "date": "2026-12-25",
+        "status": "live",
+        "evidence_quote": "The order/behavior seen in the __init__() override is expected to me: calling super().__init__() (i.e. BaseModel.__init__()) delegates to validating the model. Private attributes are meant to be instantiated after validation. So if they are tweaked before calling super().__init__(), they won't be initialized yet.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-8888",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.6175,
+    "prompt_tokens": 5364,
+    "completion_tokens": 131,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2155013394",
+        "claim": "Close the pull request and issue based on earlier discussion regarding JSON schema generation for enum members.",
+        "lane": "json schema",
+        "author": "@sydney-runkle",
+        "date": "2024-06-07",
+        "status": "live",
+        "evidence_quote": "Closing based on https://github.com/pydantic/pydantic/pull/9029#issuecomment-2155012411 \ud83d\ude80 !",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__issue-9545",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.394,
+    "prompt_tokens": 35493,
+    "completion_tokens": 125,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:6549041828",
+        "claim": "A proper error will be raised regarding deep nesting via PR 14164.",
+        "lane": "validation/serialization error handling",
+        "author": "@Viicos",
+        "date": "2026-10-31",
+        "status": "live",
+        "evidence_quote": "Thanks for the investigation, a proper error will be raised with https://github.com/pydantic/pydantic/pull/14164.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "pydantic__pydantic__pr-11898",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.639,
+    "prompt_tokens": 6238,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-45184",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.9219,
+    "prompt_tokens": 4191,
+    "completion_tokens": 314,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:2218415129",
+        "claim": "Adding style={{ color: '' }} to the Image component bypasses the color: transparent inline style and removes the CSP error in Next.js 14.2.4",
+        "lane": "workarounds",
+        "author": "@Bernardoow",
+        "date": "2024-07-09",
+        "status": "live",
+        "evidence_quote": "My solution is similar to @MathiasGruber solution but I added just an empty string. It worked to NextJS 14.2.4 and the CSP was gone.\n\n<Image style={{color: ''}} />",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:1988319088",
+        "claim": "Using getImageProps and omitting the style property allows building a custom Image wrapper component to avoid CSP errors",
+        "lane": "workarounds",
+        "author": "@sneko",
+        "date": "2024-03-11",
+        "status": "live",
+        "evidence_quote": "export default function Image(props: ComponentProps<typeof NextImage>) {\n  const { props: nextProps } = getImageProps({\n    ...props,\n  });\n\n  const { style: _omit, ...delegated } = nextProps;\n\n  return <img {...delegated} />;\n}",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-51404",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.2206,
+    "prompt_tokens": 6023,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-90537",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 5.1045,
+    "prompt_tokens": 2239,
+    "completion_tokens": 159,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7670256455",
+        "claim": "The NoFallbackError leaking to console.error when dynamicParams = false rejects a param was fixed by PR #98964, which shipped in Next.js 16.4.0.",
+        "lane": "dynamic routes",
+        "author": "@github-actions[bot]",
+        "date": "2026-12-13",
+        "status": "live",
+        "evidence_quote": "This was fixed by #98964, which shipped in Next.js 16.4.0 and moves parameter rejection outside the response cache so it is no longer logged as a failed background task.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-96259",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 4.0054,
+    "prompt_tokens": 5415,
+    "completion_tokens": 171,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:6542370486",
+        "claim": "The dev server race corrupting prerender-manifest.json was fixed by PR #100521, which made the dev server read and write prerender-manifest.json synchronously.",
+        "lane": "dynamic routes, internationalization (i18n)",
+        "author": "@knitkode",
+        "date": "2026-10-31",
+        "status": "live",
+        "evidence_quote": "This is fixed on canary by #100521 (merged 2026-10-21): the dev server now reads and writes `prerender-manifest.json` synchronously, with no `await` in between.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-97898",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 2.136,
+    "prompt_tokens": 5613,
+    "completion_tokens": 332,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:5960377732",
+        "claim": "The client-side navigation redirect/notFound render loop issue is fixed on canary as of #99600.",
+        "lane": "linking and navigating",
+        "author": "@controversial",
+        "date": "2026-10-02",
+        "status": "live",
+        "evidence_quote": "Confirming this is now fixed on canary as of #99600, which includes https://github.com/react/react/pull/37739",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "comment:7547482026",
+        "claim": "The client-navigation redirect loop was fixed by PR #99600 and shipped in Next.js 16.4.0.",
+        "lane": "linking and navigating",
+        "author": "@github-actions[bot]",
+        "date": "2026-12-09",
+        "status": "live",
+        "evidence_quote": "The client-navigation redirect loop was fixed by [#99600](https://github.com/vercel/next.js/pull/99600), which shipped in Next.js 16.4.0.",
+        "evidence_verified": true,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__issue-98684",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.8381,
+    "prompt_tokens": 3584,
+    "completion_tokens": 192,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "comment:7582420893",
+        "claim": "The issue where a Link clicked while its prefetch is in flight commits with no title or an empty segment is fixed by PR #99706, released in Next.js 16.5.0 and later versions.",
+        "lane": "linking and navigating",
+        "author": "@github-actions[bot]",
+        "date": "2026-12-10",
+        "status": "live",
+        "evidence_quote": "This was fixed by #99706, first released in 16.5.0-canary.16 and included in Next.js 16.5.0.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__pr-102670",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 6.0478,
+    "prompt_tokens": 10493,
+    "completion_tokens": 594,
+    "facts": [
+      {
+        "id": "cheap-1",
+        "source_message_id": "review_comment:4772220634",
+        "claim": "Use existing AppPath and AppPage structs and parsers for NFT tracking and remove the hand-rolled segment filter",
+        "lane": "turbopack-next-integration",
+        "author": "@vercel-fleet-prod[bot]",
+        "date": "2026-12-02",
+        "status": "live",
+        "evidence_quote": "Done in a73bdb770e. The NFT now gets the route's AppPath from the endpoint... so the hand-rolled segment filter is gone.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-2",
+        "source_message_id": "review_comment:4772221745",
+        "claim": "Undo all changes to bench/* directory",
+        "lane": "satellite-packages",
+        "author": "@vercel-fleet-prod[bot]",
+        "date": "2026-12-02",
+        "status": "live",
+        "evidence_quote": "Done in a73bdb770e: bench/ is identical to canary now.",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-3",
+        "source_message_id": "review_comment:4772223352",
+        "claim": "Remove needsHash and let loadNFT handle entries without a hash for Turbopack",
+        "lane": "build-output-and-manifests",
+        "author": "@vercel-fleet-prod[bot]",
+        "date": "2026-12-02",
+        "status": "live",
+        "evidence_quote": "Removed needsHash in a73bdb770e. With hash: undefined alone the manifests got no assetsHashes entry, so loadNFT now hashes any entry without a hash when the bundler is Turbopack",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      },
+      {
+        "id": "cheap-4",
+        "source_message_id": "review_comment:4879630749",
+        "claim": "Look up Pages Router manifest by normalizePagePath using definition.pathname to remove bundler-specific code",
+        "lane": "pages-router",
+        "author": "@vercel-fleet-prod[bot]",
+        "date": "2026-12-10",
+        "status": "live",
+        "evidence_quote": "Fixed in 45ceb10: the Pages Router manifest is now looked up by normalizePagePath(this.definition.pathname).",
+        "evidence_verified": false,
+        "replaces_fact_id": null,
+        "killed_by_fact_id": null,
+        "conflict_group_id": null,
+        "judgment_reason": ""
+      }
+    ],
+    "error": null
+  },
+  {
+    "slug": "vercel__next.js__pr-88640",
+    "setup": "cheap",
+    "model": "gemini-3.5-flash-lite",
+    "latency_s": 1.9465,
+    "prompt_tokens": 12866,
+    "completion_tokens": 5,
+    "facts": [],
+    "error": null
+  }
+]
