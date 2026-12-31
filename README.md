@@ -36,14 +36,37 @@
 
 ```mermaid
 flowchart LR
-    U[User] --> FE[Next.js<br/>Vercel]
-    A[AI Agent] -->|read-only / MCP| API[FastAPI<br/>Render]
-    GH[GitHub / Notes] -->|ingest| API
-    FE --> API
-    API --> LLM[Groq / Gemini<br/>extract + judge]
-    API --> EMB[Gemini<br/>embeddings]
-    API --> DB[(Neon Postgres<br/>pgvector)]
+    U["User"] --> FE["Next.js Web App (Vercel)"]
+    A["AI Agent"] -->|"read-only / MCP"| LIVE["GET /cards/:id/live"]
+
+    subgraph BE["FastAPI Backend (Render)"]
+        API["REST API (/cards, /ingest, /commit, /resolve)"]
+        ING["Ingest (notes + parallel GitHub PR fetch)"]
+        EXT["Extract + Verify (chunks of 2, verbatim spans)"]
+        JDG["Judge (0.65 cutoff, quote + kind, parallel groups)"]
+        CMT["Commit (batched reads, atomic facts)"]
+    end
+
+    FE -->|"HTTP JSON"| API
+    LIVE --> DB
+    API --> ING
+    ING -->|"new messages"| EXT
+    EXT -->|"candidate facts"| JDG
+    JDG -->|"stateless proposals"| FE
+    FE -->|"reviewed facts"| CMT
+
+    ING <-->|"REST (idempotent)"| GH["GitHub Issues & PRs"]
+    EXT <-->|"chat JSON"| LLM["Groq / Gemini (chat)"]
+    JDG <-->|"batchEmbedContents"| EMB["Gemini Embeddings"]
+    JDG <-->|"chat JSON"| LLM
+    JDG -->|"one read (neighbors)"| DB
+    CMT --> DB[("Neon Postgres + pgvector")]
 ```
+
+- **Ingest:** Skips already-seen GitHub message IDs and fetches PR comments, reviews, and review comments in parallel.
+- **Extract & verify:** Processes messages in chronological chunks (`EXTRACTION_BATCH_SIZE`, default `2`), keeps meaningful `[bot]` review/fix claims, and checks every quote verbatim against its message body.
+- **Judge:** Embeds all claims in one batch, loads candidate neighbors in one closed DB read (`>= 0.65`), and judges independent groups in parallel as `kill`, `confirm`, `conflict`, or `unrelated`.
+- **Commit:** Never deletes or merges **Facts**; unsure clashes stay **Conflict** until a human picks the winner.
 
 ## Rules
 
