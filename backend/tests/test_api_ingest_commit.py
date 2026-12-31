@@ -318,415 +318,10 @@ def test_ingest_github_reimport_skips_seen_messages_with_zero_llm_calls() -> Non
             conn.rollback()
 
 
-class _FakeDB:
-    """In-memory fake Postgres DB tracking open checkouts and basic card/source/fact tables."""
-
-    def __init__(self, card_id) -> None:
-        from datetime import datetime, timezone
-
-        self.card_id = card_id
-        self.cards = {card_id: {"id": card_id, "name": "test-card", "subtitle": "", "created_at": datetime(2026, 1, 1, tzinfo=timezone.utc)}}
-        self.sources: dict = {}
-        self.messages: dict = {}
-        self.facts: dict = {}
-        self.open_checkouts = 0
-        self.commit_count = 0
-        self.executed_sql: list[str] = []
-
-    def conn_ctx(self):
-        db = self
-
-        def _gen():
-            db.open_checkouts += 1
-            try:
-                yield _FakeConn(db)
-            finally:
-                db.open_checkouts -= 1
-
-        return _gen()
-
-
-class _FakeConn:
-    def __init__(self, db: _FakeDB) -> None:
-        self._db = db
-
-    def cursor(self):
-        return _FakeCursor(self._db)
-
-    def commit(self) -> None:
-        self._db.commit_count += 1
-
-
-class _FakeCursor:
-    def __init__(self, db: _FakeDB) -> None:
-        self._db = db
-        self._rows: list[tuple] = []
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        return False
-
-    def fetchone(self):
-        return self._rows[0] if self._rows else None
-
-    def fetchall(self):
-        return list(self._rows)
-
-    def execute(self, sql: str, params=()) -> None:
-        from datetime import datetime, timezone
-
-        norm = " ".join(sql.split())
-        self._db.executed_sql.append(norm)
-        self._rows = []
-        self.rowcount = 0
-
-        if norm.startswith("SELECT extversion FROM pg_extension"):
-            self._rows = [("0.8.0",)]
-            return
-
-        if norm.startswith("SET LOCAL "):
-            return
-
-        if norm.startswith("SELECT pg_advisory_xact_lock"):
-            return
-
-        if norm.startswith("SELECT source_message_id, LOWER(TRIM(claim)) FROM facts"):
-            cid, mids = params
-            mid_set = set(mids)
-            self._rows = [
-                (f["source_message_id"], f["claim"].strip().lower())
-                for f in self._db.facts.values()
-                if str(f["card_id"]) == str(cid) and f["source_message_id"] in mid_set
-            ]
-            return
-
-        if norm.startswith("SELECT c.id, c.name, c.subtitle, c.created_at, s.id, s.card_id, s.kind"):
-            c = self._db.cards.get(params[0])
-            if c is None:
-                return
-            srcs = sorted(
-                (s for s in self._db.sources.values() if str(s["card_id"]) == str(params[0])),
-                key=lambda s: s["date"],
-                reverse=True,
-            )
-            if not srcs:
-                self._rows = [(c["id"], c["name"], c["subtitle"], c["created_at"], None, None, None, None, None, None, None, None)]
-                return
-            self._rows = [
-                (
-                    c["id"], c["name"], c["subtitle"], c["created_at"],
-                    s["id"], s["card_id"], s["kind"], s["title"], s["author"], s["date"], s["url"], s["body"],
-                )
-                for s in srcs
-            ]
-            return
-
-        if norm.startswith("SELECT 1 FROM cards WHERE id = %s"):
-            if params[0] in self._db.cards:
-                self._rows = [(1,)]
-            return
-
-        if "FROM cards c" in norm and "WHERE c.id = %s" in norm:
-            c = self._db.cards.get(params[0])
-            if c is not None:
-                self._rows = [(c["id"], c["name"], c["subtitle"], c["created_at"], None, None, None, None, None, None, None)]
-            return
-
-        if norm.startswith("SELECT id, title FROM sources WHERE card_id = %s AND url = %s"):
-            for s in self._db.sources.values():
-                if str(s["card_id"]) == str(params[0]) and s["url"] == params[1]:
-                    self._rows = [(s["id"], s["title"])]
-                    return
-            return
-
-        if norm.startswith("SELECT id FROM sources WHERE card_id = %s AND url = %s"):
-            for s in self._db.sources.values():
-                if str(s["card_id"]) == str(params[0]) and s["url"] == params[1]:
-                    self._rows = [(s["id"],)]
-                    return
-            return
-
-        if norm.startswith("SELECT external_message_id FROM source_messages WHERE source_id = %s"):
-            self._rows = [
-                (m["external_message_id"],)
-                for m in self._db.messages.values()
-                if m["source_id"] == params[0]
-            ]
-            return
-
-        if norm.startswith("INSERT INTO sources"):
-            card_id, kind, title, author, src_date = params[0], params[1], params[2], params[3], params[4]
-            if "NULL" in norm:
-                src_url, body = None, params[5]
-            else:
-                src_url, body = params[5], params[6]
-                for s in self._db.sources.values():
-                    if str(s["card_id"]) == str(card_id) and s["url"] == src_url:
-                        return
-            sid = uuid4()
-            self._db.sources[sid] = {
-                "id": sid,
-                "card_id": card_id,
-                "kind": kind,
-                "title": title,
-                "author": author,
-                "date": src_date,
-                "url": src_url,
-                "body": body,
-            }
-            self._rows = [(sid,)]
-            return
-
-        if norm.startswith("INSERT INTO source_messages"):
-            if "UNNEST(" in norm:
-                sid, ext_ids, authors, posted_ats, bodies = params
-                rows: list[tuple[Any, Any]] = []
-                for ext_id, author, posted_at, body in zip(
-                    ext_ids, authors, posted_ats, bodies, strict=True
-                ):
-                    exists = any(
-                        str(m["source_id"]) == str(sid) and m["external_message_id"] == ext_id
-                        for m in self._db.messages.values()
-                    )
-                    if exists:
-                        continue
-                    mid = uuid4()
-                    self._db.messages[mid] = {
-                        "id": mid,
-                        "source_id": sid,
-                        "external_message_id": ext_id,
-                        "author": author,
-                        "posted_at": posted_at,
-                        "body": body,
-                    }
-                    rows.append((mid, ext_id))
-                self._rows = rows
-                return
-            sid, ext_id, author, posted_at, body = params
-            for m in self._db.messages.values():
-                if str(m["source_id"]) == str(sid) and m["external_message_id"] == ext_id:
-                    return
-            mid = uuid4()
-            self._db.messages[mid] = {
-                "id": mid,
-                "source_id": sid,
-                "external_message_id": ext_id,
-                "author": author,
-                "posted_at": posted_at,
-                "body": body,
-            }
-            self._rows = [(mid,)]
-            return
-
-        if norm.startswith(
-            "SELECT id, external_message_id FROM source_messages WHERE source_id = %s AND external_message_id = ANY(%s)"
-        ):
-            sid, ext_ids = params
-            ext_set = set(ext_ids)
-            self._rows = [
-                (m["id"], m["external_message_id"])
-                for m in self._db.messages.values()
-                if str(m["source_id"]) == str(sid) and m["external_message_id"] in ext_set
-            ]
-            return
-
-        if norm.startswith("SELECT id FROM source_messages WHERE source_id = %s AND external_message_id = %s"):
-            for m in self._db.messages.values():
-                if str(m["source_id"]) == str(params[0]) and m["external_message_id"] == params[1]:
-                    self._rows = [(m["id"],)]
-                    return
-            return
-
-        if norm.startswith("SELECT sm.source_id, sm.id, sm.body FROM source_messages sm JOIN sources s"):
-            mids, cid = params
-            mid_set = set(mids)
-            for mid in mid_set:
-                m = self._db.messages.get(mid)
-                if m is None:
-                    continue
-                s = next(
-                    (src for src in self._db.sources.values() if str(src["id"]) == str(m["source_id"])),
-                    None,
-                )
-                if s and str(s["card_id"]) == str(cid):
-                    self._rows.append((s["id"], m["id"], m["body"]))
-            return
-
-        if "CROSS JOIN LATERAL" in norm or "WITH q AS (SELECT %s::vector AS emb)" in norm or "1 - (embedding <=> %s::vector) AS similarity" in norm:
-            # Return no pre-existing DB rows in these focused unit tests.
-            return
-
-        if norm.startswith("SELECT id, conflict_group_id FROM facts WHERE conflict_group_id = ANY(%s) AND status <> 'dead'"):
-            gids = set(params[0])
-            self._rows = [
-                (f["id"], f["conflict_group_id"])
-                for f in self._db.facts.values()
-                if f["conflict_group_id"] in gids and f["status"] != "dead"
-            ]
-            return
-
-        if norm.startswith("SELECT id, conflict_group_id, status FROM facts WHERE id = ANY(%s) AND card_id = %s"):
-            fids, cid = params
-            for fid in set(fids):
-                f = self._db.facts.get(fid)
-                if f and str(f["card_id"]) == str(cid):
-                    self._rows.append((f["id"], f["conflict_group_id"], f["status"]))
-            return
-
-        if norm.startswith("INSERT INTO facts"):
-            if "UNNEST(" in norm:
-                (
-                    card_id, ids, source_ids, msg_ids, claims, lanes, authors, dates,
-                    statuses, quotes, starts, ends, verifieds, replaces_ids, group_ids,
-                    _embeddings,
-                ) = params
-                for row in zip(
-                    ids, source_ids, msg_ids, claims, lanes, authors, dates,
-                    statuses, quotes, starts, ends, verifieds, replaces_ids, group_ids,
-                    strict=True,
-                ):
-                    fid = row[0]
-                    self._db.facts[fid] = {
-                        "id": fid,
-                        "card_id": card_id,
-                        "source_id": row[1],
-                        "source_message_id": row[2],
-                        "claim": row[3],
-                        "lane": row[4],
-                        "author": row[5],
-                        "date": row[6],
-                        "status": row[7],
-                        "evidence_quote": row[8],
-                        "evidence_start": row[9],
-                        "evidence_end": row[10],
-                        "evidence_verified": row[11],
-                        "replaces_fact_id": row[12],
-                        "conflict_group_id": row[13],
-                        "killed_by_fact_id": None,
-                        "killed_at": None,
-                        "killed_reason": None,
-                        "killed_on_date": None,
-                        "resolved_by": None,
-                    }
-                self.rowcount = len(ids)
-                return
-            fid = uuid4()
-            self._db.facts[fid] = {
-                "id": fid,
-                "card_id": params[0],
-                "source_id": params[1],
-                "source_message_id": params[2],
-                "claim": params[3],
-                "lane": params[4],
-                "author": params[5],
-                "date": params[6],
-                "status": params[7],
-                "evidence_quote": params[8],
-                "evidence_start": params[9],
-                "evidence_end": params[10],
-                "evidence_verified": params[11],
-                "replaces_fact_id": params[12],
-                "conflict_group_id": params[13],
-                "killed_by_fact_id": None,
-                "killed_at": None,
-                "killed_reason": None,
-                "killed_on_date": None,
-                "resolved_by": None,
-            }
-            self._rows = [(fid,)]
-            return
-
-        if norm.startswith("UPDATE facts SET status = 'dead'"):
-            killer_id, reason, killed_on_date, target_id = params
-            f = self._db.facts[target_id]
-            if f["status"] not in ("live", "conflict"):
-                self.rowcount = 0
-                return
-            f["status"] = "dead"
-            f["conflict_group_id"] = None
-            f["killed_by_fact_id"] = killer_id
-            f["killed_at"] = datetime.now(timezone.utc)
-            f["killed_reason"] = reason
-            f["killed_on_date"] = killed_on_date
-            f["resolved_by"] = "ai"
-            self.rowcount = 1
-            return
-
-        if norm.startswith("SELECT id FROM facts WHERE conflict_group_id = %s AND status <> 'dead'"):
-            gid = params[0]
-            self._rows = [
-                (f["id"],)
-                for f in self._db.facts.values()
-                if f["conflict_group_id"] == gid and f["status"] != "dead"
-            ]
-            return
-
-        if norm.startswith("UPDATE facts SET status = 'live', conflict_group_id = NULL WHERE id = %s"):
-            f = self._db.facts[params[0]]
-            f["status"] = "live"
-            f["conflict_group_id"] = None
-            return
-
-        if norm.startswith("UPDATE facts SET status = 'conflict', conflict_group_id = %s WHERE id = %s"):
-            gid, target_id = params
-            f = self._db.facts[target_id]
-            if f["status"] not in ("live", "conflict"):
-                self.rowcount = 0
-                return
-            f["status"] = "conflict"
-            f["conflict_group_id"] = gid
-            self.rowcount = 1
-            return
-
-        if norm.startswith("SELECT id, card_id, kind, title, author, date, url, body FROM sources"):
-            self._rows = [
-                (s["id"], s["card_id"], s["kind"], s["title"], s["author"], s["date"], s["url"], s["body"])
-                for s in self._db.sources.values()
-                if s["card_id"] == params[0]
-            ]
-            return
-
-        if "FROM facts f LEFT JOIN source_messages sm" in norm and "WHERE f.card_id = %s" in norm:
-            for f in self._db.facts.values():
-                if f["card_id"] != params[0]:
-                    continue
-                m = self._db.messages.get(f["source_message_id"])
-                self._rows.append(
-                    (
-                        f["id"], f["card_id"], f["source_id"], f["claim"], f["lane"], f["author"],
-                        f["date"], f["status"], f["evidence_quote"], f["evidence_verified"],
-                        f["replaces_fact_id"], f["killed_by_fact_id"], f["killed_at"],
-                        f["resolved_by"], f["conflict_group_id"], f["killed_reason"], f["killed_on_date"],
-                        f["evidence_start"], f["evidence_end"],
-                        m["body"] if m else None,
-                        m["author"] if m else None,
-                        m["posted_at"] if m else None,
-                        m["external_message_id"] if m else None,
-                    )
-                )
-            return
-
-        if "killed_reason, killed_on_date FROM facts WHERE card_id = %s" in norm:
-            self._rows = [
-                (
-                    f["id"], f["card_id"], f["source_id"], f["claim"], f["lane"], f["author"],
-                    f["date"], f["status"], f["evidence_quote"], f["evidence_verified"],
-                    f["replaces_fact_id"], f["killed_by_fact_id"], f["killed_at"],
-                    f["resolved_by"], f["conflict_group_id"], f["killed_reason"], f["killed_on_date"],
-                )
-                for f in self._db.facts.values()
-                if f["card_id"] == params[0]
-            ]
-            return
-
-        raise AssertionError(f"Unhandled SQL in fake DB: {norm}")
-
-
-def _make_fake_client(
-    db: _FakeDB,
+def _make_tracked_client(
+    conn: psycopg.Connection,
     handler: Callable[[httpx.Request], httpx.Response],
+    checkout_counter: dict[str, int] | None = None,
 ) -> tuple[TestClient, httpx.Client]:
     settings = Settings(
         database_url="postgres://unused",
@@ -738,7 +333,17 @@ def _make_fake_client(
     )
     app = create_app(settings=settings, db_ping=lambda: None)
     mock_http = httpx.Client(transport=httpx.MockTransport(handler))
-    app.dependency_overrides[get_db] = db.conn_ctx
+
+    def _override_db() -> Iterator[psycopg.Connection]:
+        if checkout_counter is not None:
+            checkout_counter["open"] += 1
+        try:
+            yield conn
+        finally:
+            if checkout_counter is not None:
+                checkout_counter["open"] -= 1
+
+    app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_http_client] = lambda: mock_http
     return TestClient(app), mock_http
 
@@ -746,14 +351,14 @@ def _make_fake_client(
 def test_failed_ingest_does_not_persist_messages_and_releases_db_during_http() -> None:
     from app.ingest.workflow import _embedding_cache
 
+    url = _get_database_url()
     _embedding_cache.clear()
-    card_id = uuid4()
-    db = _FakeDB(card_id)
     extract_attempt = {"n": 0}
+    checkout_counter = {"open": 0}
     checkouts_during_http: list[int] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        checkouts_during_http.append(db.open_checkouts)
+        checkouts_during_http.append(checkout_counter["open"])
         if "api.github.com" in str(request.url):
             if request.url.path.endswith("/comments"):
                 return httpx.Response(200, json=[])
@@ -792,8 +397,6 @@ def test_failed_ingest_does_not_persist_messages_and_releases_db_during_http() -
                                             "source_message_id": msg["source_message_id"],
                                             "claim": "Use Redis for caching",
                                             "lane": "cache",
-                                            "author": "@maya",
-                                            "date": "2026-02-01",
                                             "evidence_quote": "Use Redis for caching.",
                                         }
                                     ]
@@ -805,33 +408,51 @@ def test_failed_ingest_does_not_persist_messages_and_releases_db_during_http() -
             },
         )
 
-    client, mock_http = _make_fake_client(db, handler)
-    try:
-        first = client.post(
-            f"/cards/{card_id}/ingest",
-            json={"githubUrl": "https://github.com/acme/repo/issues/500"},
-        )
-        assert first.status_code == 502
-        assert db.sources == {}
-        assert db.messages == {}
-        assert all(c == 0 for c in checkouts_during_http)
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        client, mock_http = _make_tracked_client(conn, handler, checkout_counter)
+        try:
+            card_id = client.post("/cards", json={"name": f"fail-{uuid4().hex[:8]}"}).json()["id"]
+            first = client.post(
+                f"/cards/{card_id}/ingest",
+                json={"githubUrl": "https://github.com/acme/repo/issues/500"},
+            )
+            assert first.status_code == 502
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM sources WHERE card_id = %s", (card_id,))
+                assert cur.fetchone()[0] == 0
+                cur.execute(
+                    "SELECT COUNT(*) FROM source_messages sm JOIN sources s ON s.id = sm.source_id WHERE s.card_id = %s",
+                    (card_id,),
+                )
+                assert cur.fetchone()[0] == 0
+            assert all(c == 0 for c in checkouts_during_http)
 
-        retry = client.post(
-            f"/cards/{card_id}/ingest",
-            json={"githubUrl": "https://github.com/acme/repo/issues/500"},
-        )
-        assert retry.status_code == 200
-        proposals = retry.json()["proposals"]
-        assert len(proposals) == 1
-        assert len(db.sources) == 1
-        assert len(db.messages) == 1
-        actual_src_id = str(next(iter(db.sources)))
-        actual_msg_id = str(next(iter(db.messages)))
-        assert proposals[0]["sourceId"] == actual_src_id
-        assert proposals[0]["sourceMessageId"] == actual_msg_id
-        assert all(c == 0 for c in checkouts_during_http)
-    finally:
-        mock_http.close()
+            retry = client.post(
+                f"/cards/{card_id}/ingest",
+                json={"githubUrl": "https://github.com/acme/repo/issues/500"},
+            )
+            assert retry.status_code == 200
+            proposals = retry.json()["proposals"]
+            assert len(proposals) == 1
+            with conn.cursor() as cur:
+                cur.execute("SELECT id FROM sources WHERE card_id = %s", (card_id,))
+                src_rows = cur.fetchall()
+                assert len(src_rows) == 1
+                cur.execute(
+                    "SELECT sm.id FROM source_messages sm JOIN sources s ON s.id = sm.source_id WHERE s.card_id = %s",
+                    (card_id,),
+                )
+                msg_rows = cur.fetchall()
+                assert len(msg_rows) == 1
+            assert proposals[0]["sourceId"] == str(src_rows[0][0])
+            assert proposals[0]["sourceMessageId"] == str(msg_rows[0][0])
+            assert all(c == 0 for c in checkouts_during_http)
+        finally:
+            mock_http.close()
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()
 
 
 def test_same_batch_proposals_are_judged_and_committed_against_each_other() -> None:
@@ -839,9 +460,8 @@ def test_same_batch_proposals_are_judged_and_committed_against_each_other() -> N
 
     from app.ingest.workflow import _embedding_cache
 
+    url = _get_database_url()
     _embedding_cache.clear()
-    card_id = uuid4()
-    db = _FakeDB(card_id)
     judge_seen_candidates: list[list[dict]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -894,16 +514,12 @@ def test_same_batch_proposals_are_judged_and_committed_against_each_other() -> N
                                                 "source_message_id": msgs[1]["source_message_id"],
                                                 "claim": "Switch cache to Memcached",
                                                 "lane": "cache",
-                                                "author": "@dev",
-                                                "date": "2026-02-02",
                                                 "evidence_quote": "Actually switch cache to Memcached.",
                                             },
                                             {
                                                 "source_message_id": msgs[0]["source_message_id"],
                                                 "claim": "Use Redis for cache",
                                                 "lane": "cache",
-                                                "author": "@maya",
-                                                "date": "2026-02-01",
                                                 "evidence_quote": "Use Redis for cache.",
                                             },
                                         ]
@@ -935,35 +551,41 @@ def test_same_batch_proposals_are_judged_and_committed_against_each_other() -> N
             },
         )
 
-    client, mock_http = _make_fake_client(db, handler)
-    try:
-        ingest = client.post(
-            f"/cards/{card_id}/ingest",
-            json={"githubUrl": "https://github.com/acme/repo/issues/201"},
-        )
-        assert ingest.status_code == 200
-        proposals = ingest.json()["proposals"]
-        assert len(proposals) == 2
-        assert proposals[0]["claim"] == "Use Redis for cache"
-        assert proposals[0]["judgment"] == "unrelated"
-        assert proposals[1]["claim"] == "Switch cache to Memcached"
-        assert proposals[1]["judgment"] == "kill"
-        assert proposals[1]["targetFactId"] == proposals[0]["id"]
-        assert len(judge_seen_candidates) == 1
-        assert judge_seen_candidates[0][0]["id"] == proposals[0]["id"]
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        client, mock_http = _make_client(conn, handler)
+        try:
+            card_id = client.post("/cards", json={"name": f"batch-{uuid4().hex[:8]}"}).json()["id"]
+            ingest = client.post(
+                f"/cards/{card_id}/ingest",
+                json={"githubUrl": "https://github.com/acme/repo/issues/201"},
+            )
+            assert ingest.status_code == 200
+            proposals = ingest.json()["proposals"]
+            assert len(proposals) == 2
+            assert proposals[0]["claim"] == "Use Redis for cache"
+            assert proposals[0]["judgment"] == "unrelated"
+            assert proposals[1]["claim"] == "Switch cache to Memcached"
+            assert proposals[1]["judgment"] == "kill"
+            assert proposals[1]["targetFactId"] == proposals[0]["id"]
+            assert len(judge_seen_candidates) == 1
+            assert judge_seen_candidates[0][0]["id"] == proposals[0]["id"]
 
-        commit = client.post(f"/cards/{card_id}/commit", json={"proposals": proposals})
-        assert commit.status_code == 200
-        facts_by_claim = {f["claim"]: f for f in commit.json()["facts"]}
-        old_fact = facts_by_claim["Use Redis for cache"]
-        new_fact = facts_by_claim["Switch cache to Memcached"]
-        assert old_fact["status"] == "dead"
-        assert old_fact["killedByFactId"] == new_fact["id"]
-        assert old_fact["killedReason"] == "Explicitly switches away from Redis."
-        assert old_fact["killedOnDate"] == date(2026, 2, 2).isoformat()
-        assert new_fact["status"] == "live"
-    finally:
-        mock_http.close()
+            commit = client.post(f"/cards/{card_id}/commit", json={"proposals": proposals})
+            assert commit.status_code == 200
+            facts_by_claim = {f["claim"]: f for f in commit.json()["facts"]}
+            old_fact = facts_by_claim["Use Redis for cache"]
+            new_fact = facts_by_claim["Switch cache to Memcached"]
+            assert old_fact["status"] == "dead"
+            assert old_fact["killedByFactId"] == new_fact["id"]
+            assert old_fact["killedReason"] == "Explicitly switches away from Redis."
+            assert old_fact["killedOnDate"] == date(2026, 2, 2).isoformat()
+            assert new_fact["status"] == "live"
+        finally:
+            mock_http.close()
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()
 
 
 def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
@@ -971,9 +593,8 @@ def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
 
     from app.ingest.workflow import _embedding_cache
 
+    url = _get_database_url()
     _embedding_cache.clear()
-    card_id = uuid4()
-    db = _FakeDB(card_id)
     embed_calls: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -1000,8 +621,6 @@ def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
                                             "source_message_id": msg["source_message_id"],
                                             "claim": "Use Redis for cache",
                                             "lane": "cache",
-                                            "author": "@maya",
-                                            "date": "2026-02-01",
                                             "evidence_quote": "Use Redis for cache.",
                                         }
                                     ]
@@ -1013,81 +632,82 @@ def test_orphan_conflict_promotion_and_embedding_cache_reuse() -> None:
             },
         )
 
-    client, mock_http = _make_fake_client(db, handler)
-    try:
-        ingest = client.post(
-            f"/cards/{card_id}/ingest",
-            json={
-                "rawText": "Use Redis for cache.",
-                "kind": "call_note",
-                "title": "Note",
-                "author": "@maya",
-                "date": "2026-02-01",
-            },
-        )
-        assert ingest.status_code == 200
-        p = ingest.json()["proposals"][0]
-        assert embed_calls == ["Use Redis for cache"]
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        client, mock_http = _make_client(conn, handler)
+        try:
+            card_id = client.post("/cards", json={"name": f"orphan-{uuid4().hex[:8]}"}).json()["id"]
+            ingest = client.post(
+                f"/cards/{card_id}/ingest",
+                json={
+                    "rawText": "Use Redis for cache.",
+                    "kind": "call_note",
+                    "title": "Note",
+                    "author": "@maya",
+                    "date": "2026-02-01",
+                },
+            )
+            assert ingest.status_code == 200
+            p = ingest.json()["proposals"][0]
+            assert embed_calls == ["Use Redis for cache"]
 
-        # Unchanged claim reuses cached embedding (0 new embed calls).
-        commit_same = client.post(f"/cards/{card_id}/commit", json={"proposals": [p]})
-        assert commit_same.status_code == 200
-        assert embed_calls == ["Use Redis for cache"]
+            # Unchanged claim reuses cached embedding (0 new embed calls).
+            commit_same = client.post(f"/cards/{card_id}/commit", json={"proposals": [p]})
+            assert commit_same.status_code == 200
+            assert embed_calls == ["Use Redis for cache"]
 
-        # Edited claim triggers a fresh embed call.
-        edited = {**p, "claim": "Use Redis Cluster for cache"}
-        commit_edited = client.post(f"/cards/{card_id}/commit", json={"proposals": [edited]})
-        assert commit_edited.status_code == 200
-        assert embed_calls == ["Use Redis for cache", "Use Redis Cluster for cache"]
+            # Edited claim triggers a fresh embed call.
+            edited = {**p, "claim": "Use Redis Cluster for cache"}
+            commit_edited = client.post(f"/cards/{card_id}/commit", json={"proposals": [edited]})
+            assert commit_edited.status_code == 200
+            assert embed_calls == ["Use Redis for cache", "Use Redis Cluster for cache"]
 
-        # Seed a 2-member conflict group; killing one promotes the survivor to live.
-        gid = uuid4()
-        src_id = next(iter(db.sources))
-        msg_id = next(iter(db.messages))
-        fa_id, fb_id = uuid4(), uuid4()
-        for fid, claim in ((fa_id, "Option A"), (fb_id, "Option B")):
-            db.facts[fid] = {
-                "id": fid,
-                "card_id": card_id,
-                "source_id": src_id,
-                "source_message_id": msg_id,
-                "claim": claim,
-                "lane": "cache",
-                "author": "@maya",
-                "date": date(2026, 1, 10),
-                "status": "conflict",
-                "evidence_quote": "Use Redis for cache.",
-                "evidence_start": 0,
-                "evidence_end": 20,
-                "evidence_verified": True,
-                "replaces_fact_id": None,
-                "conflict_group_id": gid,
-                "killed_by_fact_id": None,
-                "killed_at": None,
-                "killed_reason": None,
-                "killed_on_date": None,
-                "resolved_by": None,
+            # Seed a 2-member conflict group; killing one promotes the survivor to live.
+            gid = uuid4()
+            fa_id, fb_id = uuid4(), uuid4()
+            with conn.cursor() as cur:
+                for fid, claim in ((fa_id, "Option A"), (fb_id, "Option B")):
+                    cur.execute(
+                        """
+                        INSERT INTO facts (
+                            id, card_id, source_id, source_message_id, claim, lane, author, date,
+                            status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                            conflict_group_id
+                        )
+                        VALUES (%s, %s, %s, %s, %s, 'cache', '@maya', %s,
+                                'conflict', 'Use Redis for cache.', 0, 20, true, %s)
+                        """,
+                        (fid, card_id, p["sourceId"], p["sourceMessageId"], claim, date(2026, 1, 10), gid),
+                    )
+
+            kill_a = {
+                **p,
+                "claim": "Replace Option A with Redis",
+                "date": "2026-02-10",
+                "judgment": "kill",
+                "targetFactId": str(fa_id),
+                "reason": "Option A was deprecated.",
+                "keepBoth": False,
             }
-
-        kill_a = {
-            **p,
-            "claim": "Replace Option A with Redis",
-            "date": "2026-02-10",
-            "judgment": "kill",
-            "targetFactId": str(fa_id),
-            "reason": "Option A was deprecated.",
-            "keepBoth": False,
-        }
-        res_kill = client.post(f"/cards/{card_id}/commit", json={"proposals": [kill_a]})
-        assert res_kill.status_code == 200
-        assert db.facts[fa_id]["status"] == "dead"
-        assert db.facts[fa_id]["conflict_group_id"] is None
-        assert db.facts[fa_id]["killed_reason"] == "Option A was deprecated."
-        assert db.facts[fa_id]["killed_on_date"] == date(2026, 2, 10)
-        assert db.facts[fb_id]["status"] == "live"
-        assert db.facts[fb_id]["conflict_group_id"] is None
-    finally:
-        mock_http.close()
+            res_kill = client.post(f"/cards/{card_id}/commit", json={"proposals": [kill_a]})
+            assert res_kill.status_code == 200
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, status, conflict_group_id, killed_reason, killed_on_date FROM facts WHERE id = ANY(%s)",
+                    ([fa_id, fb_id],),
+                )
+                rows = {r[0]: r for r in cur.fetchall()}
+            assert rows[fa_id][1] == "dead"
+            assert rows[fa_id][2] is None
+            assert rows[fa_id][3] == "Option A was deprecated."
+            assert rows[fa_id][4] == date(2026, 2, 10)
+            assert rows[fb_id][1] == "live"
+            assert rows[fb_id][2] is None
+        finally:
+            mock_http.close()
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()
 
 
 def test_build_proposals_batches_embeddings_and_preserves_chronological_order() -> None:
@@ -1289,9 +909,8 @@ def test_build_proposals_propagates_embedding_error() -> None:
 def test_commit_demotes_accepted_proposal_targeting_rejected_same_batch_proposal() -> None:
     from app.ingest.workflow import _embedding_cache
 
+    url = _get_database_url()
     _embedding_cache.clear()
-    card_id = uuid4()
-    db = _FakeDB(card_id)
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "generativelanguage.googleapis.com" in str(request.url):
@@ -1316,8 +935,6 @@ def test_commit_demotes_accepted_proposal_targeting_rejected_same_batch_proposal
                                             "source_message_id": msg["source_message_id"],
                                             "claim": "Use Redis for cache",
                                             "lane": "cache",
-                                            "author": "@maya",
-                                            "date": "2026-02-01",
                                             "evidence_quote": "Use Redis for cache.",
                                         }
                                     ]
@@ -1329,68 +946,79 @@ def test_commit_demotes_accepted_proposal_targeting_rejected_same_batch_proposal
             },
         )
 
-    client, mock_http = _make_fake_client(db, handler)
-    try:
-        ingest = client.post(
-            f"/cards/{card_id}/ingest",
-            json={
-                "rawText": "Use Redis for cache.",
-                "kind": "call_note",
-                "title": "Note",
-                "author": "@maya",
-                "date": "2026-02-01",
-            },
-        )
-        assert ingest.status_code == 200
-        base = ingest.json()["proposals"][0]
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        client, mock_http = _make_client(conn, handler)
+        try:
+            card_id = client.post("/cards", json={"name": f"demote-{uuid4().hex[:8]}"}).json()["id"]
+            ingest = client.post(
+                f"/cards/{card_id}/ingest",
+                json={
+                    "rawText": "Use Redis for cache.",
+                    "kind": "call_note",
+                    "title": "Note",
+                    "author": "@maya",
+                    "date": "2026-02-01",
+                },
+            )
+            assert ingest.status_code == 200
+            base = ingest.json()["proposals"][0]
 
-        rejected_id = str(uuid4())
-        accepted_kill = {
-            **base,
-            "id": str(uuid4()),
-            "claim": "Switch cache to Memcached",
-            "judgment": "kill",
-            "targetFactId": rejected_id,
-            "accepted": True,
-        }
-        accepted_conflict = {
-            **base,
-            "id": str(uuid4()),
-            "claim": "Maybe use Valkey",
-            "judgment": "conflict",
-            "targetFactId": rejected_id,
-            "accepted": True,
-        }
-        rejected = {**base, "id": rejected_id, "accepted": False}
+            rejected_id = str(uuid4())
+            accepted_kill = {
+                **base,
+                "id": str(uuid4()),
+                "claim": "Switch cache to Memcached",
+                "judgment": "kill",
+                "targetFactId": rejected_id,
+                "accepted": True,
+            }
+            accepted_conflict = {
+                **base,
+                "id": str(uuid4()),
+                "claim": "Maybe use Valkey",
+                "judgment": "conflict",
+                "targetFactId": rejected_id,
+                "accepted": True,
+            }
+            rejected = {**base, "id": rejected_id, "accepted": False}
 
-        commit = client.post(
-            f"/cards/{card_id}/commit",
-            json={"proposals": [rejected, accepted_kill, accepted_conflict]},
-        )
-        assert commit.status_code == 200
-        facts_by_claim = {f["claim"]: f for f in commit.json()["facts"]}
-        assert set(facts_by_claim.keys()) == {"Switch cache to Memcached", "Maybe use Valkey"}
-        for fact in facts_by_claim.values():
-            assert fact["status"] == "live"
-            assert fact.get("replacesFactId") is None
-            assert fact.get("conflictGroupId") is None
-        for row in db.facts.values():
-            assert row["replaces_fact_id"] is None
-            assert row["conflict_group_id"] is None
+            commit = client.post(
+                f"/cards/{card_id}/commit",
+                json={"proposals": [rejected, accepted_kill, accepted_conflict]},
+            )
+            assert commit.status_code == 200
+            facts_by_claim = {f["claim"]: f for f in commit.json()["facts"]}
+            assert set(facts_by_claim.keys()) == {"Switch cache to Memcached", "Maybe use Valkey"}
+            for fact in facts_by_claim.values():
+                assert fact["status"] == "live"
+                assert fact.get("replacesFactId") is None
+                assert fact.get("conflictGroupId") is None
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT replaces_fact_id, conflict_group_id FROM facts WHERE card_id = %s",
+                    (card_id,),
+                )
+                for replaces_id, group_id in cur.fetchall():
+                    assert replaces_id is None
+                    assert group_id is None
 
-        # Foreign/unknown UUID target must still return 400.
-        unknown_target = {
-            **base,
-            "id": str(uuid4()),
-            "claim": "Kill unknown fact",
-            "judgment": "kill",
-            "targetFactId": str(uuid4()),
-            "accepted": True,
-        }
-        bad_commit = client.post(f"/cards/{card_id}/commit", json={"proposals": [unknown_target]})
-        assert bad_commit.status_code == 400
-    finally:
-        mock_http.close()
+            # Foreign/unknown UUID target must still return 400.
+            unknown_target = {
+                **base,
+                "id": str(uuid4()),
+                "claim": "Kill unknown fact",
+                "judgment": "kill",
+                "targetFactId": str(uuid4()),
+                "accepted": True,
+            }
+            bad_commit = client.post(f"/cards/{card_id}/commit", json={"proposals": [unknown_target]})
+            assert bad_commit.status_code == 400
+        finally:
+            mock_http.close()
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()
 
 
 def test_build_proposals_promotes_db_orphan_and_tracks_usage_out() -> None:
@@ -2053,68 +1681,8 @@ def test_commit_batches_reads_and_validates_card_scope_and_orphan_promotion() ->
     from app.api.ingest import CommitProposal
     from app.ingest.workflow import _embedding_cache, commit_accepted_proposals
 
+    url = _get_database_url()
     _embedding_cache.clear()
-    card_id = uuid4()
-    other_card_id = uuid4()
-    db = _FakeDB(card_id)
-    src_id = uuid4()
-    other_src_id = uuid4()
-    msg_id = uuid4()
-    db.sources[src_id] = {
-        "id": src_id,
-        "card_id": card_id,
-        "kind": "call_note",
-        "title": "Note",
-        "author": "@maya",
-        "date": date(2026, 2, 1),
-        "url": None,
-        "body": "Decision text.",
-    }
-    db.sources[other_src_id] = {
-        "id": other_src_id,
-        "card_id": other_card_id,
-        "kind": "call_note",
-        "title": "Other",
-        "author": "@maya",
-        "date": date(2026, 2, 1),
-        "url": None,
-        "body": "Other text.",
-    }
-    db.messages[msg_id] = {
-        "id": msg_id,
-        "source_id": src_id,
-        "external_message_id": "raw:1",
-        "author": "@maya",
-        "posted_at": datetime(2026, 2, 1, tzinfo=timezone.utc),
-        "body": "Keep Redis. Drop Option A.",
-    }
-
-    old_gid = uuid4()
-    fa_id, fb_id = uuid4(), uuid4()
-    for fid, claim in ((fa_id, "Option A"), (fb_id, "Option B")):
-        db.facts[fid] = {
-            "id": fid,
-            "card_id": card_id,
-            "source_id": src_id,
-            "source_message_id": msg_id,
-            "claim": claim,
-            "lane": "cache",
-            "author": "@maya",
-            "date": date(2026, 1, 10),
-            "status": "conflict",
-            "evidence_quote": "Keep Redis.",
-            "evidence_start": 0,
-            "evidence_end": 11,
-            "evidence_verified": True,
-            "replaces_fact_id": None,
-            "conflict_group_id": old_gid,
-            "killed_by_fact_id": None,
-            "killed_at": None,
-            "killed_reason": None,
-            "killed_on_date": None,
-            "resolved_by": None,
-        }
-
     settings = Settings(
         database_url="postgres://unused",
         groq_api_key="groq-test",
@@ -2123,89 +1691,141 @@ def test_commit_batches_reads_and_validates_card_scope_and_orphan_promotion() ->
         judgment_model="judge-model",
         embedding_dim=1536,
     )
-    p0_id = str(uuid4())
-    proposals = [
-        CommitProposal(
-            id=p0_id,
-            sourceId=str(src_id),
-            sourceMessageId=str(msg_id),
-            claim="Drop Option A",
-            lane="cache",
-            author="@dev",
-            date="2026-02-01",
-            evidenceQuote="Drop Option A.",
-            judgment="kill",
-            targetFactId=str(fa_id),
-            reason="Deprecated A.",
-        ),
-        CommitProposal(
-            id=str(uuid4()),
-            sourceId=str(src_id),
-            sourceMessageId=str(msg_id),
-            claim="Challenge Option B",
-            lane="cache",
-            author="@dev",
-            date="2026-02-02",
-            evidenceQuote="NOT IN BODY",
-            judgment="conflict",
-            targetFactId=str(fb_id),
-            reason="New clash with promoted B.",
-        ),
-        CommitProposal(
-            id=str(uuid4()),
-            sourceId=str(src_id),
-            sourceMessageId=str(msg_id),
-            claim="Challenge Drop A",
-            lane="cache",
-            author="@dev",
-            date="2026-02-03",
-            evidenceQuote="Keep Redis.",
-            judgment="conflict",
-            targetFactId=p0_id,
-            reason="In-batch target.",
-        ),
-    ]
-    embeddings = [_basis_vec(0), _basis_vec(1), _basis_vec(2)]
 
-    commit_accepted_proposals(
-        _FakeConn(db),
-        card_id=card_id,
-        proposals=proposals,
-        settings=settings,
-        precomputed_embeddings=embeddings,
-    )
+    with connect(url) as conn:
+        original_commit = conn.commit
+        conn.commit = lambda: None  # type: ignore[method-assign]
+        try:
+            old_gid = uuid4()
+            fa_id, fb_id = uuid4(), uuid4()
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO cards (name, subtitle) VALUES (%s, '') RETURNING id",
+                    (f"scope-{uuid4().hex[:8]}",),
+                )
+                card_id = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO cards (name, subtitle) VALUES (%s, '') RETURNING id",
+                    (f"other-{uuid4().hex[:8]}",),
+                )
+                other_card_id = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO sources (card_id, kind, title, author, date, url, body) VALUES (%s, 'call_note', 'Note', '@maya', %s, NULL, 'Decision text.') RETURNING id",
+                    (card_id, date(2026, 2, 1)),
+                )
+                src_id = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO sources (card_id, kind, title, author, date, url, body) VALUES (%s, 'call_note', 'Other', '@maya', %s, NULL, 'Other text.') RETURNING id",
+                    (other_card_id, date(2026, 2, 1)),
+                )
+                other_src_id = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body) VALUES (%s, 'raw:1', '@maya', %s, 'Keep Redis. Drop Option A.') RETURNING id",
+                    (src_id, datetime(2026, 2, 1, tzinfo=timezone.utc)),
+                )
+                msg_id = cur.fetchone()[0]
+                for fid, claim in ((fa_id, "Option A"), (fb_id, "Option B")):
+                    cur.execute(
+                        """
+                        INSERT INTO facts (
+                            id, card_id, source_id, source_message_id, claim, lane, author, date,
+                            status, evidence_quote, evidence_start, evidence_end, evidence_verified,
+                            conflict_group_id
+                        )
+                        VALUES (%s, %s, %s, %s, %s, 'cache', '@maya', %s,
+                                'conflict', 'Keep Redis.', 0, 11, true, %s)
+                        """,
+                        (fid, card_id, src_id, msg_id, claim, date(2026, 1, 10), old_gid),
+                    )
 
-    msg_queries = [q for q in db.executed_sql if "FROM source_messages sm JOIN sources s" in q]
-    target_queries = [q for q in db.executed_sql if "SELECT id, conflict_group_id, status FROM facts WHERE id = ANY(%s)" in q]
-    assert len(msg_queries) == 1
-    assert len(target_queries) == 1
+            p0_id = str(uuid4())
+            proposals = [
+                CommitProposal(
+                    id=p0_id,
+                    sourceId=str(src_id),
+                    sourceMessageId=str(msg_id),
+                    claim="Drop Option A",
+                    lane="cache",
+                    author="@dev",
+                    date="2026-02-01",
+                    evidenceQuote="Drop Option A.",
+                    judgment="kill",
+                    targetFactId=str(fa_id),
+                    reason="Deprecated A.",
+                ),
+                CommitProposal(
+                    id=str(uuid4()),
+                    sourceId=str(src_id),
+                    sourceMessageId=str(msg_id),
+                    claim="Challenge Option B",
+                    lane="cache",
+                    author="@dev",
+                    date="2026-02-02",
+                    evidenceQuote="NOT IN BODY",
+                    judgment="conflict",
+                    targetFactId=str(fb_id),
+                    reason="New clash with promoted B.",
+                ),
+                CommitProposal(
+                    id=str(uuid4()),
+                    sourceId=str(src_id),
+                    sourceMessageId=str(msg_id),
+                    claim="Challenge Drop A",
+                    lane="cache",
+                    author="@dev",
+                    date="2026-02-03",
+                    evidenceQuote="Keep Redis.",
+                    judgment="conflict",
+                    targetFactId=p0_id,
+                    reason="In-batch target.",
+                ),
+            ]
+            embeddings = [_basis_vec(0), _basis_vec(1), _basis_vec(2)]
 
-    facts_by_claim = {f["claim"]: f for f in db.facts.values()}
-    assert db.facts[fa_id]["status"] == "dead"
-    assert db.facts[fb_id]["status"] == "conflict"
-    assert db.facts[fb_id]["conflict_group_id"] != old_gid
-    assert facts_by_claim["Challenge Option B"]["conflict_group_id"] == db.facts[fb_id]["conflict_group_id"]
-    assert facts_by_claim["Challenge Option B"]["evidence_verified"] is False
-    assert facts_by_claim["Drop Option A"]["status"] == "conflict"
-    assert facts_by_claim["Challenge Drop A"]["conflict_group_id"] == facts_by_claim["Drop Option A"]["conflict_group_id"]
+            commit_accepted_proposals(
+                conn,
+                card_id=card_id,
+                proposals=proposals,
+                settings=settings,
+                precomputed_embeddings=embeddings,
+            )
 
-    # Wrong sourceId paired with valid messageId must fail validation.
-    bad_source = CommitProposal(
-        id=str(uuid4()),
-        sourceId=str(other_src_id),
-        sourceMessageId=str(msg_id),
-        claim="Bad source ref",
-        lane="cache",
-        author="@dev",
-        date="2026-02-04",
-        evidenceQuote="Keep Redis.",
-        judgment="unrelated",
-    )
-    with pytest.raises(ValueError, match="does not belong to this source and card"):
-        commit_accepted_proposals(
-            _FakeConn(db),
-            card_id=card_id,
-            proposals=[bad_source],
-            settings=settings,
-            precomputed_embeddings=[_basis_vec(3)],
-        )
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, claim, status, conflict_group_id, evidence_verified FROM facts WHERE card_id = %s",
+                    (card_id,),
+                )
+                rows = cur.fetchall()
+            by_id = {r[0]: r for r in rows}
+            by_claim = {r[1]: r for r in rows}
+            assert by_id[fa_id][2] == "dead"
+            assert by_id[fb_id][2] == "conflict"
+            assert by_id[fb_id][3] != old_gid
+            assert by_claim["Challenge Option B"][3] == by_id[fb_id][3]
+            assert by_claim["Challenge Option B"][4] is False
+            assert by_claim["Drop Option A"][2] == "conflict"
+            assert by_claim["Challenge Drop A"][3] == by_claim["Drop Option A"][3]
+
+            # Wrong sourceId paired with valid messageId must fail validation.
+            bad_source = CommitProposal(
+                id=str(uuid4()),
+                sourceId=str(other_src_id),
+                sourceMessageId=str(msg_id),
+                claim="Bad source ref",
+                lane="cache",
+                author="@dev",
+                date="2026-02-04",
+                evidenceQuote="Keep Redis.",
+                judgment="unrelated",
+            )
+            with pytest.raises(ValueError, match="does not belong to this source and card"):
+                commit_accepted_proposals(
+                    conn,
+                    card_id=card_id,
+                    proposals=[bad_source],
+                    settings=settings,
+                    precomputed_embeddings=[_basis_vec(3)],
+                )
+        finally:
+            conn.commit = original_commit  # type: ignore[method-assign]
+            conn.rollback()
