@@ -19,6 +19,7 @@ from app.extract.verify import verify_evidence_span
 from app.judge.embeddings import cosine_similarity
 
 ClaimMatcher = Callable[[str, str], bool]
+ClaimScorer = Callable[[str, str], float]
 EmbedTextFn = Callable[[str], list[float]]
 
 EVIDENCE_FAILURE_REASONS = ("empty", "wrong_message", "altered")
@@ -103,15 +104,19 @@ def make_embedding_matcher(
             cache[key] = embed_fn(key)
         return cache[key]
 
-    def _match(gold_claim: str, pred_claim: str) -> bool:
+    def _score(gold_claim: str, pred_claim: str) -> float:
         g = gold_claim.strip()
         p = pred_claim.strip()
         if not g or not p:
-            return g.lower() == p.lower()
+            return 1.0 if g.lower() == p.lower() else 0.0
         if g.lower() == p.lower():
-            return True
-        return cosine_similarity(_embed_cached(g), _embed_cached(p)) >= min_similarity
+            return 1.0
+        return cosine_similarity(_embed_cached(g), _embed_cached(p))
 
+    def _match(gold_claim: str, pred_claim: str) -> bool:
+        return _score(gold_claim, pred_claim) >= min_similarity
+
+    _match.score = _score  # type: ignore[attr-defined]
     return _match
 
 
@@ -224,29 +229,114 @@ class SetupScore:
         return (self.total_latency_s / self.threads_scored) if self.threads_scored else 0.0
 
 
+def _hungarian_max_weight(weights: list[list[float]]) -> list[int | None]:
+    """Solve maximum-weight bipartite matching on a non-negative weight matrix.
+
+    Entries <= 0.0 are treated as non-edges (unmatched). Returns a list of length
+    len(weights) mapping each row index to its assigned column index or None.
+    """
+    n_rows = len(weights)
+    if n_rows == 0:
+        return []
+    n_cols = len(weights[0])
+    if n_cols == 0:
+        return [None] * n_rows
+
+    dim = max(n_rows, n_cols)
+    u = [0.0] * (dim + 1)
+    v = [0.0] * (dim + 1)
+    p = [0] * (dim + 1)
+    way = [0] * (dim + 1)
+
+    for i in range(1, dim + 1):
+        p[0] = i
+        j0 = 0
+        minv = [float("inf")] * (dim + 1)
+        used = [False] * (dim + 1)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            delta = float("inf")
+            j1 = 0
+            for j in range(1, dim + 1):
+                if used[j]:
+                    continue
+                if i0 <= n_rows and j <= n_cols:
+                    w = weights[i0 - 1][j - 1]
+                    cost = -w if w > 0.0 else 0.0
+                else:
+                    cost = 0.0
+                cur = cost - u[i0] - v[j]
+                if cur < minv[j]:
+                    minv[j] = cur
+                    way[j] = j0
+                if minv[j] < delta:
+                    delta = minv[j]
+                    j1 = j
+            for j in range(dim + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+            if j0 == 0:
+                break
+
+    assignment: list[int | None] = [None] * n_rows
+    for j in range(1, n_cols + 1):
+        row = p[j]
+        if 1 <= row <= n_rows and weights[row - 1][j - 1] > 0.0:
+            assignment[row - 1] = j - 1
+    return assignment
+
+
 def match_predictions_to_gold(
     gold_facts: list[GoldFact],
     predicted_facts: list[PredictedFact],
     *,
     matcher: ClaimMatcher = token_overlap_matcher,
+    score_fn: ClaimScorer | None = None,
 ) -> dict[str, PredictedFact | None]:
-    """Match each gold fact to at most one predicted fact sharing the same source_message_id."""
-    by_msg: dict[str, list[PredictedFact]] = defaultdict(list)
-    for pred in predicted_facts:
-        by_msg[pred.source_message_id].append(pred)
-
-    used_pred_ids: set[str] = set()
-    matches: dict[str, PredictedFact | None] = {}
+    """Optimally match each gold fact to at most one predicted fact with the same source_message_id."""
+    gold_by_msg: dict[str, list[GoldFact]] = defaultdict(list)
     for gold in gold_facts:
-        matched: PredictedFact | None = None
-        for candidate in by_msg.get(gold.source_message_id, []):
-            if candidate.id in used_pred_ids:
-                continue
-            if matcher(gold.claim, candidate.claim):
-                matched = candidate
-                used_pred_ids.add(candidate.id)
-                break
-        matches[gold.id] = matched
+        gold_by_msg[gold.source_message_id].append(gold)
+
+    pred_by_msg: dict[str, list[PredictedFact]] = defaultdict(list)
+    for pred in predicted_facts:
+        pred_by_msg[pred.source_message_id].append(pred)
+
+    effective_score: ClaimScorer | None = score_fn or getattr(matcher, "score", None)
+    matches: dict[str, PredictedFact | None] = {gold.id: None for gold in gold_facts}
+
+    for msg_id, golds in gold_by_msg.items():
+        candidates = pred_by_msg.get(msg_id, [])
+        if not candidates:
+            continue
+        weights: list[list[float]] = []
+        for gold in golds:
+            row: list[float] = []
+            for candidate in candidates:
+                if matcher(gold.claim, candidate.claim):
+                    if effective_score is not None:
+                        sim = max(0.0, float(effective_score(gold.claim, candidate.claim)))
+                        row.append(2.0 + sim)
+                    else:
+                        row.append(1.0)
+                else:
+                    row.append(0.0)
+            weights.append(row)
+        assignment = _hungarian_max_weight(weights)
+        for gold, col_idx in zip(golds, assignment, strict=True):
+            if col_idx is not None:
+                matches[gold.id] = candidates[col_idx]
     return matches
 
 
@@ -256,6 +346,7 @@ def score_setup(
     predictions: list[ThreadPrediction],
     *,
     matcher: ClaimMatcher = token_overlap_matcher,
+    score_fn: ClaimScorer | None = None,
     fixtures: list[ThreadFixture] | dict[str, ThreadFixture] | None = None,
     only_slugs: set[str] | None = None,
 ) -> SetupScore:
@@ -325,7 +416,12 @@ def score_setup(
                     )
                 )
 
-        matches = match_predictions_to_gold(key.facts, pred.facts, matcher=matcher)
+        matches = match_predictions_to_gold(
+            key.facts,
+            pred.facts,
+            matcher=matcher,
+            score_fn=score_fn,
+        )
         used_pred_ids = {m.id for m in matches.values() if m is not None}
         matched_count = sum(1 for m in matches.values() if m is not None)
         score.gold_total += len(key.facts)
@@ -452,11 +548,19 @@ def score_setup(
             matched_group = [matches.get(g.id) for g in group_facts]
             all_present = all(m is not None for m in matched_group)
             all_conflict = all(m is not None and m.status == "conflict" for m in matched_group)
-            if all_present and all_conflict:
+            group_ids = {m.conflict_group_id for m in matched_group if m is not None}
+            shared_group = len(group_ids) == 1 and next(iter(group_ids), None) is not None
+            if all_present and all_conflict and shared_group:
                 score.conflicts_caught += 1
             else:
                 detail_statuses = ", ".join(
-                    m.status if m is not None else "missing" for m in matched_group
+                    f"{m.status}(group={m.conflict_group_id})" if m is not None else "missing"
+                    for m in matched_group
+                )
+                reason_suffix = (
+                    " (missing or mismatched conflict_group_id)"
+                    if all_present and all_conflict and not shared_group
+                    else ""
                 )
                 score.failures.append(
                     FailureRecord(
@@ -466,7 +570,7 @@ def score_setup(
                         gold_claim=" | ".join(g.claim for g in group_facts),
                         predicted_claim=" | ".join(m.claim if m else "<missing>" for m in matched_group),
                         source_message_id=", ".join(g.source_message_id for g in group_facts),
-                        detail=f"Conflict group '{group_id}' was not caught as conflict ({detail_statuses}).",
+                        detail=f"Conflict group '{group_id}' was not caught as conflict ({detail_statuses}){reason_suffix}.",
                     )
                 )
 
