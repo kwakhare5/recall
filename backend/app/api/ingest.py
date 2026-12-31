@@ -1,7 +1,12 @@
 from __future__ import annotations
 
-from collections.abc import Generator, Iterator
+import json
+import logging
+import queue
+import threading
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
@@ -9,6 +14,7 @@ from uuid import UUID
 import httpx
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.cards import get_db
@@ -44,6 +50,36 @@ from app.security import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+_STAGE_MESSAGES: dict[str, str] = {
+    "fetching": "fetching thread...",
+    "extracting": "pulling out facts...",
+    "embedding": "matching similar facts...",
+    "judging": "checking for changes...",
+}
+
+
+@dataclass(frozen=True)
+class _ValidatedIngest:
+    card_id: UUID
+    github_url: str
+    raw_text: str
+    canonical_github_url: str | None = None
+    source_date: date | None = None
+
+
+def _emit_stage(
+    on_stage: Callable[[str, str], None] | None,
+    stage: str,
+    message: str | None = None,
+) -> None:
+    if on_stage is not None:
+        on_stage(stage, message or _STAGE_MESSAGES[stage])
+
+
+def _format_sse_event(event: str, payload: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
 def get_http_client(request: Request) -> httpx.Client | None:
@@ -179,13 +215,11 @@ def _require_card_detail(conn: psycopg.Connection, card_id: UUID) -> dict[str, A
     return detail
 
 
-@router.post("/cards/{card_id}/ingest")
-def ingest_source(
+def _validate_ingest_request(
     card_id: str,
     body: IngestRequest,
     request: Request,
-    http_client: httpx.Client | None = Depends(get_http_client),
-) -> dict[str, Any]:
+) -> _ValidatedIngest:
     parsed_card_id = parse_uuid(card_id)
     if parsed_card_id is None:
         raise HTTPException(status_code=404, detail="Card not found")
@@ -209,23 +243,51 @@ def ingest_source(
             detail=f"rawText exceeds maximum length of {MAX_RAW_TEXT_CHARS} characters",
         )
 
-    settings = request.app.state.settings
     if github_url:
         try:
             ref = parse_github_url(github_url)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _ValidatedIngest(
+            card_id=parsed_card_id,
+            github_url=github_url,
+            raw_text="",
+            canonical_github_url=ref.canonical_url,
+        )
+
+    source_date = _parse_iso_date(body.date, default_today=True)
+    return _ValidatedIngest(
+        card_id=parsed_card_id,
+        github_url="",
+        raw_text=raw_text,
+        source_date=source_date,
+    )
+
+
+def _execute_ingest(
+    validated: _ValidatedIngest,
+    body: IngestRequest,
+    request: Request,
+    http_client: httpx.Client | None,
+    *,
+    on_stage: Callable[[str, str], None] | None = None,
+) -> dict[str, Any]:
+    parsed_card_id = validated.card_id
+    settings = request.app.state.settings
+    if validated.github_url:
+        assert validated.canonical_github_url is not None
+        _emit_stage(on_stage, "fetching", "fetching thread...")
 
         with open_db(request) as conn:
             existing_state = get_existing_source_state(
                 conn,
                 card_id=str(parsed_card_id),
-                url=ref.canonical_url,
+                url=validated.canonical_github_url,
             )
 
         try:
             thread = fetch_github_thread(
-                ref.canonical_url,
+                validated.canonical_github_url,
                 github_token=settings.github_token,
                 client=http_client,
                 if_none_match=existing_state.etag,
@@ -254,8 +316,11 @@ def ingest_source(
             existing_hashes=existing_state.content_hashes or None,
         )
     else:
-        source_date = _parse_iso_date(body.date, default_today=True)
-        posted_at = datetime.combine(source_date, datetime.min.time(), tzinfo=timezone.utc)
+        assert validated.source_date is not None
+        _emit_stage(on_stage, "fetching", "preparing note...")
+        posted_at = datetime.combine(
+            validated.source_date, datetime.min.time(), tzinfo=timezone.utc
+        )
         title = (body.title or "").strip() or "pasted note"
         author = body.author.strip() or "you"
         prepared = prepare_raw_text_ingest(
@@ -263,7 +328,7 @@ def ingest_source(
             title=title,
             author=author,
             posted_at=posted_at,
-            body=raw_text,
+            body=validated.raw_text,
         )
 
     if not prepared.new_messages:
@@ -293,6 +358,9 @@ def ingest_source(
             "proposals": [],
         }
 
+    stage_callback = (
+        (lambda stage: _emit_stage(on_stage, stage)) if on_stage is not None else None
+    )
     try:
         proposals = build_proposals(
             None,
@@ -305,6 +373,7 @@ def ingest_source(
             conn_factory=lambda: open_db(request),
             source_pr_merged=prepared.pr_merged,
             reused_source=prepared.reused_source,
+            on_stage=stage_callback,
         )
     except (httpx.HTTPStatusError, httpx.RequestError, UpstreamResponseError) as exc:
         raise _upstream_http_error(exc, service="AI provider") from exc
@@ -347,6 +416,84 @@ def ingest_source(
         "editedCount": prepared.edited_count,
         "proposals": proposals,
     }
+
+
+@router.post("/cards/{card_id}/ingest")
+def ingest_source(
+    card_id: str,
+    body: IngestRequest,
+    request: Request,
+    http_client: httpx.Client | None = Depends(get_http_client),
+) -> dict[str, Any]:
+    validated = _validate_ingest_request(card_id, body, request)
+    return _execute_ingest(validated, body, request, http_client)
+
+
+@router.post("/cards/{card_id}/ingest/stream")
+def ingest_source_stream(
+    card_id: str,
+    body: IngestRequest,
+    request: Request,
+    http_client: httpx.Client | None = Depends(get_http_client),
+) -> StreamingResponse:
+    validated = _validate_ingest_request(card_id, body, request)
+    events: queue.Queue[tuple[str, dict[str, Any]] | None] = queue.Queue()
+
+    def _emit(stage: str, message: str) -> None:
+        events.put((stage, {"stage": stage, "message": message}))
+
+    def _worker() -> None:
+        try:
+            result = _execute_ingest(
+                validated,
+                body,
+                request,
+                http_client,
+                on_stage=_emit,
+            )
+            events.put(("done", result))
+        except HTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, str) else "Ingest failed."
+            events.put(("error", {"status": exc.status_code, "detail": detail}))
+        except Exception as exc:
+            logger.error("Unhandled error during streaming ingest (%s)", type(exc).__name__)
+            events.put(
+                (
+                    "error",
+                    {
+                        "status": 500,
+                        "detail": "Something went wrong while extracting facts. Try again shortly.",
+                    },
+                )
+            )
+        finally:
+            events.put(None)
+
+    worker = threading.Thread(target=_worker, name="recall-ingest-stream", daemon=True)
+    worker.start()
+
+    def _event_generator() -> Iterator[str]:
+        finished = False
+        try:
+            while True:
+                item = events.get()
+                if item is None:
+                    finished = True
+                    break
+                event_name, payload = item
+                yield _format_sse_event(event_name, payload)
+        finally:
+            if finished:
+                worker.join(timeout=1.0)
+
+    return StreamingResponse(
+        _event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/cards/{card_id}/commit")

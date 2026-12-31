@@ -142,6 +142,7 @@ def build_proposals(
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
     min_chat_interval_s: float = 0.0,
+    on_stage: Callable[[str], None] | None = None,
 ) -> list[dict[str, Any]]:
     """Extract candidate Facts in chronological order, compare against DB + same-batch overlay, and judge."""
     lanes_for_extract: list[str] | None = existing_lanes
@@ -191,6 +192,9 @@ def build_proposals(
                 if wait > 0:
                     time.sleep(wait)
             last_chat_at = time.perf_counter()
+
+    if on_stage is not None:
+        on_stage("extracting")
 
     extract_usage: dict[str, int] = {}
     try:
@@ -254,6 +258,9 @@ def build_proposals(
 
     if not ordered_candidates:
         return []
+
+    if on_stage is not None:
+        on_stage("embedding")
 
     vectors_opt: list[list[float] | None] = [None] * len(ordered_candidates)
     missing_indices_by_key: dict[EmbeddingCacheKey, list[int]] = {}
@@ -696,6 +703,8 @@ def build_proposals(
         return batch_results
 
     components = _partition_components(vectors, min_similarity, db_neighbors_by_idx)
+    if components and on_stage is not None:
+        on_stage("judging")
     proposals_by_idx: dict[int, dict[str, Any]] = {}
     if judge_fn is judge_fact:
         single_with_neighbors: list[int] = []
