@@ -550,7 +550,18 @@ def test_replay_thread_recall_accumulates_tokens_and_embeds_batch_in_order() -> 
             with lock:
                 in_flight -= 1
 
-    def fake_judge(*, claim: str, author: str, date: str, candidates, api_key: str, model: str, usage_out=None):
+    def fake_judge(
+        *,
+        claim: str,
+        author: str,
+        date: str,
+        candidates,
+        api_key: str,
+        model: str,
+        evidence_quote: str = "",
+        message_kind: str = "raw",
+        usage_out=None,
+    ):
         judge_order.append(claim)
         if usage_out is not None and candidates:
             usage_out["prompt_tokens"] = usage_out.get("prompt_tokens", 0) + 40
@@ -573,11 +584,12 @@ def test_replay_thread_recall_accumulates_tokens_and_embeds_batch_in_order() -> 
 
     assert pred.error is None
     assert 2 <= max_in_flight <= 4
-    assert judge_order == [
+    assert set(judge_order) == {
         "Use JWTs for auth",
         "Use session cookies for auth",
         "Rate limit is 60 req/min",
-    ]
+    }
+    assert judge_order.index("Use JWTs for auth") < judge_order.index("Use session cookies for auth")
     assert pred.prompt_tokens == 140
     assert pred.completion_tokens == 35
     by_msg = {f.source_message_id: f for f in pred.facts}
@@ -590,7 +602,7 @@ def test_replay_thread_recall_accumulates_tokens_and_embeds_batch_in_order() -> 
 def test_replay_thread_recall_supports_fakes_without_usage_out_and_records_errors() -> None:
     fixture = _sample_fixture()
 
-    def minimal_extract(messages, *, api_key, model):
+    def minimal_extract(messages, *, api_key, model, usage_out=None):
         msg = messages[0]
         return [
             CandidateFact(
@@ -606,7 +618,18 @@ def test_replay_thread_recall_supports_fakes_without_usage_out_and_records_error
             )
         ]
 
-    def minimal_judge(*, claim, author, date, candidates, api_key, model):
+    def minimal_judge(
+        *,
+        claim,
+        author,
+        date,
+        candidates,
+        api_key,
+        model,
+        evidence_quote="",
+        message_kind="raw",
+        usage_out=None,
+    ):
         return JudgmentResult(judgment="unrelated", target_fact_id=None, reason="ok")
 
     pred_ok = replay_thread_recall(

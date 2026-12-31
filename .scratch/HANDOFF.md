@@ -27,6 +27,13 @@
    - Root cause of remaining false conflicts: `judge_fact` lacked `evidence_quote` / `message_kind` and misread scope differences as clashes (pulling innocent older facts into `conflict`).
    - Root cause of missed dead facts: `6/10` were `UNMATCHED` (not extracted / paraphrased differently).
 
+## Applied in code on `feat/speed-accuracy-slim` (pending `held_out` verification)
+- Batched Gemini embeddings (`:batchEmbedContents`, <=100 per HTTP call) + parallel GitHub PR fetches (3 workers).
+- `EXTRACTION_BATCH_SIZE` default `2` (keeping `[bot]` fix/review messages) — **pending `held_out` verification**.
+- `DEFAULT_SIMILARITY_THRESHOLD = 0.65` + derived `message_kind` and `evidence_quote` sent to `judge_fact` (no DB migration) — **pending `held_out` verification**.
+- Dependency-aware parallel judging (disjoint cosine + DB neighbor + conflict-group components; paced serial when `min_chat_interval_s > 0`), single closed DB read before judge LLM calls, batched `commit_accepted_proposals` reads, and `_accepts_kwarg` removed.
+- Frontend trimmed dead `mock-data.ts` entries, dropped unread `reusedSource` state in `add-thread-view.tsx`, and skipped redundant `GET /cards/:id` after `createCard` / cross-card `commitProposals`.
+
 ## Resume after Gemini daily quota reset (in order)
 1. Finish last `7/23` threads of `ablation-train-j065-base`:
    `d:\recall\backend\.venv\Scripts\python.exe d:\recall\.scratch\run_ablations_cached.py --phase judge --split train --run-id ablation-train-j065-base --min-similarity 0.65 --chat-interval 4.2`

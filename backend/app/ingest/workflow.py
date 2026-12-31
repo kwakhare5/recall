@@ -210,8 +210,9 @@ def _promote_orphan_in_state(
 def _partition_components(
     vectors: list[list[float]],
     min_similarity: float,
+    db_neighbors_by_idx: list[list[NeighborFact]] | None = None,
 ) -> list[list[int]]:
-    """Group candidate indices into connected components by pairwise cosine similarity."""
+    """Group candidate indices into connected components by similarity and shared DB neighbors/groups."""
     n = len(vectors)
     parent = list(range(n))
 
@@ -233,6 +234,23 @@ def _partition_components(
         for j in range(i + 1, n):
             if _cosine_similarity(vectors[i], vectors[j]) >= min_similarity:
                 _union(i, j)
+
+    if db_neighbors_by_idx is not None:
+        owner_by_db_id: dict[str, int] = {}
+        owner_by_group: dict[str, int] = {}
+        for i, neighbors in enumerate(db_neighbors_by_idx):
+            for neighbor in neighbors:
+                prev = owner_by_db_id.get(neighbor.id)
+                if prev is not None:
+                    _union(prev, i)
+                else:
+                    owner_by_db_id[neighbor.id] = i
+                if neighbor.conflict_group_id is not None:
+                    prev_group = owner_by_group.get(neighbor.conflict_group_id)
+                    if prev_group is not None:
+                        _union(prev_group, i)
+                    else:
+                        owner_by_group[neighbor.conflict_group_id] = i
 
     groups: dict[int, list[int]] = {}
     for i in range(n):
@@ -570,7 +588,7 @@ def build_proposals(
 
         return comp_results
 
-    components = _partition_components(vectors, min_similarity)
+    components = _partition_components(vectors, min_similarity, db_neighbors_by_idx)
     proposals_by_idx: dict[int, dict[str, Any]] = {}
     if min_chat_interval_s > 0.0 or len(components) <= 1:
         for comp in components:

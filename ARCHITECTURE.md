@@ -27,9 +27,9 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 | Frontend app | `frontend/` | Landing page (`/`), interactive **Card**, **Lineage**, **Add thread**, **Source proof**, and **Timeline** views (`/app`) | HTTP JSON to backend (`frontend/src/lib/api.ts`) |
 | Config & startup guard | `backend/app/config.py` | Loads env vars; fails loud if `DATABASE_URL`, chat key (`GEMINI_CHAT_API_KEY` or `GROQ_API_KEY`), or `GEMINI_API_KEY` is missing | Imported by app & scripts |
 | Database & migrations | `backend/app/db.py`, `backend/migrations/` | `psycopg` v3 connection helper and idempotent numbered SQL migrations (`schema_migrations` table) | SQL queries (parameterized only) |
-| Ingest & GitHub fetcher | `backend/app/ingest/` | Raw text saving; GitHub issue/PR REST fetcher skipping already-seen `external_message_id`s | Called by `/ingest` and `eval/` |
-| Extractor & proof checker | `backend/app/extract/` | Groq extraction (env-configured `EXTRACTION_MODEL`, no hardcoded default) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
-| Judgment engine | `backend/app/judge/` | Embeds new **Facts**, queries `pgvector` inside same **Card**, runs `kill` / `confirm` / `conflict` / `unrelated` | Called by `/ingest` and `eval/` |
+| Ingest & GitHub fetcher | `backend/app/ingest/` | Raw text saving; GitHub issue/PR REST fetcher (parallel PR comments/reviews/review-comments) skipping already-seen `external_message_id`s | Called by `/ingest` and `eval/` |
+| Extractor & proof checker | `backend/app/extract/` | Chat extraction chunked chronologically (`EXTRACTION_BATCH_SIZE`, default `2`, preserving `[bot]` fix/review messages) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
+| Judgment engine | `backend/app/judge/` | Batched Gemini embeddings (`:batchEmbedContents`), `pgvector` lookup inside same **Card** (default cutoff `0.65`), derived `message_kind` (`external_message_id` prefix) + `evidence_quote` context, and parallel judging of independent components | Called by `/ingest` and `eval/` |
 | HTTP API routes | `backend/app/api/` | Cards, ingest (stateless proposals), commit, conflict resolution, and Phase 5 read-only agent endpoint | REST HTTP (`:8000`) |
 | Eval harness | `eval/` | Labeled public GitHub dataset (`36` frozen threads, `23/36` baseline scored) + scorer | Local CLI scripts |
 
@@ -63,7 +63,7 @@ The single source of truth for **how** Recall is built. Updated whenever modules
   - Groq — chat models (free tier `openai/gpt-oss-120b` / `qwen/qwen3.8-27b`, OpenAI-compatible REST endpoint)
   - Google Gemini API — embeddings (`gemini-embedding-001`, `1536` dims via `outputDimensionality`, configurable) (supersedes ADR 0003)
   - GitHub REST API — fetches public issue/PR threads and comments (ADR 0004)
-- **Env var names only (never values):** `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `JUDGMENT_MODEL` (optional), `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
+- **Env var names only (never values):** `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `JUDGMENT_MODEL` (optional), `EXTRACTION_BATCH_SIZE` (optional, default `2`), `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
 
 ## Key flows
 ### Ingest → Extract → Judge → Save
