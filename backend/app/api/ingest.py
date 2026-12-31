@@ -15,9 +15,9 @@ from app.api.cards import get_db
 from app.api.serializers import fetch_card_detail, parse_uuid
 from app.db import has_v3_schema
 from app.http_retry import UpstreamResponseError
-from app.ingest.github import fetch_github_thread
+from app.ingest.github import fetch_github_thread, parse_github_url
 from app.ingest.service import (
-    get_existing_source_messages,
+    get_existing_source_state,
     persist_prepared_ingest,
     prepare_github_ingest,
     prepare_raw_text_ingest,
@@ -204,28 +204,46 @@ def ingest_source(
     settings = request.app.state.settings
     if github_url:
         try:
+            ref = parse_github_url(github_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        with open_db(request) as conn:
+            existing_state = get_existing_source_state(
+                conn,
+                card_id=str(parsed_card_id),
+                url=ref.canonical_url,
+            )
+
+        try:
             thread = fetch_github_thread(
-                github_url,
+                ref.canonical_url,
                 github_token=settings.github_token,
                 client=http_client,
+                if_none_match=existing_state.etag,
+                since=existing_state.since_iso,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except (httpx.HTTPStatusError, httpx.RequestError) as exc:
             raise _upstream_http_error(exc, service="GitHub") from exc
 
-        with open_db(request) as conn:
-            existing_source_id, existing_title, seen_ids = get_existing_source_messages(
-                conn,
-                card_id=str(parsed_card_id),
-                url=thread.url,
-            )
+        if thread.not_modified and existing_state.source_id is not None:
+            return {
+                "sourceId": existing_state.source_id,
+                "reusedSource": True,
+                "notModified": True,
+                "skippedCount": len(existing_state.seen_external_ids),
+                "editedCount": 0,
+                "proposals": [],
+            }
 
         prepared = prepare_github_ingest(
             thread,
-            existing_source_id=existing_source_id,
-            existing_title=existing_title,
-            seen_external_ids=seen_ids,
+            existing_source_id=existing_state.source_id,
+            existing_title=existing_state.title,
+            seen_external_ids=existing_state.seen_external_ids,
+            existing_hashes=existing_state.content_hashes or None,
         )
     else:
         source_date = _parse_iso_date(body.date, default_today=True)
@@ -261,7 +279,9 @@ def ingest_source(
         return {
             "sourceId": prepared.source_id,
             "reusedSource": prepared.reused_source,
+            "notModified": False,
             "skippedCount": prepared.skipped_count,
+            "editedCount": prepared.edited_count,
             "proposals": [],
         }
 
@@ -276,6 +296,7 @@ def ingest_source(
             http_client=http_client,
             conn_factory=lambda: open_db(request),
             source_pr_merged=prepared.pr_merged,
+            reused_source=prepared.reused_source,
         )
     except (httpx.HTTPStatusError, httpx.RequestError, UpstreamResponseError) as exc:
         raise _upstream_http_error(exc, service="AI provider") from exc
@@ -298,7 +319,9 @@ def ingest_source(
     return {
         "sourceId": actual_source_id,
         "reusedSource": prepared.reused_source,
+        "notModified": False,
         "skippedCount": prepared.skipped_count,
+        "editedCount": prepared.edited_count,
         "proposals": proposals,
     }
 

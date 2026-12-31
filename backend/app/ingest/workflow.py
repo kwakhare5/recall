@@ -37,7 +37,7 @@ from app.ingest.overlay import (
     _partition_components,
     _promote_orphan_in_state,
 )
-from app.ingest.service import StoredMessage
+from app.ingest.service import StoredMessage, load_recent_source_messages
 from app.judge import (
     DEFAULT_SIMILARITY_THRESHOLD,
     DEFAULT_TOP_K,
@@ -137,28 +137,45 @@ def build_proposals(
     judge_fn: Callable[..., JudgmentResult] = judge_fact,
     existing_lanes: list[str] | None = None,
     source_pr_merged: bool | None = None,
+    reused_source: bool = False,
+    prior_messages: list[StoredMessage] | None = None,
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
     min_chat_interval_s: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Extract candidate Facts in chronological order, compare against DB + same-batch overlay, and judge."""
     lanes_for_extract: list[str] | None = existing_lanes
-    if lanes_for_extract is None:
-        if conn_factory is not None:
-            with conn_factory() as read_conn:
+    loaded_prior: list[StoredMessage] | None = prior_messages
+    need_lanes = lanes_for_extract is None
+    need_prior = (
+        loaded_prior is None
+        and reused_source
+        and settings.extract_context_window > 0
+        and parse_uuid(source_id) is not None
+    )
+
+    if need_lanes or need_prior:
+        def _load_extract_context(read_conn: psycopg.Connection) -> None:
+            nonlocal lanes_for_extract, loaded_prior
+            if need_lanes:
                 with read_conn.cursor() as cur:
                     cur.execute(
                         "SELECT DISTINCT lane FROM facts WHERE card_id = %s ORDER BY lane",
                         (card_id,),
                     )
                     lanes_for_extract = [str(row[0]) for row in cur.fetchall() if row[0]]
-        elif conn is not None:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT DISTINCT lane FROM facts WHERE card_id = %s ORDER BY lane",
-                    (card_id,),
+            if need_prior:
+                loaded_prior = load_recent_source_messages(
+                    read_conn,
+                    source_id=source_id,
+                    limit=settings.extract_context_window,
                 )
-                lanes_for_extract = [str(row[0]) for row in cur.fetchall() if row[0]]
+
+        if conn_factory is not None:
+            with conn_factory() as read_conn:
+                _load_extract_context(read_conn)
+        elif conn is not None:
+            _load_extract_context(conn)
 
     last_chat_at = 0.0
     pace_lock = threading.Lock()
@@ -190,6 +207,7 @@ def build_proposals(
                 reasoning_effort=settings.chat_reasoning_effort,
                 existing_lanes=lanes_for_extract,
                 context_window=settings.extract_context_window,
+                prior_messages=loaded_prior,
                 source_title=source_label,
                 repair_quotes=settings.enable_quote_repair,
                 client=http_client,
