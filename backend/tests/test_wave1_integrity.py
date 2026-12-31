@@ -241,6 +241,11 @@ def test_commit_raises_stale_target_error_when_target_is_dead() -> None:
         def execute(self, sql: str, _params: object = None) -> None:
             self._last_sql = sql
 
+        def fetchone(self) -> tuple[object, ...] | None:
+            if "to_regclass" in self._last_sql:
+                return (False,)
+            return None
+
         def fetchall(self) -> list[tuple[object, ...]]:
             if "FROM source_messages" in self._last_sql:
                 return [(src_id, msg_id, "Use cookies")]
@@ -322,6 +327,8 @@ def test_persist_prepared_ingest_acquires_advisory_lock_for_github_url() -> None
             self._sql = sql
 
         def fetchone(self) -> tuple[object]:
+            if "to_regclass" in self._sql:
+                return (False,)
             if "INSERT INTO sources" in self._sql:
                 return (src_id,)
             return (msg_id,)

@@ -29,7 +29,7 @@ A **Fact** that still holds true and has not been replaced.
 _Avoid_: Active, open, current
 
 **Dead**:
-A **Fact** that was replaced by a newer **Fact**; kept forever with the date it died and the **Fact** that killed it.
+A **Fact** that was replaced by a newer **Fact** or retracted by a human; kept forever with the date it died and, when replaced, the **Fact** that killed it.
 _Avoid_: Deleted, archived, stale, closed
 
 **Conflict**:

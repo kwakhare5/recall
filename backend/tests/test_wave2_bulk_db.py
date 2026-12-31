@@ -246,6 +246,9 @@ def test_persist_prepared_ingest_bulk_inserts_messages_in_one_query() -> None:
             elif norm.startswith("SELECT id, external_message_id FROM source_messages"):
                 self._rows = [(existing_msg_uuid, "comment:2")]
 
+        def fetchone(self) -> tuple[object, ...] | None:
+            return list(self._rows)[0] if self._rows else None
+
         def fetchall(self) -> list[tuple[object, ...]]:
             return list(self._rows)
 
@@ -321,6 +324,9 @@ def test_commit_accepted_proposals_bulk_insert_and_intra_batch_semantics() -> No
             executed.append((norm, params))
             self._rows = []
             self.rowcount = 0
+            if norm.startswith("SELECT to_regclass"):
+                self._rows = [(False,)]
+                return
             if norm.startswith("SELECT pg_advisory_xact_lock"):
                 return
             elif "LOWER(TRIM(claim))" in norm:
@@ -387,6 +393,9 @@ def test_commit_accepted_proposals_bulk_insert_and_intra_batch_semantics() -> No
                 self.rowcount = 1
             else:
                 raise AssertionError(f"Unhandled SQL: {norm}")
+
+        def fetchone(self) -> tuple[object, ...] | None:
+            return list(self._rows)[0] if self._rows else None
 
         def fetchall(self) -> list[tuple[object, ...]]:
             return list(self._rows)
@@ -504,6 +513,9 @@ def test_commit_accepted_proposals_bulk_insert_and_intra_batch_semantics() -> No
     class _Cur2(_Cur):
         def execute(self, sql: str, params: tuple[object, ...] = ()) -> None:
             norm = " ".join(sql.split())
+            if norm.startswith("SELECT to_regclass"):
+                self._rows = [(False,)]
+                return
             if norm.startswith("SELECT pg_advisory_xact_lock"):
                 return
             elif "LOWER(TRIM(claim))" in norm:
