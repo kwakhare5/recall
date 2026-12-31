@@ -86,10 +86,13 @@ def commit_accepted_proposals(
     seen_in_batch_ids: set[str] = set()
     db_target_uuids: set[UUID] = set()
     message_ids: set[UUID] = set()
+    has_kill = False
 
     for idx, proposal in enumerate(proposals):
         _source_id, message_id, *_ = validated[idx]
         message_ids.add(message_id)
+        if proposal.judgment == "kill" and not proposal.keepBoth:
+            has_kill = True
         if proposal.judgment in ("kill", "conflict") and proposal.targetFactId:
             target_ref = proposal.targetFactId
             if target_ref not in rejected_ids and target_ref not in seen_in_batch_ids:
@@ -147,6 +150,39 @@ def commit_accepted_proposals(
                     "A target fact was already changed or killed. Refresh the card and try again."
                 )
 
+        group_members: dict[UUID, set[UUID]] = {}
+        if has_kill:
+            kill_group_ids = {gid for gid in target_groups.values() if gid is not None}
+            if kill_group_ids:
+                cur.execute(
+                    """
+                    SELECT id, conflict_group_id
+                    FROM facts
+                    WHERE conflict_group_id = ANY(%s)
+                      AND status <> 'dead'
+                    """,
+                    (list(kill_group_ids),),
+                )
+                for member_id, member_gid in cur.fetchall():
+                    group_members.setdefault(member_gid, set()).add(member_id)
+
+        insert_ids: list[UUID] = []
+        insert_source_ids: list[UUID] = []
+        insert_message_ids: list[UUID] = []
+        insert_claims: list[str] = []
+        insert_lanes: list[str] = []
+        insert_authors: list[str] = []
+        insert_dates: list[date] = []
+        insert_statuses: list[str] = []
+        insert_quotes: list[str] = []
+        insert_ev_starts: list[int | None] = []
+        insert_ev_ends: list[int | None] = []
+        insert_ev_verifieds: list[bool] = []
+        insert_replaces_ids: list[UUID | None] = []
+        insert_conflict_group_ids: list[UUID | None] = []
+        insert_embeddings: list[str] = []
+        typed_updates: list[tuple[str, UUID, UUID | None, str | None, date | None]] = []
+
         for idx, proposal in enumerate(proposals):
             source_id, message_id, fact_date, claim, lane, author = validated[idx]
             ev_start, ev_end, ev_verified = verify_evidence_span(
@@ -187,54 +223,43 @@ def commit_accepted_proposals(
             kill_target = False
 
             if proposal.judgment == "kill" and not proposal.keepBoth and target_uuid is not None:
+                if target_statuses.get(target_uuid) not in ("live", "conflict"):
+                    conn.rollback()
+                    raise StaleTargetError(
+                        "A target fact was already changed or killed. Refresh the card and try again."
+                    )
                 replaces_fact_id = target_uuid
                 kill_target = True
             elif proposal.judgment == "conflict" and target_uuid is not None:
+                if target_statuses.get(target_uuid) not in ("live", "conflict"):
+                    conn.rollback()
+                    raise StaleTargetError(
+                        "A target fact was already changed or killed. Refresh the card and try again."
+                    )
                 fact_status = "conflict"
                 conflict_group_id = target_conflict_group or uuid4()
 
-            cur.execute(
-                """
-                INSERT INTO facts (
-                    card_id,
-                    source_id,
-                    source_message_id,
-                    claim,
-                    lane,
-                    author,
-                    date,
-                    status,
-                    evidence_quote,
-                    evidence_start,
-                    evidence_end,
-                    evidence_verified,
-                    replaces_fact_id,
-                    conflict_group_id,
-                    embedding
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::vector)
-                RETURNING id
-                """,
-                (
-                    card_id,
-                    source_id,
-                    message_id,
-                    claim,
-                    lane,
-                    author,
-                    fact_date,
-                    fact_status,
-                    proposal.evidenceQuote,
-                    ev_start,
-                    ev_end,
-                    ev_verified,
-                    replaces_fact_id,
-                    conflict_group_id,
-                    format_vector(vec),
-                ),
-            )
-            new_fact_id: UUID = cur.fetchone()[0]
+            new_fact_id = uuid4()
+            insert_ids.append(new_fact_id)
+            insert_source_ids.append(source_id)
+            insert_message_ids.append(message_id)
+            insert_claims.append(claim)
+            insert_lanes.append(lane)
+            insert_authors.append(author)
+            insert_dates.append(fact_date)
+            insert_statuses.append(fact_status)
+            insert_quotes.append(proposal.evidenceQuote)
+            insert_ev_starts.append(ev_start)
+            insert_ev_ends.append(ev_end)
+            insert_ev_verifieds.append(ev_verified)
+            insert_replaces_ids.append(replaces_fact_id)
+            insert_conflict_group_ids.append(conflict_group_id)
+            insert_embeddings.append(format_vector(vec))
+
             target_groups[new_fact_id] = conflict_group_id
+            target_statuses[new_fact_id] = fact_status
+            if conflict_group_id is not None:
+                group_members.setdefault(conflict_group_id, set()).add(new_fact_id)
 
             proposal_id = getattr(proposal, "id", None)
             if proposal_id:
@@ -247,6 +272,122 @@ def commit_accepted_proposals(
                     if isinstance(raw_reason, str) and raw_reason.strip()
                     else None
                 )
+                typed_updates.append(("kill", target_uuid, new_fact_id, killed_reason, fact_date))
+                target_statuses[target_uuid] = "dead"
+                target_groups[target_uuid] = None
+                if target_conflict_group is not None:
+                    members = group_members.get(target_conflict_group)
+                    if members is not None:
+                        members.discard(target_uuid)
+                        if len(members) == 1:
+                            survivor_id = next(iter(members))
+                            members.clear()
+                            target_groups[survivor_id] = None
+                            target_statuses[survivor_id] = "live"
+                            typed_updates.append(("promote", survivor_id, None, None, None))
+            elif (
+                fact_status == "conflict"
+                and target_uuid is not None
+                and conflict_group_id is not None
+            ):
+                typed_updates.append(("conflict", target_uuid, conflict_group_id, None, None))
+                target_groups[target_uuid] = conflict_group_id
+                target_statuses[target_uuid] = "conflict"
+                group_members.setdefault(conflict_group_id, set()).add(target_uuid)
+
+        cur.execute(
+            """
+            INSERT INTO facts (
+                id,
+                card_id,
+                source_id,
+                source_message_id,
+                claim,
+                lane,
+                author,
+                date,
+                status,
+                evidence_quote,
+                evidence_start,
+                evidence_end,
+                evidence_verified,
+                replaces_fact_id,
+                conflict_group_id,
+                embedding
+            )
+            SELECT
+                id,
+                %s,
+                source_id,
+                source_message_id,
+                claim,
+                lane,
+                author,
+                fact_date,
+                status,
+                evidence_quote,
+                evidence_start,
+                evidence_end,
+                evidence_verified,
+                replaces_fact_id,
+                conflict_group_id,
+                embedding::vector
+            FROM UNNEST(
+                %s::uuid[],
+                %s::uuid[],
+                %s::uuid[],
+                %s::text[],
+                %s::text[],
+                %s::text[],
+                %s::date[],
+                %s::text[],
+                %s::text[],
+                %s::int[],
+                %s::int[],
+                %s::bool[],
+                %s::uuid[],
+                %s::uuid[],
+                %s::text[]
+            ) AS t(
+                id,
+                source_id,
+                source_message_id,
+                claim,
+                lane,
+                author,
+                fact_date,
+                status,
+                evidence_quote,
+                evidence_start,
+                evidence_end,
+                evidence_verified,
+                replaces_fact_id,
+                conflict_group_id,
+                embedding
+            )
+            """,
+            (
+                card_id,
+                insert_ids,
+                insert_source_ids,
+                insert_message_ids,
+                insert_claims,
+                insert_lanes,
+                insert_authors,
+                insert_dates,
+                insert_statuses,
+                insert_quotes,
+                insert_ev_starts,
+                insert_ev_ends,
+                insert_ev_verifieds,
+                insert_replaces_ids,
+                insert_conflict_group_ids,
+                insert_embeddings,
+            ),
+        )
+
+        for op, target_uuid, ref_uuid, reason, killed_on_date in typed_updates:
+            if op == "kill":
                 cur.execute(
                     """
                     UPDATE facts
@@ -260,19 +401,24 @@ def commit_accepted_proposals(
                     WHERE id = %s
                       AND status IN ('live', 'conflict')
                     """,
-                    (new_fact_id, killed_reason, fact_date, target_uuid),
+                    (ref_uuid, reason, killed_on_date, target_uuid),
                 )
                 if cur.rowcount == 0:
                     conn.rollback()
                     raise StaleTargetError(
                         "A target fact was already changed or killed. Refresh the card and try again."
                     )
-                target_groups[target_uuid] = None
-                if target_conflict_group is not None:
-                    promoted_id = _promote_orphan_conflict_member(cur, target_conflict_group)
-                    if promoted_id is not None:
-                        target_groups[promoted_id] = None
-            elif fact_status == "conflict" and target_uuid is not None and conflict_group_id is not None:
+            elif op == "promote":
+                cur.execute(
+                    """
+                    UPDATE facts
+                    SET status = 'live',
+                        conflict_group_id = NULL
+                    WHERE id = %s
+                    """,
+                    (target_uuid,),
+                )
+            elif op == "conflict":
                 cur.execute(
                     """
                     UPDATE facts
@@ -281,13 +427,12 @@ def commit_accepted_proposals(
                     WHERE id = %s
                       AND status IN ('live', 'conflict')
                     """,
-                    (conflict_group_id, target_uuid),
+                    (ref_uuid, target_uuid),
                 )
                 if cur.rowcount == 0:
                     conn.rollback()
                     raise StaleTargetError(
                         "A target fact was already changed or killed. Refresh the card and try again."
                     )
-                target_groups[target_uuid] = conflict_group_id
 
     conn.commit()

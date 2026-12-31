@@ -6,6 +6,7 @@ from app.judge.lookup import (
     NeighborFact,
     derive_message_kind,
     find_candidate_facts,
+    find_candidate_facts_batch,
 )
 
 __all__ = [
@@ -19,6 +20,7 @@ __all__ = [
     "embed_text",
     "embed_texts",
     "find_candidate_facts",
+    "find_candidate_facts_batch",
     "format_vector",
     "judge_fact",
 ]

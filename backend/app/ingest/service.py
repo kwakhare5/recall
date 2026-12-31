@@ -219,29 +219,39 @@ def persist_prepared_ingest(
             )
             actual_source_id = str(cur.fetchone()[0])
 
-        for msg in prepared.new_messages:
+        if prepared.new_messages:
+            ext_ids = [msg.external_message_id for msg in prepared.new_messages]
+            authors = [msg.author for msg in prepared.new_messages]
+            posted_ats = [msg.posted_at for msg in prepared.new_messages]
+            bodies = [msg.body for msg in prepared.new_messages]
             cur.execute(
                 """
                 INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
-                VALUES (%s, %s, %s, %s, %s)
+                SELECT %s, ext_id, author, posted_at, body
+                FROM UNNEST(%s::text[], %s::text[], %s::timestamptz[], %s::text[])
+                    AS t(ext_id, author, posted_at, body)
                 ON CONFLICT (source_id, external_message_id) DO NOTHING
-                RETURNING id
+                RETURNING id, external_message_id
                 """,
-                (actual_source_id, msg.external_message_id, msg.author, msg.posted_at, msg.body),
+                (actual_source_id, ext_ids, authors, posted_ats, bodies),
             )
-            row = cur.fetchone()
-            if row is not None:
-                message_id_map[msg.external_message_id] = str(row[0])
-            else:
+            for msg_id, ext_id in cur.fetchall():
+                message_id_map[ext_id] = str(msg_id)
+
+            missing_ext_ids = list(
+                dict.fromkeys(ext_id for ext_id in ext_ids if ext_id not in message_id_map)
+            )
+            if missing_ext_ids:
                 cur.execute(
                     """
-                    SELECT id
+                    SELECT id, external_message_id
                     FROM source_messages
-                    WHERE source_id = %s AND external_message_id = %s
+                    WHERE source_id = %s AND external_message_id = ANY(%s)
                     """,
-                    (actual_source_id, msg.external_message_id),
+                    (actual_source_id, missing_ext_ids),
                 )
-                message_id_map[msg.external_message_id] = str(cur.fetchone()[0])
+                for msg_id, ext_id in cur.fetchall():
+                    message_id_map[ext_id] = str(msg_id)
 
     return actual_source_id, message_id_map
 

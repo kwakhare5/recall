@@ -28,7 +28,7 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
 
 def format_vector(embedding: list[float]) -> str:
     """Format a float vector as a pgvector text literal."""
-    return "[" + ",".join(f"{value:.8f}" for value in embedding) + "]"
+    return "[" + ",".join(f"{value:.7f}" for value in embedding) + "]"
 
 
 def _normalize_vector(values: list[float]) -> list[float]:

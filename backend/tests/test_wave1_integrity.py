@@ -318,6 +318,9 @@ def test_persist_prepared_ingest_acquires_advisory_lock_for_github_url() -> None
                 return (src_id,)
             return (msg_id,)
 
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return [(msg_id, "issue:1")]
+
     class _Conn:
         def cursor(self) -> _Cur:
             return _Cur()

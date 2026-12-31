@@ -416,11 +416,12 @@ def test_find_candidate_facts_orders_by_cosine_distance_for_hnsw() -> None:
     find_candidate_facts(_FakeConn(), card_id="card-1", embedding=[1.0, 0.0], top_k=5, min_similarity=0.35)  # type: ignore[arg-type]
 
     sql = str(captured["sql"])
+    assert "WITH q AS (SELECT %s::vector AS emb)" in sql
     assert "LEFT JOIN source_messages sm ON sm.id = f.source_message_id" in sql
     assert "sm.external_message_id" in sql
-    assert "ORDER BY (embedding <=> %s::vector) ASC" in sql
+    assert "ORDER BY (f.embedding <=> q.emb) ASC" in sql
     assert "ORDER BY similarity DESC" not in sql
-    assert len(captured["params"]) == 6  # type: ignore[arg-type]
+    assert len(captured["params"]) == 4  # type: ignore[arg-type]
 
 
 def test_default_similarity_threshold_is_065() -> None:
