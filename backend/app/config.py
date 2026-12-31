@@ -25,6 +25,8 @@ class Settings:
     embedding_dim: int = 1536
     extract_batch_size: int = 2
     extract_max_chunk_chars: int = 8000
+    extract_context_window: int = 0
+    enable_quote_repair: bool = False
     chat_max_tokens: int | None = None
     chat_reasoning_effort: str | None = None
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
@@ -54,6 +56,30 @@ def _parse_positive_int(name: str, default: str | None = None) -> int | None:
     return value
 
 
+def _parse_non_negative_int(name: str, default: str = "0") -> int:
+    raw = os.getenv(name, default).strip()
+    if not raw:
+        raw = default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be an integer") from exc
+    if value < 0:
+        raise RuntimeError(f"{name} must be non-negative")
+    return value
+
+
+def _parse_bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    raise RuntimeError(f"{name} must be a boolean (true/false)")
+
+
 def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     """Load runtime configuration and fail loudly if required secrets are missing."""
     if env_file is not None and env_file.exists():
@@ -80,6 +106,8 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
     embedding_dim = _parse_positive_int("EMBEDDING_DIM", "1536")
     extract_batch_size = _parse_positive_int("EXTRACTION_BATCH_SIZE", "2")
     extract_max_chunk_chars = _parse_positive_int("EXTRACT_MAX_CHUNK_CHARS", "8000")
+    extract_context_window = _parse_non_negative_int("EXTRACT_CONTEXT_WINDOW", "0")
+    enable_quote_repair = _parse_bool("ENABLE_QUOTE_REPAIR", False)
     chat_max_tokens = _parse_positive_int("CHAT_MAX_TOKENS")
     assert embedding_dim is not None and extract_batch_size is not None and extract_max_chunk_chars is not None
 
@@ -103,6 +131,8 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_PATH) -> Settings:
         embedding_dim=embedding_dim,
         extract_batch_size=extract_batch_size,
         extract_max_chunk_chars=extract_max_chunk_chars,
+        extract_context_window=extract_context_window,
+        enable_quote_repair=enable_quote_repair,
         chat_max_tokens=chat_max_tokens,
         chat_reasoning_effort=chat_reasoning_effort,
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),

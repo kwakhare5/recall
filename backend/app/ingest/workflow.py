@@ -127,11 +127,30 @@ def build_proposals(
     extract_fn: Callable[..., list[CandidateFact]] = extract_facts,
     embed_fn: Callable[..., list[float]] = embed_text,
     judge_fn: Callable[..., JudgmentResult] = judge_fact,
+    existing_lanes: list[str] | None = None,
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
     min_chat_interval_s: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Extract candidate Facts in chronological order, compare against DB + same-batch overlay, and judge."""
+    lanes_for_extract: list[str] | None = existing_lanes
+    if lanes_for_extract is None:
+        if conn_factory is not None:
+            with conn_factory() as read_conn:
+                with read_conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT DISTINCT lane FROM facts WHERE card_id = %s ORDER BY lane",
+                        (card_id,),
+                    )
+                    lanes_for_extract = [str(row[0]) for row in cur.fetchall() if row[0]]
+        elif conn is not None:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT DISTINCT lane FROM facts WHERE card_id = %s ORDER BY lane",
+                    (card_id,),
+                )
+                lanes_for_extract = [str(row[0]) for row in cur.fetchall() if row[0]]
+
     last_chat_at = 0.0
     pace_lock = threading.Lock()
     usage_lock = threading.Lock()
@@ -160,6 +179,10 @@ def build_proposals(
                 parallel=(min_chat_interval_s <= 0.0),
                 max_tokens=settings.chat_max_tokens,
                 reasoning_effort=settings.chat_reasoning_effort,
+                existing_lanes=lanes_for_extract,
+                context_window=settings.extract_context_window,
+                source_title=source_label,
+                repair_quotes=settings.enable_quote_repair,
                 client=http_client,
                 usage_out=extract_usage if usage_out is not None else None,
                 before_call=_pace_chat,

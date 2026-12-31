@@ -21,6 +21,12 @@ class StoredMessage:
     author: str
     posted_at: datetime
     body: str
+    path: str | None = None
+    diff_hunk: str | None = None
+    html_url: str | None = None
+    author_association: str | None = None
+    review_state: str | None = None
+    content_hash: str | None = None
 
 
 @dataclass(frozen=True)
@@ -122,6 +128,12 @@ def prepare_github_ingest(
                 author=msg.author,
                 posted_at=msg.posted_at,
                 body=msg.body,
+                path=msg.path,
+                diff_hunk=msg.diff_hunk,
+                html_url=msg.html_url,
+                author_association=msg.author_association,
+                review_state=msg.review_state,
+                content_hash=msg.content_hash,
             )
         )
 
@@ -344,6 +356,12 @@ def ingest_github_url(
             author=msg.author,
             posted_at=msg.posted_at,
             body=msg.body,
+            path=msg.path,
+            diff_hunk=msg.diff_hunk,
+            html_url=msg.html_url,
+            author_association=msg.author_association,
+            review_state=msg.review_state,
+            content_hash=msg.content_hash,
         )
         for msg in prepared.new_messages
     ]
