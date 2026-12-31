@@ -2,6 +2,238 @@
   "slug": "astral-sh__uv__issue-6298",
   "url": "https://github.com/astral-sh/uv/issues/6298",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_issue, 91 msgs, pr_merged=None). Pending labeling.",
-  "facts": []
+  "notes": "Feature request for reading and bumping a project's version in uv. Multiple CLI designs were proposed and rejected/superseded (uv project --bump-*, uv bump, uv release --prepare, uv version project, and PR #12349's initial uv metadata version) before uv 0.7.1 shipped uv version / uv version --bump. Open disagreements remained around pyproject.toml vs git tags as single source of truth, dynamic versioning support, and version(__package__) vs hardcoded package names.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2477056754",
+      "claim": "Issue proposes replacing the existing uv version subcommand with reading and bumping the project version in pyproject.toml, leaving -V/--version for uv's own version.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "My proposal is replacing the current functionality of the `version` subcommand with this, since `uv`'s version can already be accessed via the `-V | --version` option",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2304926638",
+      "claim": "Some users advocate git-tag-based dynamic versioning (like poetry-dynamic-versioning) as the single source of truth for project versions.",
+      "lane": "versioning",
+      "status": "conflict",
+      "evidence_quote": "It's most convenient to me to have `git tag` based versioning:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2331327704",
+      "claim": "Other users argue pyproject.toml should be the single source of truth for the version, exposed in Python code via importlib.metadata.version.",
+      "lane": "versioning",
+      "status": "conflict",
+      "evidence_quote": "IMO it's preferable to have the version in pyproject.toml be the source of truth. That version can be exposed in the Python package using `importlib.metadata.version`:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2767183958",
+      "claim": "Using pyproject.toml rather than git tags avoids assuming projects are always shared as git repositories.",
+      "lane": "versioning",
+      "status": "conflict",
+      "evidence_quote": "Because projects are not always shared as Git repositories (in particular the actual Python distributions), and not everyone might use Git. The pyproject.toml file should be a single source of truth",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2411777395",
+      "claim": "Maintainer initially blocked on designing whether to phase out the existing uv version subcommand or pick a new command name.",
+      "lane": "cli",
+      "status": "dead",
+      "evidence_quote": "The `uv version` command already exists, so I need to come up with a design to either phase that out in favor this functionality or choose a new command name.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-16",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2411808275",
+      "claim": "Changing the behavior of uv version is a breaking change that can break downstream code even though uv --version exists.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "that doesn't mean it's not a breaking change to switch the functionality. There is downstream code that _will_ break if we change it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2434406259",
+      "claim": "Contributor suggested adding a uv project subcommand (e.g., uv project --bump-patch) to avoid colliding with uv version.",
+      "lane": "cli",
+      "status": "dead",
+      "evidence_quote": "would it make sense to introduce a new subcommand like `uv project`?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-8",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2435159489",
+      "claim": "Maintainer rejected the uv project namespace because all other project commands (init, sync, lock) are top-level.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "I think that `uv project` might be weird since all the other \"project\" commands are top-level, e.g., `init`, `sync`, `lock` are all project operations.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2514889422",
+      "claim": "Contributor proposed temporarily namespacing project versioning under uv version project <args> before deprecating the prefix.",
+      "lane": "cli",
+      "status": "dead",
+      "evidence_quote": "Then at first, the project version management is under a certain prefix, e.g `uv version project <args>`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-16",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2698767208",
+      "claim": "Maintainer explored combining version bump, build, and publish into a single uv release command (with --prepare --bump-version).",
+      "lane": "cli",
+      "status": "dead",
+      "evidence_quote": "would your need be served by (as an example) `uv release` which does a version bump, `uv build`, and `uv publish`?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-11",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2699195114",
+      "claim": "Multiple users stated version inspection and bumping must remain separate from build/publish because they tag releases, run CI steps, or version non-published apps.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "Split commands would work better. I want to either get the current version, or get a bumped version string to externally create a new git tag",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2741747753",
+      "claim": "PR #12349 initially proposed uv metadata version to avoid changing uv version semantics and claim the metadata namespace.",
+      "lane": "cli",
+      "status": "dead",
+      "evidence_quote": "for now it's cleanest to not change the semantics of an existing command, and we want this metadata namespace claimed.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-16",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2744318338",
+      "claim": "Maintainer rejected uv bump because it does not make sense for reading the current project version.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "`uv bump` doesn't really make sense for the use-case of reading the version.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:2745993945",
+      "claim": "uv --version will remain, and uv self is the expected location for any long-form command reporting uv's own version.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "`uv --version` isn't going anywhere — we just also have a whole `uv self` interface and that's where I'd expect a long-form command for uv to report its own version to be.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:2767778089",
+      "claim": "The initial implementation errors whenever pyproject.toml lacks a static version field, so it cannot read dynamic = [\"version\"] values from plugins.",
+      "lane": "versioning",
+      "status": "live",
+      "evidence_quote": "The current implementation errors the command on all operations if the version field is not defined (which I believe would be the case if dynamic = [\"version\"]).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:2843103975",
+      "claim": "After PR #12349 merged in uv 0.7.1, setting the project version is done with uv version $VERSION (instead of uv metadata version).",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "I believe what you posted is, as of 0.7.1, equivalent to `uv version $VERSION`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:2889231171",
+      "claim": "The shipped uv version command does not support workspaces or reading the version from package code, and maintainer asked for separate issues.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "Unlike most commands, this command doesn't support workspaces.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:2891082798",
+      "claim": "Maintainer directed workspace versioning and runtime version access requests to new issues rather than continuing on #6298.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "Please open new issues for both of these questions. You're pinging hundreds of people subscribed here.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:4067647430",
+      "claim": "Contributor suggested calling importlib.metadata.version(__package__) to avoid hardcoding the package name.",
+      "lane": "versioning",
+      "status": "conflict",
+      "evidence_quote": "you can use `version(__package__)` if you do not want to hard-code your package name",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-2"
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:4068941535",
+      "claim": "Contributor countered that version(__package__) fails when the import name differs from the distribution/packaging name.",
+      "lane": "versioning",
+      "status": "conflict",
+      "evidence_quote": "No, because the import name could be `some_thing` and the packaging name slightly different, like `PySomeThing`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-2"
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:4922330671",
+      "claim": "Bumping the project version is supported via uv version --bump.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "uv version --bump",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

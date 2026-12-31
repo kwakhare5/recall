@@ -2,6 +2,249 @@
   "slug": "pydantic__pydantic__pr-10537",
   "url": "https://github.com/pydantic/pydantic/pull/10537",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 86 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Merged PR adding TypeAdapter.rebuild(), removing experimental_ from defer_build, and converting core_schema/validator/serializer back to plain attributes (+17.17% on nested benchmark). Temporarily closed on 2024-10-15 pending v2.11, then reopened and approved on 2024-11-13 for v2.10 beta. Picks public pydantic_complete naming, fixes function-scoped NamedTuple localns lookup, and defers lazy mock error messages and nested model validator reassignment.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2560091564",
+      "claim": "Removes experimental_ from TypeAdapter defer_build in v2.10, drops frame_depth wrapper complexity, and adds TypeAdapter.rebuild() mirroring BaseModel.model_rebuild().",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Remove complexity of `frame_depth` wrappers\n* Add `rebuild()` function to type adapter instances to mimick the `model_rebuild()` pattern on `BaseModel`s",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:2560091564",
+      "claim": "Reverts core_schema, validator, and serializer on TypeAdapter from properties back to plain attributes to match BaseModel mock behavior.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Revert `core_schema`, `validator`, and `serializer` back to simple attributes rather than properties - this is more consistent with that of `BaseModel`s",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:2560091564",
+      "claim": "Adds rebuild logic during JSON schema generation and converts defer_build and model_config to properties rather than methods.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Add rebuild logic in json schema generation (like that for models)\n* Make `defer_build` and `model_config` properties, not functions",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2386948947",
+      "claim": "CodSpeed benchmark test_efficiency_with_highly_nested_examples improved 17.17% (919.5 µs to 784.8 µs).",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "test_efficiency_with_highly_nested_examples` | 919.5 µs | 784.8 µs | +17.17%",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2388861876",
+      "claim": "Dropping deferred parent namespace fetching breaks patterns where forward refs are defined after TypeAdapter(..., config={'defer_build': True}) and resolved on attribute access, though returning such an adapter already fails after locals are GC'd.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Which presumably won't work anymore with this PR. I'll not that this pattern feels \"dangerous\"",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2388950889",
+      "claim": "Attribute accesses on core_schema, validator, and serializer should not trigger implicit rebuilds, matching BaseModel.__pydantic_core_schema__.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I'd argue that we shouldnt' support rebuilds on attribute accesses for `core_schema`, `validator`, and `serializer`, as we don't do that for `__pydantic_core_schema__`, etc.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2414187538",
+      "claim": "PR #10537 was temporarily closed on 2024-10-15 pending #10632 with plans to resume in v2.11.",
+      "lane": "decision",
+      "status": "dead",
+      "evidence_quote": "Closing based on https://github.com/pydantic/pydantic/issues/10632.\n\nWill resume in v2.11",
+      "evidence_verified": true,
+      "killed_by_id": "gold-18",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:1837172777",
+      "claim": "A generic NamedTuple test defined inside a function fails because TypeVar T is missing from localns.",
+      "lane": "tests",
+      "status": "dead",
+      "evidence_quote": "Because it can't find `T`, but surely this `localns` should include it, right?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-9",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2470761407",
+      "claim": "The function-scoped generic NamedTuple namespace resolution failure was fixed.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "Alright, got the above buggy case working",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:1838383480",
+      "claim": "An extra .copy() in namespace handling is unnecessary and removed.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "`copy()` is a new one here comparing to the previous handler, is it needed now?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:1838389558",
+      "claim": "Reviewer suggests calling sys._getframe(max(self._parent_depth - 1, 1)) once instead of twice when fetching _module_name.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "Could we just do the `sys._getframe(max(self._parent_depth - 1, 1))` once and do the `_module_name` things from that?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:1838392668",
+      "claim": "Reviewer asks whether TypeAdapter should name its completion attribute __pydantic_complete__.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "Should it be `__pydantic_complete__` also here?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-13",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:1838631742",
+      "claim": "TypeAdapter's completion attribute should be public and named pydantic_complete.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "We should probably make it public by naming it `pydantic_complete`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:1838411087",
+      "claim": "Cache invalidation during rebuild must delete 'core_schema' rather than the old renamed attribute name.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "if 'core_schema' in self.__dict__:\n                delattr(self, 'core_schema')",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:1838618985",
+      "claim": "Pyright requires # pyright: ignore[reportAssignmentType] because # type: ignore[reportAssignmentType] is treated as a blanket ignore.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "pyright only understands the error code that way",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:1838644025",
+      "claim": "TypeAdapter sets mock core_schema/validator/serializer attributes when schema generation fails, matching models.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Do we want to set mocks if we fail to generate the schema, similar to models?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:1840357329",
+      "claim": "Removed the recursive/double schema build inside TypeAdapter.rebuild().",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "I've updated this - we no longer do the recursive call :).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review:2433835589",
+      "claim": "PR #10537 is approved and merged for the v2.10 beta, with room to tweak before final release if breakage appears.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "We will still be able to tweak things before the final release if this break existing code with the next beta",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "review_comment:1840379706",
+      "claim": "Reassigning validator and serializer on nested deferred models during rebuild is deferred to match BaseModel.model_rebuild().",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "It could make more sense but would be inconsistent with `model_rebuild` which suffers from the same issue :/",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "review_comment:1840566221",
+      "claim": "ForwardRef caveat examples should be documented on public TypeAdapter.__init__ (in a collapsed block).",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "that probably makes more sense, given that's where we do the namespace fetching anyways. Happy to move there.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "review_comment:1840753117",
+      "claim": "MockCoreSchema could accept a callable error message to avoid formatting type strings unless an error is actually raised.",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "make MockCoreSchema accept a callable for the error message rather than just a string",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "review_comment:1840791829",
+      "claim": "Public API docstrings moved onto __init__ should avoid referencing moved or private helper functions.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "As this will be in the public API docs, maybe it's also best to avoid mentioning a private function?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

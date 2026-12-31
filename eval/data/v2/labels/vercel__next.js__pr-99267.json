@@ -2,6 +2,260 @@
   "slug": "vercel__next.js__pr-99267",
   "url": "https://github.com/vercel/next.js/pull/99267",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 73 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Merged turbo-tasks PR making State mutations and reader registrations atomic with persistent cache snapshots via Backend::mutate_interior and InteriorMutator. Key reversals: State::update_conditionally was removed instead of renamed, runtime mark_session_dependent was replaced by static session_dependent annotations with an assertion, and persisting LazyCompilationState moved out to #103788 after rebasing onto canary. Transient readers are filtered out during State encoding.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:5589598959",
+      "claim": "`Backend::mutate_interior` replaces `invalidate_serialization`, and `SerializationInvalidator` becomes `InteriorMutator` so marking modified, mutating, and invalidating readers occur in one backend operation.",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "`Backend::mutate_interior` replaces `invalidate_serialization`. It marks the owning task as modified, runs the change and invalidates the readers, all within one backend operation.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:5589598959",
+      "claim": "`State::get()` and `State::get_untracked()` return a cloned value instead of a lock guard so callers cannot hold the state lock while calling into turbo-tasks.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "`State::get()` and `State::get_untracked()` now return a copy of the value instead of a lock guard.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:5589598959",
+      "claim": "`State::get()` registers the reader and reads the value under a single lock so a mutation cannot occur in between.",
+      "lane": "concurrency",
+      "status": "live",
+      "evidence_quote": "`State::get()` registers the reader and reads the value under one lock, so a change can't happen in between.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:5589598959",
+      "claim": "Calling turbo-tasks from inside a `mutate` callback panics in debug builds to prevent lock-order deadlocks with snapshot encoding.",
+      "lane": "safety",
+      "status": "live",
+      "evidence_quote": "calling turbo-tasks from inside a change panics in debug builds. The change holds the lock of the `State`, and encoding a task for a snapshot takes the same locks in the opposite order.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "issue:5589598959",
+      "claim": "Two race conditions—readers registering on evicted `State` copies and clean tasks reading new values before invalidation—remain known limitations fixed in stacked PR #103733.",
+      "lane": "limitation",
+      "status": "live",
+      "evidence_quote": "A reader that still holds an evicted copy of a `State` can register on that copy and miss later changes. A clean task that recomputes during a change can also read the new value before it is invalidated. Both are fixed in #103733",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review:5323566463",
+      "claim": "Automated review warns `expanded.get()` deep-clones the entire `FxHashSet<RcStr>` on every asset iteration inside nested `expand()` loops.",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "`expanded.get()` deep\\-clones the entire `FxHashSet<RcStr>` on every asset iteration inside the nested expansion loops of `expand()`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:4112017233",
+      "claim": "A thread-local `StateLock` counter asserts in debug builds that `run_invalidators` is never called while a state lock is held.",
+      "lane": "safety",
+      "status": "live",
+      "evidence_quote": "Every state lock now goes through a `StateLock` wrapper that counts the locks each thread holds, and `run_invalidators` asserts the count is zero.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:4112017413",
+      "claim": "The default implementation of `Backend::mutate_interior` was removed because `TurboTasksBackend` is the only implementor.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Removed; `TurboTasksBackend` is the only implementor.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review_comment:4170605146",
+      "claim": "`InteriorMutationScope` is made `!Send` via `PhantomData<*const ()>` so it must drop on the thread that set the thread-local flag.",
+      "lane": "safety",
+      "status": "live",
+      "evidence_quote": "`InteriorMutationScope` now holds `PhantomData<*const ()>`, so it's `!Send` and has to drop on the thread that set the thread-local flag.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:4170605567",
+      "claim": "The reader-registration persistence test moved from `tests/eviction.rs` to `tests/state.rs` and restarts the backend between sessions instead of evicting.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "I moved it to `tests/state.rs` and rewrote it to restart the backend between sessions instead of evicting, since a restart triggers the same bug.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:5962979628",
+      "claim": "`ExpandedState` in `asset_graph.rs` was converted to `TransientState`, eliminating the expensive clone on `get()`.",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "`asset_graph.rs:29`: `ExpandedState` is now a `TransientState`.\n- `asset_graph.rs:146`: with `TransientState::get` handing out a reference, the clone is gone.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:4163478963",
+      "claim": "Marking `Meta` modified when only `TaskDataCategory::Data` was accessed risks persisting an empty `Meta`, so the line must be removed and `track_modification` must call `check_access`.",
+      "lane": "safety",
+      "status": "live",
+      "evidence_quote": "If you mark it as modified, it will lead to persisting an empty `Meta`.\n\nSo this line MUST be removed.\n\nIn fact we should add a `check_access` to `track_modification` to make this a panic.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:4163503605",
+      "claim": "Reviewer proposes renaming `State::update_conditionally` to `update_unconditionally` and allowing it to return a value `R`.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "Rename `update_conditionally` to `update_unconditionally` to make it clear that this is not an conditional update.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-14",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:4170606001",
+      "claim": "`State::update_conditionally` was removed completely once `asset_graph.rs` switched to `TransientState`, while `TransientState::update_conditionally` stays.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "I removed `State::update_conditionally` instead of renaming it. `TransientState::update_conditionally` stays.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:4171942894",
+      "claim": "The `mutate` closure returns drained invalidators via `InteriorMutator::mutate_and_invalidate` so `Backend::mutate_interior` invalidates readers inside the same open operation after releasing the state lock.",
+      "lane": "concurrency",
+      "status": "live",
+      "evidence_quote": "The `mutate` closure now returns the readers to invalidate (`InteriorMutator::mutate_and_invalidate`), and `Backend::mutate_interior` invalidates them with the same execute context before dropping it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:4170606270",
+      "claim": "A runtime `turbo_tasks::mark_session_dependent()` flag marks tasks reading `TransientState` as `session_dependent` during execution.",
+      "lane": "architecture",
+      "status": "dead",
+      "evidence_quote": "I added a runtime `turbo_tasks::mark_session_dependent()` (plumbed like `has_invalidator` into `task_execution_completed`), and `TransientState::get` calls it for tracked reads.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-18",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:4181668100",
+      "claim": "Runtime `session_dependent` fails to set `SESSION_DEPENDENT_AGGREGATION_NUMBER` in time and should be removed in favor of static annotations plus an assertion.",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "The \"runtime\" version of `session_dependent` won't set `SESSION_DEPENDENT_AGGREGATION_NUMBER` and it's already too late to set it efficently.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review_comment:5032333026",
+      "claim": "The runtime flag and `mark_session_dependent` were removed; readers of `TransientState` are now statically declared `session_dependent`.",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "The runtime flag and `mark_session_dependent` are gone, and the readers of a `TransientState` that need it are now declared `session_dependent`, so they get the right aggregation number from the start.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "review_comment:4170606493",
+      "claim": "`LazyCompilationState` was changed back to persisted `State<bool>` with `serialization = \"skip\"` and `evict = \"never\"` removed.",
+      "lane": "serialization",
+      "status": "dead",
+      "evidence_quote": "back to `State<bool>`, with `serialization = \"skip\"` and `evict = \"never\"` removed, so the activation bit is persisted along with its readers.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-20",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "review_comment:5032336181",
+      "claim": "After rebasing onto `canary`, this PR keeps `lazy_compilation_state` as `session_dependent` without persisting activation; persisting it moved to PR #103788.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "this PR no longer persists the activation. `canary` made `lazy_compilation_state` `session_dependent` in the meantime, and this PR keeps that. Persisting it across restarts moved to #103788",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "review_comment:5032334124",
+      "claim": "`StateLock` is explicitly `!Send`, independent of `parking_lot`'s `send_guard` feature.",
+      "lane": "safety",
+      "status": "live",
+      "evidence_quote": "`StateLock` is now explicitly `!Send`, independent of the `send_guard` feature of parking_lot.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "review_comment:5032334845",
+      "claim": "A tracked `TransientState::get()` asserts that the reading task is either `session_dependent` or transient.",
+      "lane": "safety",
+      "status": "live",
+      "evidence_quote": "A tracked `TransientState::get` asserts that the reading task is `session_dependent` or transient.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "review_comment:5035688018",
+      "claim": "Transient readers are filtered out when encoding a persisted `State` so transient `TaskId`s are never written to disk, covered by `transient_state_reader_is_not_persisted`.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "Transient readers are now left out when a `State` is encoded, and the persisted format is unchanged. The new test `transient_state_reader_is_not_persisted` reproduces the problem",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

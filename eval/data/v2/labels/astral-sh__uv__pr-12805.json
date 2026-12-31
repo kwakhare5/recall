@@ -2,6 +2,238 @@
   "slug": "astral-sh__uv__pr-12805",
   "url": "https://github.com/astral-sh/uv/pull/12805",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 86 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Makes uv's first-index strategy fail early on HTTP 401/403 authentication failures instead of falling through to subsequent indexes, closing #9429 and #12362. Adds per-index ignore-error-codes in pyproject.toml and special-cases PyTorch registries to ignore 403s. Review replaced u16 status code storage with a serializable StatusCode wrapper using Deref, allowed ignore-error-codes = [] to override inferred defaults (while keeping 404 always ignored), restored resolver error context via PR #13016, and returned original errors for non-401/403 failures. Merged 2025-04-29; post-merge feedback requested user-level uv.toml support for ignore-error-codes.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2985531394",
+      "claim": "PR stops uv from searching subsequent indexes when it encounters an authentication failure (401/403) on an index, preventing dependency confusion on first-index strategy.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "This PR causes uv to stop searching for a package if it encounters an authentication failure at an index.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:2985531394",
+      "claim": "Users can opt out per index via ignore-error-codes under [[tool.uv.index]] in pyproject.toml.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "It is possible to opt out of this behavior for an index with a new `pyproject.toml` option `ignore-error-codes`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:2985531394",
+      "claim": "PyTorch registries are special-cased to ignore HTTP 403 responses because they return 403 for missing packages.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "In this PR, we special-case PyTorch registries to ignore 403s",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "review_comment:2048640552",
+      "claim": "Author initially stored ignored HTTP error codes as u16 values with expect validation later because StatusCode does not implement Serialize/Deserialize.",
+      "lane": "types",
+      "status": "dead",
+      "evidence_quote": "I tried that first, but `StatusCode` doesn't implement `Serialize`.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2814916346",
+      "claim": "u16 storage was replaced with a StatusCode wrapper type implementing JsonSchema, Serialize, and Deserialize.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "I've created a wrapper type for `StatusCode` that implements `JsonSchema` and `De/Serialize`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:2047566219",
+      "claim": "Initially setting ignore-error-codes = [] could not override inferred default ignored codes for an index URL (such as PyTorch 403s).",
+      "lane": "config",
+      "status": "dead",
+      "evidence_quote": "Does this mean we don't allow overriding our default behavior for given index URLs by defining an empty set `ignore-error-codes = []`?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-7",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:2049001171",
+      "claim": "Explicitly setting ignore-error-codes = [] overrides inferred per-index defaults like PyTorch's 403 ignore.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "I can update it to treat an explicit empty list as overriding the default.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:2049347045",
+      "claim": "HTTP 404 is always ignored regardless of ignore-error-codes and this behavior must be documented.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "Let's just make sure it's clearly documented that 404s are always \"ignored\".",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review_comment:2049637193",
+      "claim": "Maintainer requested making anyhow a dev-dependency because library crates like uv-distribution-types should avoid anyhow (later removed during refactor).",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "Can we make this a dev dependency? (We typically want to avoid using `anyhow` in library crates.)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:2051153984",
+      "claim": "Author initially avoided Deref on the StatusCode wrapper thinking it could not be matched against StatusCode::FORBIDDEN.",
+      "lane": "types",
+      "status": "dead",
+      "evidence_quote": "I’m pretty sure you can’t match against e.g. StatusCode::FORBIDDEN that way",
+      "evidence_verified": true,
+      "killed_by_id": "gold-11",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:2051423521",
+      "claim": "The StatusCode wrapper was updated to implement Deref and callers use deref() when matching status codes.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "you're right you can just call `deref()`. Updated",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:2051132646",
+      "claim": "Exiting eagerly dropped existing help messages in edit.rs and lock.rs; this regression was fixed via follow-up PR #13016 merged into this branch.",
+      "lane": "diagnostics",
+      "status": "live",
+      "evidence_quote": "This looks like a regression, e.g., that `help: ` message is gone.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:2059487493",
+      "claim": "In uv-auth/src/cache.rs, realm vs index URL was changed from a plain String to a typed enum.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "I think this should be an enum, not a string -- is that possible?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:2059730239",
+      "claim": "Under unsafe index strategies, authentication failures are ignored and uv searches across all indexes.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "For unsafe index strategies, we ignore authentication failures and just find whatever matches we can across the indexes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:2059760456",
+      "claim": "Non-401/403 status code failures return the original WrappedReqwestError instead of being swallowed.",
+      "lane": "diagnostics",
+      "status": "live",
+      "evidence_quote": "if the strategy check fails on anything other than a 401 or 403, we just return the original error.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:2066529489",
+      "claim": "PR breaks out of index search on 401/403 (tracking failures in IndexCapabilities for resolver hints) instead of returning WrappedReqwestError directly, preserving richer error messages.",
+      "lane": "diagnostics",
+      "status": "live",
+      "evidence_quote": "Because if we do it that way, we lose the richer error messages from the resolver.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:2066855760",
+      "claim": "Reviewer suggested replacing StatusCodeFailure(StatusCode) with dedicated Unauthorized and Forbidden variants to make invalid states unrepresentable.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "I think I would find it clearer if we actually just made individual enum variants for Unauthorized and Forbidden, rather than allowing an arbitrary status code here.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:2839721979",
+      "claim": "PR #12805 was merged on 2025-04-29 for the 0.7.0 release.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I'm going to merge and kick the tires on the release.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2841198133",
+      "claim": "User initially reported that the ignore-error-codes workaround in pyproject.toml only worked when including the auth token in the URL.",
+      "lane": "auth",
+      "status": "dead",
+      "evidence_quote": "it seems to me that the workaround in `pyproject.toml` only works if I include the authentication token as well in the url",
+      "evidence_verified": true,
+      "killed_by_id": "gold-20",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:2841491605",
+      "claim": "User corrected that removing the USER@ORG prefix from the URL allowed both index-url and extra-index-url to work without credentials in pyproject.toml.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "When I removed the `USER@ORG` part it worked again, so that's all solved I believe!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:2841740387",
+      "claim": "Post-merge feedback noted uv 0.7.0/0.7.1 requires copying ignore-error-codes into each project's pyproject.toml and requested central user-level uv.toml configuration.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "Now, due to how 0.7.0 handles error codes, I have to copy ignores to all projects as well. It'd be good if the ignores could be configured centrally rather than at a project level",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

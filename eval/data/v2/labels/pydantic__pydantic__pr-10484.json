@@ -2,6 +2,249 @@
   "slug": "pydantic__pydantic__pr-10484",
   "url": "https://github.com/pydantic/pydantic/pull/10484",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 84 msgs, pr_merged=False). Pending labeling.",
-  "facts": []
+  "notes": "Unmerged PR adding stricter runtime callable type-checking for validate_call (closed and wrapped up in PR #10627). Key reversals: keeping built-in function support after the typeshed comparison, confirming string forward refs work via _generate_parameter_schema, retaining the ValidateCallWrapper class and its slots, and confirming the _generate_schema.py cleanup is safe.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2548219228",
+      "claim": "Adds stricter runtime type-checking and informative errors for unsupported callables passed to validate_call (fixing #10461).",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "I added a more restrictive type-checking for input function, and give an informative error message in case of invalid inputs.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2374339615",
+      "claim": "CodSpeed benchmark reports PR #10484 does not alter performance across all 44 benchmarks.",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "Merging #10484 will **not alter performance**",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "review_comment:1777294018",
+      "claim": "Reviewer suggests leaving function type-checking logic in validate_call_decorator.py instead of _validate_call.py for readability.",
+      "lane": "review",
+      "status": "dead",
+      "evidence_quote": "I wonder if it makes sense to leave the function type checking logic in this file, just from a readability perspective.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-4",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2377447556",
+      "claim": "Supported types stay in _validate_call.py so helper functions like get_qualname have clear input types.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "I've moved the supported types back to `_validate_call` because if we have to define some util functions (such as `get_qualname` currently), it will be more clear what possible type the input may be.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:1777397496",
+      "claim": "func is None in validate_call when used with arguments (e.g. @validate_call(return_validate=True)), returning a decorator closure.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "This is for decorating **with** some args:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2377674823",
+      "claim": "Single callable instances cannot be validated with validate_call because dunder methods cannot be overridden per-instance; users must decorate __call__ on the class.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "it is impossible to validate a single callable instance; rather, the user have to validate the `__call__` at the class level, which affects all instances.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:1781009410",
+      "claim": "_typing_extra.get_function_type_hints does not work on built-in functions.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "_typing_extra.get_function_type_hints` does not work on built-in functions.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:1784625087",
+      "claim": "Define validate_call_supported_types = get_args(ValidateCallSupportedTypes) and reuse it in runtime checks.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "validate_call_supported_types = get_args(ValidateCallSupportedTypes)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review:2343104504",
+      "claim": "Viicos initially requests dropping built-in function support because __text_signature__ is an implementation detail without type annotations (defaulting params to Any).",
+      "lane": "decision",
+      "status": "dead",
+      "evidence_quote": "first I don't think we should support built-in functions such as `sorted`.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-12",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2390793894",
+      "claim": "Viicos expects fetching annotations from inspect.signature to fail on string forward references like func(a: 'Forward').",
+      "lane": "validation",
+      "status": "dead",
+      "evidence_quote": "is probably going to fail.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-11",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2391068045",
+      "claim": "String forward references work with inspect.signature annotations because _call_schema routes them through _generate_parameter_schema and _generate_schema_inner.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "Surprisingly, this actually works fine. The reason is that `_call_schema` will call `_generate_parameter_schema` on `'Forward'`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2391549003",
+      "claim": "Viicos reverses his objection and accepts supporting built-in functions because stdlib functions have the same typeshed-only annotation caveat.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I'm fine with having support for builtins, because we still get the same issue/confusing behavior for stdlib functions, where type hints are also provided by `typeshed`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2391314675",
+      "claim": "unpack_type does not automatically go through _generate_schema_inner, so forward refs inside unpack_type still need explicit resolution.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "although this is not the case for `unpack_type = _typing_extra.unpack_type(annotation)`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:1786457062",
+      "claim": "usage_errors.md should state classmethod/staticmethod decorators go before validate_call without claiming they are classes (CPython implementation detail).",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "These decorators must be put before `validate_call`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:2391954297",
+      "claim": "Author proposes removing ValidateCallWrapper and returning a plain wrapper function because the class is unexposed and its slots appeared unused.",
+      "lane": "review",
+      "status": "dead",
+      "evidence_quote": "The reason I consider `ValidateCallWrapper` unnecessary is because I've noticed that it is not exposed anywhere.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-16",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:2392179968",
+      "claim": "Maintainers decide to keep the ValidateCallWrapper class so raw_function can later be exposed to type checkers once ParamSpec supports self-binding.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "we think it's safer to keep the existing implementation with a class for now. The main reason is we might be able to expose it so that the `raw_function` method can be recognized from a type checking perspective.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:1787566066",
+      "claim": "Viicos questions whether __name__, __qualname__, and __annotations__ attributes can be removed from ValidateCallWrapper.",
+      "lane": "review",
+      "status": "dead",
+      "evidence_quote": "What happens if we remove them and we don't set them in `__init__`?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-18",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review_comment:1787796897",
+      "claim": "Viicos decides to keep the existing ValidateCallWrapper slots for now.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "Let's leave them for now :)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2394980609",
+      "claim": "Reviewer asks to revert unrelated refactors (_wrap_validate_call, _get_wrap_info) that complicate review and git blame and call _get_wrap_info twice.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "Can we please avoid refactoring things if it doesn't provide any benefit?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "review:2364927959",
+      "claim": "sydney-runkle requests changes over concerns about removing namespace handling in _generate_schema.py.",
+      "lane": "review",
+      "status": "dead",
+      "evidence_quote": "I've got some concerns about the changes in namespace management - I don't think we want to do that.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-21",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "review_comment:1800010687",
+      "claim": "Viicos confirms the _generate_schema.py change is safe because self._resolve_forward_ref resolves it using the namespace from ns_for_function.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "This is fine because the `self._resolve_forward_ref` will take care of it (and we used `ns_for_function` earlier on to get the ns)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:2412111306",
+      "claim": "PR #10484 was closed unmerged and its changes were finalized in follow-up PR #10627.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "Wrapping things up in https://github.com/pydantic/pydantic/pull/10627.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

@@ -2,6 +2,238 @@
   "slug": "langchain-ai__langchain__issue-7887",
   "url": "https://github.com/langchain-ai/langchain/issues/7887",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_issue, 52 msgs, pr_merged=None). Pending labeling.",
-  "facts": []
+  "notes": "ChromaDB 0.4.0 removed `chroma_db_impl=\"duckdb+parquet\"` and `.persist()`, breaking LangChain 0.0.235. Fixed in LangChain v0.0.236+. Later reports of ongoing failures were resolved via `chromadb.PersistentClient`, upgrading outdated `langchain 0.0.228`, or removing stale `chroma_db_impl` from `.env`.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1810236515",
+      "claim": "ChromaDB 0.4.0 removes `chroma_db_impl` and switches storage from DuckDB+Parquet to SQLite.",
+      "lane": "breaking-change",
+      "status": "live",
+      "evidence_quote": "Starting chromadb 0.40 the chroma_db_impl is no longer a supported parameter, it uses sqlite instead.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:1810236515",
+      "claim": "Removing `chroma_db_impl=\"duckdb+parquet\"` from `langchain/vectorstores/chroma.py` fixes creation, but older databases cannot be used without `chroma-migrate`.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "solves the issue, but the earlier DB cannot be used or migrated.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1641372935",
+      "claim": "Users can bypass the legacy config by passing `chromadb.PersistentClient(path=\"./db\")` as `client=` to `Chroma(...)`.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "client = chromadb.PersistentClient(path=\"./db\")",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1642239166",
+      "claim": "`.persist()` is removed in ChromaDB 0.4+ and calling it after `from_documents` throws `TypeError: 'NoneType' object is not iterable`.",
+      "lane": "breaking-change",
+      "status": "live",
+      "evidence_quote": "the function is no longer supported. So the final two lines throw an error, and indeed, I have \"TypeError: 'NoneType' object is not iterable\".",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1642289079",
+      "claim": "`vector_db.persist()` is no longer needed because `from_documents` persists implicitly.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "vector_db.persist() is no longer needed and has been removed. It should be implicitly called when you call from_documents.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1642352473",
+      "claim": "Initial workaround suggests pinning `chromadb==0.3.21` to avoid the error.",
+      "lane": "workaround",
+      "status": "dead",
+      "evidence_quote": "I can only installed the older version(chromadb==0.3.21) to solve that.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-7",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1642487604",
+      "claim": "LangChain `v0.0.236` is released with backwards compatibility for ChromaDB 0.4+.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "v0.0.236 was just released this morning and is backwards compatible.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1643591945",
+      "claim": "`Chroma.from_documents(chunks, embeddings, persist_directory=...)` works on `chromadb v0.4.2` and `langchain v0.0.237`, persisting to `sqlite3`.",
+      "lane": "verification",
+      "status": "live",
+      "evidence_quote": "The difference is that now the embeddings, the text and various metadata are being stored in `sqlite3`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:1644919845",
+      "claim": "User reports `ValueError: You are using a deprecated configuration of Chroma.` still happens on `langchain 0.0.238` and `chromadb 0.4.2`.",
+      "lane": "bug",
+      "status": "dead",
+      "evidence_quote": "it still displayed the same error as following:",
+      "evidence_verified": true,
+      "killed_by_id": "gold-10",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:1645108272",
+      "claim": "User confirms the reference gist works in their `chromadb 0.4.2` / `langchain 0.0.237` environment, retracting the regression report.",
+      "lane": "verification",
+      "status": "live",
+      "evidence_quote": "Yes, your code also works in my environment. I must have got something wrong.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:1645416136",
+      "claim": "ChromaDB 0.4.4 changes `.persist()` and `.reset()` behavior, requiring updated client construction.",
+      "lane": "breaking-change",
+      "status": "live",
+      "evidence_quote": "With version chroma 0.4.4 there has been some changes with respect to how .persist() and .reset() work.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:1664401582",
+      "claim": "User reports LangChain 0.0.250 with ChromaDB 0.4.4 is still buggy.",
+      "lane": "bug",
+      "status": "dead",
+      "evidence_quote": "Still buggy.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-13",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:1664584968",
+      "claim": "Using `chromadb.PersistentClient(settings=Settings(...), path=path)` resolves the error on ChromaDB 0.4.4.",
+      "lane": "verification",
+      "status": "live",
+      "evidence_quote": "Thank you so much.... It's working now...",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:1755244262",
+      "claim": "Commenter attributes the deprecated-config error to reusing an old-format storage path and recommends switching to a new path.",
+      "lane": "troubleshooting",
+      "status": "dead",
+      "evidence_quote": "For an immediate fix, you can try changing the path of the persistent storage for the vector database",
+      "evidence_verified": true,
+      "killed_by_id": "gold-15",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:1755256281",
+      "claim": "User still hits the deprecated-config error on ChromaDB 0.4.14 even with a new path and no existing data to migrate.",
+      "lane": "troubleshooting",
+      "status": "live",
+      "evidence_quote": "I get the same error. Like I mentioned, I do not have any data to migrate. I am using the version: 0.4.14.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:1757903271",
+      "claim": "Commenting out `chroma_db_impl='duckdb+parquet'` in `Settings` removes the deprecated-config `ValueError`.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "I have commented `# chroma_db_impl='duckdb+parquet'` in my setting which is deprecated.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:1777860864",
+      "claim": "User claims LangChain does not support Chroma 0.4+ and users must downgrade to `chromadb==0.3.29`.",
+      "lane": "workaround",
+      "status": "dead",
+      "evidence_quote": "downgrade chroma until langchain supports 0.4+",
+      "evidence_verified": true,
+      "killed_by_id": "gold-19",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:1783467183",
+      "claim": "`Chroma.from_documents(..., persist_directory='sotu_db')` works directly on `langchain 0.0.324` and `chromadb 0.4.15`.",
+      "lane": "verification",
+      "status": "live",
+      "evidence_quote": "still executes perfectly.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:1783563780",
+      "claim": "Upgrading `langchain` from `0.0.228` to `0.0.325` resolves the `deprecated old config` error with `chromadb 0.4.15`.",
+      "lane": "resolution",
+      "status": "live",
+      "evidence_quote": "pip install langchain --upgrade",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:1789796533",
+      "claim": "User reports bare `Chroma()` still fails with deprecated config error on `langchain==0.0.329` and `chromadb==0.4.15`.",
+      "lane": "bug",
+      "status": "dead",
+      "evidence_quote": "`ValueError: You are using a deprecated configuration of Chroma.`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-21",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:1793747998",
+      "claim": "The bare `Chroma()` error was caused by a stale `.env` setting `chroma_db_impl='duckdb+parquet'`.",
+      "lane": "root-cause",
+      "status": "live",
+      "evidence_quote": "Sorry, had an .env being loaded with:\n\n`chroma_db_impl='duckdb+parquet'`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

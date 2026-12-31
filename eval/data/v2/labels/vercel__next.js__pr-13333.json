@@ -2,6 +2,150 @@
   "slug": "vercel__next.js__pr-13333",
   "url": "https://github.com/vercel/next.js/pull/13333",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 86 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Merged PR normalizing trailing slashes across Next.js routes and links and introducing the `trailingSlash` option. Review comments cover keeping client navigation 404 tests, defensive root-path regex handling in normalizePagePath, extracting a shared helper, and verifying redirects in serverless tests. Two reviewer change requests were later struck through; a question about static AMP export paths received no reply.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:624130997",
+      "claim": "By default, pages with a trailing slash redirect to their non-trailing slash counterpart.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "Redirect pages with a trailing slash to their non-trailing slash counterpart.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:624130997",
+      "claim": "A new `trailingSlash` option permanently redirects pages to include a trailing slash when true, and to omit it when false.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "Also introduce a `trailingSlash` option. When `true`, all pages will permanently redirect to their path with a trailing slash, when `false` the inverse will happen.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:624130997",
+      "claim": "Next.js automatically rewrites links to match the configured `trailingSlash` setting.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "Links will also be rewritten to automatically include the trailing slash based on this setting.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:624130997",
+      "claim": "Trailing slash redirects are added to the routing manifest.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "add redirects in routing manifest",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "issue:624130997",
+      "claim": "Sharing code with `exportTrailingSlash` is deferred to a follow-up PR.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "can `exportTrailingSlash` share code with parts of this PR?~ Probably better in a follow-up",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:430000354",
+      "claim": "The existing client navigation test should be kept and updated to read \"should not 404\".",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "This test should be kept and read \"should not 404\".",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:430010412",
+      "claim": "Reviewer asks whether normalizePagePath needs a `page !== '/'` guard.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "Does this need `page !== '/'` too?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:430012159",
+      "claim": "Although `'/'` is converted to `'/index'` earlier in normalizePagePath, author uses `/(?!^)\\/$/` defensively in case that conversion is later removed.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "To be on the safe side, in case it ever gets removed, I will use the same regex as in\n```js\npathname = pathname.replace(/(?!^)\\/$/, '')",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:638852225",
+      "claim": "User asks whether static export AMP output paths will change from `/post/<slug>.amp/index.html` to `/post/<slug>/index.amp.html`.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "Currently, when exported statically with the trailing slashes option, the HTML file and their respective AMP version create paths like below:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review:427536279",
+      "claim": "Reviewer initially requested moving `trailingSlash` under `experimental` while keeping redirects and link rewriting enabled, then struck through the request.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "~Can we please move the option itself to `experimental` for now? The redirect behavior and link fixing code can remain enabled, though.~",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:437713856",
+      "claim": "Reviewer asks to extract a helper function instead of duplicating trailing-slash normalization logic.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "Instead of duplicating this everywhere can we make a helper function?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:438122352",
+      "claim": "Serverless integration tests must verify a redirect is sent when redirect following is disabled.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "This test needs to verify it sends a redirect when we don't have it follow redirects.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review:428053153",
+      "claim": "Reviewer requested server and client router `pathname` tests with and without `trailingSlash` enabled, later struck through.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "~I think we need a test for the server and client router `pathname` variable with and without `trailingSlash` enabled.~",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

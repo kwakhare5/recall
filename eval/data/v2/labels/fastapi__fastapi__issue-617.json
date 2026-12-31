@@ -2,6 +2,271 @@
   "slug": "fastapi__fastapi__issue-617",
   "url": "https://github.com/fastapi/fastapi/issues/617",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_issue, 70 msgs, pr_merged=None). Pending labeling.",
-  "facts": []
+  "notes": "Multi-year issue evolving FastAPI startup/shutdown events into `FastAPI(lifespan=...)` (v0.93.0, deprecating `@app.on_event`) and eventually lifespan dependencies (PR #16891, v0.166). Includes corrections on Starlette version (0.13.5 vs 0.13.6), `**extra` kwargs forwarding, `@functools.cache`, caller-side vs function-side scope design, and split events vs `@asynccontextmanager` conflict.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:506258325",
+      "claim": "Initializing resources like DB connections or file locks at module scope leaks them on shutdown and `uvicorn --reload`.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "does not work and the lock is not deleted before shutdown",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:506258325",
+      "claim": "Original proposal requests a function-side `@app.lifetime_dependency` decorator using context-manager yield semantics.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "@app.lifetime_dependency",
+      "evidence_verified": true,
+      "killed_by_id": "gold-24",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:506258325",
+      "claim": "Stopping an app via the VSCode debugger on Windows can skip shutdown events, leaving DB connections open.",
+      "lane": "caveats",
+      "status": "live",
+      "evidence_quote": "I've ran into cases where the shutdown event does not get called before exiting, namely when using the VSCode debugger on Windows",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:545154760",
+      "claim": "Maintainer suggests storing startup/shutdown resources on `app.state` instead of module globals.",
+      "lane": "patterns",
+      "status": "live",
+      "evidence_quote": "I typically store any state necessary for startup/shutdown directly on the app instance (in `app.state`).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:547939460",
+      "claim": "Maintainer initially doubts adding context-manager lifespan support justifies the extra code and maintenance burden.",
+      "lane": "decision",
+      "status": "dead",
+      "evidence_quote": "that would mean adding all that as an extra feature, and would probably require quite a lot of extra code to support just that.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-14",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:548465697",
+      "claim": "Async Python cannot rely on garbage collection for resource cleanup (PEP 533), requiring context managers tied to the lifespan protocol.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "WSGI and async Python can't rely on the GC for ressource cleanup",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:587047200",
+      "claim": "Documentation should warn that lifetime-scoped dependencies must be thread-safe (e.g., SQLAlchemy sessions are not thread-safe).",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "such lifetime-scoped dependencies are unsafe to use with non-thread-safe ressources",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:623450293",
+      "claim": "In Starlette, `on_startup`/`on_shutdown` cannot be combined with `lifespan` and event decorators will not fire when `lifespan` is used.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "the `on_startup` and `on_shutdown` parameters to `Starlette()` cannot be used at the same time as the new `lifespan` parameter, and event handlers declared via the deprecated annotations will simply not fire",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:679182315",
+      "claim": "Commenter reports Starlette lifespan context managers were merged in Starlette 0.13.6.",
+      "lane": "deps",
+      "status": "dead",
+      "evidence_quote": "Looks like this has been merged into Starlette as of 0.13.6.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-10",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:680947058",
+      "claim": "Starlette lifespan support actually shipped in Starlette 0.13.5, and ASGI lifespan cannot be used for custom non-ASGI events.",
+      "lane": "deps",
+      "status": "live",
+      "evidence_quote": "The changelogs seem to indicate 0.13.5, actually (released on July 17)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:722373548",
+      "claim": "Mounted sub-applications do not receive lifetime events due to Starlette issue encode/starlette#649.",
+      "lane": "bugs",
+      "status": "live",
+      "evidence_quote": "the starlette bug for having lifetime events reach mounted applications, encode/starlette#649, which isn't fixed yet",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:1027319922",
+      "claim": "Contributor suggests passing `lifespan=...` through `FastAPI`'s unrecognized kwargs (`**extra`) to Starlette.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "since FastAPI will pass unrecognized kwargs to Starlette instead.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-13",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:1072745753",
+      "claim": "Forwarding `lifespan` via `FastAPI(..., **extra)` does not work.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "this doesn't seem to be the case with the `**extra` arguments",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:1458402644",
+      "claim": "FastAPI 0.93.0 ships first-class `lifespan` context manager support.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "This will be available in FastAPI `0.93.0`, released in the next few hours.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:1458443561",
+      "claim": "Starlette's ASGI lifespan state changes (PR #2060) recommend storing state in the ASGI scope (`request.state`) rather than `app.state`.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "recommend storing state in the ASGI scope.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:2260333043",
+      "claim": "Commenter proposes using `@functools.cache` as a solution for lifespan-scoped dependencies.",
+      "lane": "patterns",
+      "status": "dead",
+      "evidence_quote": "Just slap a @functools.cache on it, then it'll be created on the first request and never again.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-17",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:2265744200",
+      "claim": "`@functools.cache` does not work for `yield` dependencies or `async` dependencies (and does no shutdown cleanup).",
+      "lane": "patterns",
+      "status": "live",
+      "evidence_quote": "It won't work for dependencies using `yield` because the resulting cached generator will have been consumed already.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:2336815446",
+      "claim": "Contributor prefers app-side decorator (Option 5) over caller-side `Depends` arguments for lifetime-scoped dependencies.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "Option number 5 was what I had in mind for this, personally.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-24",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2435291000",
+      "claim": "PR #12529 proposes `Depends(..., dependency_scope=\"lifespan\")`, where `use_cache=False` creates one lifespan instance per endpoint.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "I decided to move forward with option 2 (add a `dependency_scope` argument to `Depends`) and created a draft PR #12529",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:2578425099",
+      "claim": "User argues split `startup`/`shutdown` event methods are simpler and safer because forgetting `yield` in a lifespan context manager fails silently.",
+      "lane": "api",
+      "status": "conflict",
+      "evidence_quote": "Having two split event methods, regardless how they are triggered, is always better than one bunch of an easy to miss blubberish `yield` stuff.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:2575486749",
+      "claim": "Contributor argues context managers are cleaner than split startup/shutdown events for singleton resource cleanup and hot reload.",
+      "lane": "api",
+      "status": "conflict",
+      "evidence_quote": "using context managers instead just makes all of that a lot cleaner.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:4412761202",
+      "claim": "`@app.on_event(...)` is deprecated in favor of `FastAPI(lifespan=...)`, and routers merge lifespans via `_merge_lifespan_context`.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "`on_event is deprecated, use lifespan event handlers instead.`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "comment:4477897353",
+      "claim": "Maintainer closes issue #617 in May 2026 to stop AI-generated PR spam while tracking remaining ideas privately.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I'll close this one now to prevent it from working as AI slop bait.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-24",
+      "source_message_id": "comment:7926636159",
+      "claim": "Lifespan dependencies ship in FastAPI PR #16891 (v0.166) using caller-side lifetime specification.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "this was included in PR #16891 (v0.166), which uses a similar caller-side lifetime specification",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

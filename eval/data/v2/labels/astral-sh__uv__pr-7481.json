@@ -2,6 +2,227 @@
   "slug": "astral-sh__uv__pr-7481",
   "url": "https://github.com/astral-sh/uv/pull/7481",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 74 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Adds named and explicit indexes via [[tool.uv.index]], --index/UV_INDEX, and --default-index/UV_DEFAULT_INDEX (closing #171). Replaces the initial priority design where [[tool.uv.index]] unconditionally beat --index-url/--extra-index-url with unified CLI flags and CLI-wins deduplication. Documents name reuse, default=true dual role (replace PyPI + lowest priority), and that pinning does not apply to transitive dependencies. Captures the explicit=true default debate, the explicit-index lockfile bug caught by j178, Basic Auth API key usage, and deferred future work (uv add auto-writing in #7746/#7747, proxy URLs, platform-stratified indexes). Merged 2024-10-15.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2532520870",
+      "claim": "PR introduces first-class [[tool.uv.index]] configuration in uv.toml or pyproject.toml, plus --index/UV_INDEX and --default-index/UV_DEFAULT_INDEX CLI/env flags.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "You can also provide indexes via `--index` and `UV_INDEX`, and override the default index with `--default-index` and `UV_DEFAULT_INDEX`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2357439336",
+      "claim": "PR originally gave [[tool.uv.index]] higher priority than --index-url and --extra-index-url, with no CLI flag for [[tool.uv.index]].",
+      "lane": "indexes",
+      "status": "dead",
+      "evidence_quote": "Any indexes defined via [[tool.uv.index]] take priority over any indexes defined via --index-url or --extra-index-url.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-3",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:2532520870",
+      "claim": "Legacy --index-url and --extra-index-url can be mixed with --index and --default-index and are treated as unnamed [[tool.uv.index]] entries.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "You can mix `--index` and `--default-index` with the legacy `--index-url` and `--extra-index-url` settings; the latter two are merely treated as unnamed `[[tool.uv.index]]` entries.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:2532520870",
+      "claim": "Indexes are prioritized in definition order (first-defined highest), and inherited parent config indexes (e.g., user-level uv.toml) are placed after project indexes.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "Indexes are also inherited from parent configuration (e.g., the user-level `uv.toml`), but are placed after any indexes in the current project",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "issue:2532520870",
+      "claim": "Named indexes can be pinned per package via tool.uv.sources, and explicit = true ensures an index is only searched when explicitly referenced.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "If an index is marked as `explicit = true`, it can _only_ be used via such references, and will never be searched implicitly:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "issue:2532520870",
+      "claim": "Indexes defined outside the current project (e.g., in user-level uv.toml) cannot be explicitly selected via tool.uv.sources.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "Indexes defined outside of the current project (e.g., in the user-level `uv.toml`) can _not_ be explicitly selected.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "issue:2532520870",
+      "claim": "PyPI remains the default fallback index unless another index sets default = true, which disables PyPI and moves that index to the bottom of the priority list.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "You can mark an index as `default = true` to (1) disable the use of PyPI, and (2) bump it to the bottom of the prioritized list",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "issue:2532520870",
+      "claim": "When an index name is reused, the higher-priority index wins and lower-priority indexes with the same name are ignored entirely.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "If a name is reused, the higher-priority index with that name is used, while the lower-priority indexes are ignored entirely.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2357446310",
+      "claim": "Index pinning via tool.uv.sources does not affect transitive dependencies.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "It doesn't have any effect on transitive dependencies.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2357469798",
+      "claim": "Community user argued explicit = true should be the default to prevent extra indexes like PyTorch from overriding PyPI packages.",
+      "lane": "indexes",
+      "status": "conflict",
+      "evidence_quote": "I prefer to make `explicit=true` the default behavior, since the first foot gun in the current situation after adding `extra-index-url`, are packages in the `pytorch` channel taking precedence over `pypi`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "issue:2532520870",
+      "claim": "The shipped design keeps explicit opt-in (explicit = true must be set explicitly) rather than defaulting to explicit.",
+      "lane": "indexes",
+      "status": "conflict",
+      "evidence_quote": "If an index is marked as `explicit = true`, it can _only_ be used via such references, and will never be searched implicitly:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2364507944",
+      "claim": "For pinning transitive dependencies (e.g., via glob/regex patterns), maintainers favored a separate table instead of adding fields to the [[tool.uv.index]] schema.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "Instead of putting this on the index schema, we could have a separate table for assigning packages to named indexes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2378407549",
+      "claim": "Tester found a bug where explicit indexes were omitted from locations.indexes(), causing uv lock to ignore existing lockfiles with missing remote index.",
+      "lane": "lockfile",
+      "status": "live",
+      "evidence_quote": "Seems like `explict` indexes are not included in the `locations.indexes()`, so that `remotes` does not contain `explict` indexes:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:1781982931",
+      "claim": "When a named index is passed again via the CLI, the CLI definition wins.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "The CLI wins!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:1781984280",
+      "claim": "--no-index disables having a default index completely; there is no separate config field to disable PyPI without designating another default index.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "`--no-index` does that, but otherwise there's no such thing.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:1782730296",
+      "claim": "Maintainers noted default = true combines two distinct behaviors: replacing PyPI and lowering index priority.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "`default = true` does two things: (1) replaces PyPI, (2) changes priority.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:1782029422",
+      "claim": "Hiding legacy --index-url/--extra-index-url CLI flags was deferred to a future release.",
+      "lane": "cli",
+      "status": "live",
+      "evidence_quote": "In a future release, I think.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:2405191315",
+      "claim": "Automatically writing --index entries to pyproject.toml during uv add was split out to PRs #7746 and #7747.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "See PRs #7746 and #7747",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2429034631",
+      "claim": "API keys for private registries supporting HTTP Basic Authentication can be supplied via the PASSWORD environment variable.",
+      "lane": "auth",
+      "status": "live",
+      "evidence_quote": "You can use an API key in the PASSWORD variable — it works for anything that supports HTTP Basic Authentication.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "issue:2532520870",
+      "claim": "Named-index auth env vars, multiple platform-stratified indexes in tool.uv.sources, and per-index proxy URLs are deferred future work.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "Users should be able to specify a proxy URL for a given index, to avoid writing user-specific URLs to a lockfile:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

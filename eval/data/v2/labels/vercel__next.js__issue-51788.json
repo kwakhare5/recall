@@ -2,6 +2,238 @@
   "slug": "vercel__next.js__issue-51788",
   "url": "https://github.com/vercel/next.js/issues/51788",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_issue, 91 msgs, pr_merged=None). Pending labeling.",
-  "facts": []
+  "notes": "Issue reporting stale data despite `revalidate = 0` in Next.js 13/14 App Router. Multiple proposed fixes or claims were later corrected: prefetch={false} still caches dynamic routes for 30s, downgrading to 13.3.4 did not fix App Router caching, router.refresh was retracted as the only way to clear Router Cache, and closing the issue was reversed upon a minimal repro. Maintainer confirmed soft navigation hits the separate client-side Router Cache and closed the issue after experimental staleTimes shipped.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:1773365484",
+      "claim": "In Next.js 13.4.8-canary.2, data fetched from Supabase is still cached even when the route segment sets revalidate = 0.",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "Next13 seems to be caching the data coming from supabase even with the `revalidate = 0` route segment.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:1608053781",
+      "claim": "Setting fetchCache = 'force-no-store', revalidate = 0, and dynamic = 'force-dynamic' still returns X-Nextjs-Cache: HIT.",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "I looked in the network tab and i see this response header:\n\n`X-Nextjs-Cache: HIT",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:1615811873",
+      "claim": "Hard refreshing re-fetches dynamic data, but navigating with <Link> serves stale cached data without issuing a request.",
+      "lane": "routing",
+      "status": "live",
+      "evidence_quote": "upon hard refresh, it fetches each time, but when navigating via `<Link` it uses the old cache and never hits a request.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:1625207979",
+      "claim": "Calling router.refresh() inside startTransition() after a mutation refreshes pages held in the Router Cache.",
+      "lane": "workaround",
+      "status": "live",
+      "evidence_quote": "Basically, I'm using `startTransition` to call the `router.refresh()` whenever I update the posts. This can refresh the pages cached by Router without affecting the UI.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:1627678359",
+      "claim": "Setting <Link prefetch={false}> disables client-side caching and solves stale data on link and back-button navigation.",
+      "lane": "caching",
+      "status": "dead",
+      "evidence_quote": "to disable this functionality, you have to put on the <Link prefetch={false}> this will solve the problem most likely",
+      "evidence_verified": true,
+      "killed_by_id": "gold-7",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:1628367478",
+      "claim": "Downgrading Next.js from 13.4.7 to 13.3.4 resolves the unexpected caching behavior.",
+      "lane": "caching",
+      "status": "dead",
+      "evidence_quote": "And the nextjs + vercel works well after I downgraded nextjs to `13.3.4` from `13.4.7`.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-9",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:1747945561",
+      "claim": "It is not possible to opt out of the Router Cache; even with prefetch={false}, dynamic route segments are cached on the client for 30 seconds.",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "It's not possible to opt out of the Router Cache.\n>\n> You can opt out of prefetching by setting the prefetch prop of the <Link> component to false. However, this will still temporarily store the route segments for 30s",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:1807421336",
+      "claim": "The stale caching issue persists after upgrading to Next.js 14.0.2.",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "Still have this issue after upgrading to next.js 14.0.2",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:1832665853",
+      "claim": "Downgrading to 13.3.4 changes nothing; Pages Router getServerSideProps shows fresh values while App Router's client-side Router Cache holds stale payloads for 30 seconds (or 5 minutes when prefetched).",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "Scratch that, using 13.3.4 changes nothing. I then tested the same situation with a Page router in Next 14.0.3, and it worked normally.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:1849661093",
+      "claim": "In Next.js 14, unstable_noStore disables fetch caching inside individual server action functions.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Use the new `unstable_noStore` to disable caching in individual functions within functions within a `.ts|.tsx` file tagged with `\"use server\"`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:1877746229",
+      "claim": "router.refresh is the only way to opt out of or clear the client-side Router Cache.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "The only way to currently do this is using `router.refresh`.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-12",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:1877797053",
+      "claim": "Maintainer retracts the prior claim: revalidatePath is also an option for purging the Client-side Router Cache.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "My apologies, I take back what I said earlier—`revalidatePath` is indeed another option for purging Client-side Router Cache.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:1879031797",
+      "claim": "User reports revalidatePath still returned stale data when using server actions to fetch data, which maintainer flags as possibly a separate bug.",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "I just had the time to try it, unfortunately, it didn't work, I still get the old data.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:1894606079",
+      "claim": "Reporter asserts the issue is no longer a problem when unstable_cache and revalidateTag are used correctly, leading maintainer to close the issue.",
+      "lane": "decision",
+      "status": "dead",
+      "evidence_quote": "I think the issue **isn't a problem anymore**. Turns out everything works just fine when `unstable_cache` and `revalidateTag` are used correctly.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-15",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:1897292691",
+      "claim": "A minimal repro with <Link prefetch={false}> and export const dynamic = 'force-dynamic' still skips re-executing the dynamic page on revisit after clicking back.",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "This is definitely not fixed; I've reproduced it with a minimal case here: https://github.com/6bangs/nextjs-bug",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:1897584360",
+      "claim": "Maintainer reopened the issue after receiving the minimal reproduction.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I've reopened the issue.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:1909006248",
+      "claim": "export const dynamic = 'force-dynamic' only affects fetch() and does not affect the client-side Router Cache (30s TTL); an upcoming staletime API will allow customizing it.",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "the `export const dynamic = \"force-dynamic\";` will only affect fetch()` and will not affect the [Router Cache]",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:1971989099",
+      "claim": "Maintainer initially could not reproduce stale data with next: { revalidate: 0 } when reloading the same URL.",
+      "lane": "bug",
+      "status": "dead",
+      "evidence_quote": "@kevincobain2000 Not able to reproduce myself.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-19",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:1974143398",
+      "claim": "After testing soft navigation (/ -> /about -> /), maintainer confirms the client-side Router Cache caches responses even when the server fetch had revalidate: 0.",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "Just verified what you're seeing.\n\nThis is the same thing as mentioned above—the fetch isn't being cached, but there's a separate Router Cache that's caching in-memory.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:2088050108",
+      "claim": "The experimental staleTimes API shipped in next.config.js to configure Router Cache lifetimes, and the issue was closed.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "Staletime API (experimental) is available now → https://nextjs.org/docs/app/api-reference/next-config-js/staleTimes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:2089137749",
+      "claim": "Maintainer opened PR #65252 to document how staleTimes behaves when Link prefetch is set to false.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "https://github.com/vercel/next.js/pull/65252.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

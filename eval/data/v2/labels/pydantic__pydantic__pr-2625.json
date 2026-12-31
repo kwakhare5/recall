@@ -2,6 +2,260 @@
   "slug": "pydantic__pydantic__pr-2625",
   "url": "https://github.com/pydantic/pydantic/pull/2625",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 82 msgs, pr_merged=False). Pending labeling.",
-  "facts": []
+  "notes": "Long-running PR proposing computed fields via both @computed_field + @property and ComputedField(lambda ...) syntaxes. Discussion covered decorator naming, inheritance deepcopy crashes, VS Code/mypy typing, abstractmethod support, and whether computed fields should be validator sugar. Earlier expectations to ship in v1.9 or the next minor release were reversed when v1.10 excluded the feature; the PR closed unmerged after migration to Pydantic V2 in #5502.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:849516427",
+      "claim": "The PR proposes two computed field syntaxes: a property-like @computed_field decorator wrapping @property/@cached_property and a ComputedField(lambda self: ...) field assignment.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "### `property`-like syntax",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:813279617",
+      "claim": "Keeping a separate decorator stacked above @property avoids requiring custom mypy plugin changes for property-like descriptors.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "This is why I chose to keep the combo `@field + @property`, which is explicit, just a few characters longer and well supported without any effort.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:814526565",
+      "claim": "Reviewer warns naming the decorator `field` is confusingly similar to `Field` because computed fields are not constructor arguments.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "My only concern is that it's synonymous with `Field` (sans the capitalisation) which can be confusing, especially because `field`s are not constructor arguments.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:814733858",
+      "claim": "Using @computed_field without @property already works at runtime, but fails in mypy with no-redef and assignment errors on setters and deleters.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "error: Name 'area' already defined on line 10  [no-redef]",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:611211714",
+      "claim": "Explicit BaseModel.__setattr__ handling for private attributes and computed fields is kept despite becoming almost redundant for debugging and clarity.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "But anyway I reckon we should keep these 2 cases untouched for debugging purpose but most importantly to make the whole code more explicit",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:829454289",
+      "claim": "Validator decorator support for computed fields is left out of this PR; validation must be performed in the setter instead.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "If it stays like this you'll need to add validation in the setter yes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:913197781",
+      "claim": "A `repr` option was added to control whether computed fields appear in model repr output.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "`repr` has been added. Feedback welcome :)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:913197781",
+      "claim": "Author expected computed fields to ship in Pydantic 1.9.",
+      "lane": "release",
+      "status": "dead",
+      "evidence_quote": "A 1.9 will be done in September. This will most likely be in it",
+      "evidence_verified": true,
+      "killed_by_id": "gold-20",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:968325595",
+      "claim": "Subclassing a BaseModel with a @computed_field crashes during class creation in smart_deepcopy with TypeError: 'NoneType' object is not callable.",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "Crash when compute fields are inherited. There should be at least one test for inheritance.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review:824103594",
+      "claim": "Maintainer asks whether computed fields could instead be stored at the end of __fields__ as syntactic sugar over an always=True, pre=True validator for better performance.",
+      "lane": "design",
+      "status": "conflict",
+      "evidence_quote": "Would it be possible for computed fields to just be more fields at the end of `__fields__` (end so they could get access to `values`)? If so I think this would significantly improve performance.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:987257794",
+      "claim": "Treating computed fields as regular fields or validator sugar would mislead IDEs into treating them as valid constructor arguments at initialization time.",
+      "lane": "design",
+      "status": "conflict",
+      "evidence_quote": "One potential drawback with the \"computed fields are just fields/sugar\" approach would be that it would hint to tooling (e.g. IDEs) that the computed field is a valid/expected attribute when initializing a model instance",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:1057013132",
+      "claim": "The validator syntactic-sugar proposal lacks caching and is hacky from a code design perspective; native middleware for Pydantic v2 (#1984) is preferred.",
+      "lane": "design",
+      "status": "conflict",
+      "evidence_quote": "Overall this syntactic sugar approach is quite hacky, and not satisfying from a code design point of view.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:1088386688",
+      "claim": "Maintainer stated this PR would be merged in the next minor release.",
+      "lane": "release",
+      "status": "dead",
+      "evidence_quote": "This will be merged.\n\nIt'll go in the next minor release.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-20",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:1093799303",
+      "claim": "The inheritance deepcopy crash happens because ComputedField.__getattr__ returns None instead of falling back to __getattribute__ (or raising AttributeError).",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "In `fields.py`, `__getattr__` method returns nothing(`None`) even if a attr in object and it's value is not `None`:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:1125115727",
+      "claim": "In Python's abc module, abc.abstractmethod is not deprecated; abc.abstractproperty is deprecated.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "[`abc.abstractmethod`](https://docs.python.org/3/library/abc.html#abc.abstractmethod) is _not_ deprecated. [`abc.abstractproperty`](https://docs.python.org/3/library/abc.html#abc.abstractproperty) _is_ deprecated.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:1141740503",
+      "claim": "Referencing a @computed_field property inside another method loses its type hint in VS Code, showing Any instead of the annotated return type.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "When reference a property with @comuted_field annotation, the type hint of the reference is gone.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:1150422799",
+      "claim": "Replacing Any with TypeVar T in computed_field's func argument and return annotation restores VS Code type hints.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "Also can fix by replacing `Any` to `~T` in annotation for `func` argument and return annotation of `computed_field`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:1150460832",
+      "claim": "Support for @abstractmethod on computed fields should be deferred to a follow-up PR so the initial API stays gradual and reversible.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "It's possible to add support for `@abstractmethod`  after releasing this. Removing such support is not as trivial though, since it would introduce breaking changes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:1199462889",
+      "claim": "Contributor suggests @computed_field(cache=True) instead of long decorator names like @cached_computed_field_property.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "`cached_computed_field_property` is rather long.\n\nWhat about something like?\n\n```\n@computed_field(cache=True)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:1205114882",
+      "claim": "Computed fields will not be included in Pydantic v1.10, and it is uncertain whether the implementation can be reused in V2.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "This won't be added for v1.10. I don't know if we can use some of this logic in V2 or whether we'll need a new implementation.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:1211328217",
+      "claim": "Computed fields are confirmed to ship in Pydantic V2.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "For those waiting for this feature, it will be 100% added in v2!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:1211431300",
+      "claim": "Typing computed_field as a generic descriptor allows both pylance/pyright and mypy to infer property return types without @property, though PyCharm does not.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "Actually, mypy also is able to infer properties types here!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "comment:1512936202",
+      "claim": "This PR was closed unmerged after computed fields were migrated to Pydantic V2 and pydantic-core in PR #5502.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I've migrated this feature to pydantic V2 and pydantic-core, see #5502.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

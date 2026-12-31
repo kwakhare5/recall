@@ -5,7 +5,7 @@ The whole project broken into 5 ordered phases. Work through one phase at a time
 ---
 
 ## Current Phase
-**Waves 1–3 complete on `main` (deployed to Vercel + Render)** — All zero-LLM code, Tickets `09`–`12` hooks, review bug fixes, Eval v2 draft corpus, and obsolete scratch cleanup are done. Only `main` remains. Next: wait for **Gemini API quota reset** (Eval v2 labeling, Tickets `08`/`13`, `/` table update), or say `"go on Wave 4"` to build `.scratch/wave4-safety-and-polish/`.
+**Waves 1–4 complete on `main` (deployed to Vercel + Render)** — All zero-LLM code, Wave 4 safety/search/post-commit/SSE/observability/E2E, and migration `0004_ingest_runs.sql` are shipped on `main`. Next: **Eval v2 draft labeling** (no Gemini quota needed) and wait for **Gemini API quota reset** for Tickets `08`/`13` and `/` eval table update.
 
 ---
 

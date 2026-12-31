@@ -2,6 +2,238 @@
   "slug": "vercel__next.js__pr-14746",
   "url": "https://github.com/vercel/next.js/pull/14746",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 86 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Merged PR introducing experimental `optimizeFonts` to gather Google Fonts <link> tags at build time and inline their CSS into <style> tags. Author switched from recast AST traversal to Webpack parser hooks, kept a separate font-manifest.json because BuildManifestPlugin runs only on the client build, and noted serverless private-dot-next/serverless/font-manifest.json resolution failures. Post-merge comments clarify Google Fonts v2 support, deferral of docs until GA, stable release in Next.js 10.2.0, and that users still write <link> rather than <style data-href>.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:648428197",
+      "claim": "Introduces the experimental `optimizeFonts` flag to fetch Google Fonts stylesheet tags at build time and inline their contents to improve LCP.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "This PR introduces a new experimental flag `optimizeFonts`. With this flag turned on, we will grab the `<link rel='stylesheet' href='https://fonts.googleapis.com/...'/>`(List of font providers to be extended in future PRs) tags and inline it's content.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:648428197",
+      "claim": "A Webpack plugin scans first-party code for Google Fonts stylesheet links and stores downloaded CSS in `font-manifest.json`.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "A Webpack plugin that looks for `<link rel=stylesheet href='https://fonts.google.com/css...'>` in 1P code's AST and download their content in `font-manifest.json`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:648428197",
+      "claim": "_document.tsx and Next/Head convert font <link> tags to inert `data-href` attributes to prevent client-side double downloads.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "`_document.tsx`, `Next/Head` makes these `<link rel=stylesheet href='https://fonts.google.com/css...'>` inert by switching them to `data-href`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:648428197",
+      "claim": "A post-processing step inserts a <style> tag containing inlined CSS for each encountered font <link> tag.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "`PostProcessing` step that adds a new style tag for every `<link>` tag encountered and inline its content.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:447972250",
+      "claim": "In serverless loader execution, `distDir` resolves to `private-dot-next`, causing `private-dot-next/serverless/font-manifest.json` not found errors.",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "This comes down to basically an error `private-dot-next/serverless/font-manifest.json` NOT FOUND.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:450804804",
+      "claim": "Reviewer suggests tapping Webpack's callExpression hook instead of manually traversing the AST.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "I believe you can tap into the callExpression directly instead of manually traversing the AST:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:451182622",
+      "claim": "Author replaced manual recast AST traversal with Webpack parser hooks for faster compilation.",
+      "lane": "perf",
+      "status": "live",
+      "evidence_quote": "its not the most readable/straightforward thing, but it'll definitely be faster",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:450805766",
+      "claim": "Reviewer proposes reusing build-manifest instead of adding a new font-manifest.json file so rendering and _document receive it automatically.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "Instead of adding a new manifest it'd easier to reuse the build-manifest I think",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review_comment:452394809",
+      "claim": "FontStylesheetGatheringPlugin cannot run inside BuildManifestPlugin because BuildManifestPlugin runs on the client webpack build while `_document.jsx` is built only in the server build.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "I found that BuildManifestPlugin is built on client run of webpack. This is a problem because FontStylesheetGatheringPlugin runs on the server build of webpack.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:451889074",
+      "claim": "Additional font providers beyond Google Fonts will be added later when requested.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "Yes, as in when requested",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:451889505",
+      "claim": "Author opposes automatically adding every `config.experimental` flag to `process.env` because not all flags are needed deep inside components.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "Not all experimental flags are required so deep down in the components like this one.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:659202093",
+      "claim": "Importing a single constant into `head.tsx` bundles all constants into `.next/serverless/pages/error.js` due to broken tree-shaking.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "I found that using a constant in [head.tsx](https://github.com/vercel/next.js/pull/14746/files#diff-40d651641200dd998a8da08927fa5de6R144) is causing all the constants to be bundled for `.next/serverless/pages/error.js`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:659722754",
+      "claim": "`packages/next/taskfile-babel.js` is the root cause preventing tree-shaking of the constants module.",
+      "lane": "build",
+      "status": "live",
+      "evidence_quote": "https://github.com/vercel/next.js/blob/canary/packages/next/taskfile-babel.js#L13 is whats causing the tree shaking to be not work.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:665235862",
+      "claim": "After merge, deploying on Vercel still hits `Module not found: Can't resolve 'private-dot-next/serverless/font-manifest.json'`.",
+      "lane": "bug",
+      "status": "live",
+      "evidence_quote": "Module not found: Can't resolve 'private-dot-next/serverless/font-manifest.json'",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:467649463",
+      "claim": "Google Fonts v2 CSS2 URLs (`https://fonts.googleapis.com/css2`) are already supported because the URL check uses `startswith`.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "The usage of this const is with `startswith` so yeah the v2 API should already covered.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:736741123",
+      "claim": "Documentation for font optimization is deferred until the feature exits experimental status.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "we do plan to add documentation when landing this as stable out of experimental",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:772306113",
+      "claim": "By February 2021, font optimization is expected out of experimental flags, though React's new JSX transform compatibility is still WIP.",
+      "lane": "status",
+      "status": "live",
+      "evidence_quote": "This should be out of and experimental flags but might not work with react's new JSX. That is a WIP.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:824498117",
+      "claim": "Once released, built-in font optimization replaces the need for the `next-google-fonts` package.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "You will not need `next-google-fonts` when this is released, as it will result in better font loading performance",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:830379020",
+      "claim": "Automatic webfont optimization shipped as stable in Next.js 10.2.0.",
+      "lane": "release",
+      "status": "live",
+      "evidence_quote": "the automatic fonts optimization landed in next 10.2.0 as stable.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:830379020",
+      "claim": "User attempts to write `<style data-href=\"https://fonts.googleapis.com/css2?family=Inter\">` directly inside `_document` `<Head>`, which fails TypeScript checks.",
+      "lane": "usage",
+      "status": "dead",
+      "evidence_quote": "just putting the example `<style>` in the `_document` `<Head>` section doesn't work - TypeScript complains.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-21",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:830381963",
+      "claim": "Users keep writing a standard `<link>` tag in `_document` `<Head>`; the `<style data-href>` tag is generated by Next.js during transformation.",
+      "lane": "usage",
+      "status": "live",
+      "evidence_quote": "the `<style>` tag is how Next transforms it, not what you have to write. Just keep the standard `<link >` tag ;)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

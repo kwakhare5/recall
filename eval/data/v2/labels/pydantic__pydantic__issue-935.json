@@ -2,6 +2,216 @@
   "slug": "pydantic__pydantic__issue-935",
   "url": "https://github.com/pydantic/pydantic/issues/935",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_issue, 71 msgs, pr_merged=None). Pending labeling.",
-  "facts": []
+  "notes": "Feature request for serializing @property values on BaseModel. Rejects automatic property serialization as breaking and property_value() syntax as uglier than decorators; PR #2625 (@field decorator) was later superseded by PR #5502 shipping @computed_field in Pydantic v2.0a3 with no v1 backport. Workarounds diverge on dict()+json() overrides vs _iter() breaking FastAPI Enum validation.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:512338551",
+      "claim": "Requests including @property members in BaseModel serialization (e.g. .json()) and marking setter-less properties as readOnly in schema.",
+      "lane": "computed",
+      "status": "live",
+      "evidence_quote": "I'd also think that properties without setters would default to readOnly on the schema side as well.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:546231002",
+      "claim": "Automatically serializing all @property attributes by default would be a breaking change for many users.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "it would be tough to do this \"automatically\" because properties are \"stored\" very differently than the model data. And for many people it would be a breaking change.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:546400385",
+      "claim": "Initial proposal stacks a @field decorator with @property so decorated properties are registered as readOnly schema fields.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "I wonder if implementing something like the schema/field as a decorator would be a good approach?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-17",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:546457057",
+      "claim": "Computed property support must avoid adding overhead to recursive serialization paths for models that do not use the feature.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "adding as few checks as possible for non-users of the feature would be critical because of how the serialization functions are called recursively on each item in lists/dicts.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:554378904",
+      "claim": "Early v1 workaround overrides dict() to inspect cls.__dict__ for property descriptors and include/exclude them.",
+      "lane": "serialization",
+      "status": "dead",
+      "evidence_quote": "return [prop for prop in cls.__dict__ if isinstance(cls.__dict__[prop], property)]",
+      "evidence_verified": true,
+      "killed_by_id": "gold-11",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:555036039",
+      "claim": "samuelcolvin favors a single decorator (considering computed_field or model_property) with open questions around mypy compatibility, arguments, and caching.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "what should we call the decorator? `computed_field`, `model_property`?",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:567961215",
+      "claim": "Proposes declaring computed properties as field defaults like area: int = property_value('area') instead of decorators.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "area: int = property_value('area')",
+      "evidence_verified": true,
+      "killed_by_id": "gold-8",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:567962473",
+      "claim": "samuelcolvin rejects the property_value() default-value syntax as uglier than the decorator approach.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I think that's uglier than the decorator approach outlined above.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:567967929",
+      "claim": "Computed properties should not cache by default; users can use cached_property (Python 3.8+) when caching is needed.",
+      "lane": "computed",
+      "status": "live",
+      "evidence_quote": "I'd go for no caching and use cached_property (from 3.8) if needed be.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:568692018",
+      "claim": "Leveraging existing @property / @cached_property decorators keeps mypy compatibility clean and supports both cached and uncached properties.",
+      "lane": "computed",
+      "status": "live",
+      "evidence_quote": "This would allow the use of whichever property decorator you wanted (`property`, `functools.cached_property` in 3.8, `cached_property.cached_property` in 3.7, etc.), and I think would be fully mypy compatible.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:1202998566",
+      "claim": "Since PR #2650, .json() no longer calls .dict(), so the get_properties workaround must override both dict() and json().",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "this no longer works since the merge of PR #2650, as .json() no longer calls .dict()",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:1206659805",
+      "claim": "Recommends overriding _iter() instead of dict()/json() to serialize properties more generally.",
+      "lane": "serialization",
+      "status": "conflict",
+      "evidence_quote": "For my implementation I preferred modifying _iter, I think it generalizes better.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:1233293092",
+      "claim": "Overriding _iter() breaks FastAPI parameter validation on models with Enum attributes, whereas overriding dict() works.",
+      "lane": "serialization",
+      "status": "conflict",
+      "evidence_quote": "Overriding _iter breaks parameter validation in FastAPI if the model has Enum attributes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:744115898",
+      "claim": "Alternative inline syntax ComputedProperty(lambda s: ...) is proposed to keep field declarations colocated.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "area: int = ComputedProperty(lambda s: s.width * s.length)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:812752546",
+      "claim": "PrettyWood opened PR #2625 implementing computed fields with @field/@property and inline syntax.",
+      "lane": "computed",
+      "status": "dead",
+      "evidence_quote": "I started https://github.com/samuelcolvin/pydantic/pull/2625 since I also would really like this for one project.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-17",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:830190055",
+      "claim": "Computed field types should use standard Python return type annotations instead of a type= decorator argument for consistency.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "A `type` param would be nice, but it'd be inconsistent with other fields so probably not worth implementing.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:1513064940",
+      "claim": "samuelcolvin confirms property serialization is resolved via PR #5502 rather than PR #2625.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "This will be fixed via #5502 feedback their (or via new issues if the PR has been merged) very welcome.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:1516822249",
+      "claim": "@computed_field shipped in Pydantic v2.0a3 with docs in docs/usage/computed_fields.md.",
+      "lane": "computed",
+      "status": "live",
+      "evidence_quote": "`@computed_field` is now available in the latest v2 alpha release `v2.0a3`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:1548141547",
+      "claim": "@computed_field will not be backported to Pydantic v1, which receives only security and bug fixes.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "It won't be backported, v1 is receiving security and bug fixes only now.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

@@ -2,6 +2,260 @@
   "slug": "langchain-ai__langchain__pr-20881",
   "url": "https://github.com/langchain-ai/langchain/pull/20881",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 80 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Merged PR adding bind_tools and with_structured_output to OllamaFunctions (subclassing ChatOllama). Post-merge discussion tracks follow-up PRs #21625 (AIMessage.tool_calls and DEFAULT_RESPONSE_FUNCTION fallback) and #22339 (non-JSON-serializable tool fix), plus prompt loop issues with small local models.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2263073856",
+      "claim": "OllamaFunctions is made a subclass of ChatOllama and implements bind_tools and with_structured_output.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Implemented bind_tools for OllamaFunctions.\nMade OllamaFunctions sub class of ChatOllama.\nImplemented with_structured_output for OllamaFunctions.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:2263073856",
+      "claim": "The OllamaFunctions integration unit test and notebook were updated as part of PR #20881.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "integration unit test has been updated.\nnotebook has been updated.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2105347070",
+      "claim": "Post-merge, OllamaFunctions outputs additional_kwargs['function_call'] instead of tool_calls, so LangGraph ToolNode does not emit a ToolMessage.",
+      "lane": "tools",
+      "status": "dead",
+      "evidence_quote": "AIMessage(content='', additional_kwargs={'function_call': {'name': 'multiply', 'arguments': '{\"first_number\": 2, \"second_number\": 456}'}}, id='run-e90131ec-8935-493b-8276-8da565789547-0')",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2108126955",
+      "claim": "OllamaFunctions originally returned the function_call attribute rather than the newer tool_calls format.",
+      "lane": "tools",
+      "status": "dead",
+      "evidence_quote": "OllamaFunctions originally returned \"function_call\" attribute which is why it doesn't work with the new Tool calling approach.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-5",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:2108776303",
+      "claim": "Follow-up PR #21625 updates OllamaFunctions in langchain-experimental to support AIMessage.tool_calls.",
+      "lane": "tools",
+      "status": "live",
+      "evidence_quote": "This PR https://github.com/langchain-ai/langchain/pull/21625 will make this fix available within `langchain-experimental` in an upcoming release.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2108722929",
+      "claim": "LangGraph routers with the updated OllamaFunctions should check last_message.tool_calls on AIMessage instead of additional_kwargs.get('tool_calls', []).",
+      "lane": "tools",
+      "status": "live",
+      "evidence_quote": "tool_calls = last_message.tool_calls if isinstance(last_message, AIMessage) else []",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2119151534",
+      "claim": "The OllamaFunctions system prompt instructs the model to always choose one tool, preventing direct non-tool responses.",
+      "lane": "prompt",
+      "status": "live",
+      "evidence_quote": "With ollamaFunctions bind_tools, the tool information is passed in the system prompt and in prompt its mentioned to  always  choose one of the tools to respond.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2119345367",
+      "claim": "Always appending DEFAULT_RESPONSE_FUNCTION instead of only when functions is empty lets the LLM respond conversationally.",
+      "lane": "prompt",
+      "status": "dead",
+      "evidence_quote": "adding DEFAULT_RESPONSE_FUNCTION into the mix allowed the llm to pick conversation if it needed to.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-10",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2125751310",
+      "claim": "The best place to append DEFAULT_RESPONSE_FUNCTION is right after getting the list of functions inside _generate().",
+      "lane": "tools",
+      "status": "live",
+      "evidence_quote": "Seems the best place to append it, is right after getting the list of function inside _generate().",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2133600403",
+      "claim": "The default response fallback logic was adjusted on PR #21625 to support conversational non-tool replies.",
+      "lane": "prompt",
+      "status": "live",
+      "evidence_quote": "I have adjusted the default response logic on the PR.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2133724725",
+      "claim": "The bind_tools implementation is based on OpenAI's implementation but scaled back after issues supporting non-Pydantic types.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "My implementation was originally based on the OpenAI implementation but ran into some issues so had to scale back the implementation a little.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:2135307491",
+      "claim": "OllamaFunctions bind_tools support shipped in langchain-experimental==0.0.58.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "This functionality is in the langchain-experimental package.\nI believe this is the correct version:\nlangchain-experimental==0.0.58",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:2135397803",
+      "claim": "Whether OllamaFunctions moves out of langchain-experimental to a non-experimental package is up to the Ollama package maintainers.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "That will be up to the Ollama team/package maintainers.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:2143709111",
+      "claim": "Local tests with phi3, llama3, and mistral v0.3 work with a small number of bound tools but struggle with many tools; PR #22339 tracks a discovered bug.",
+      "lane": "tools",
+      "status": "live",
+      "evidence_quote": "A PR #22339 is open to address it.\nI did test it locally with a phi3, llama3, and mistral v0.3 and it does seem to work with a small number of tool bindings but struggles with large number of tools.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:2144617472",
+      "claim": "Binding DuckDuckGoSearchRun raises TypeError: Object of type DuckDuckGoSearchRun is not JSON serializable.",
+      "lane": "serialization",
+      "status": "dead",
+      "evidence_quote": "TypeError: Object of type DuckDuckGoSearchRun is not JSON serializable",
+      "evidence_verified": true,
+      "killed_by_id": "gold-18",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:2145503641",
+      "claim": "On langchain-experimental 0.0.59, TavilySearchResults raises TypeError during json.dumps(functions, indent=2) in OllamaFunctions._generate.",
+      "lane": "serialization",
+      "status": "dead",
+      "evidence_quote": "TypeError: Object of type TavilySearchResults is not JSON serializable",
+      "evidence_verified": true,
+      "killed_by_id": "gold-18",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:2155049231",
+      "claim": "On langchain-experimental 0.0.60, convert_to_ollama_tool is skipped unless _is_pydantic_class(functions[0]) is true, leaving TavilySearchResults unserializable.",
+      "lane": "serialization",
+      "status": "dead",
+      "evidence_quote": "if _is_pydantic_class(functions[0]):\n            functions = [convert_to_ollama_tool(fn) for fn in functions]",
+      "evidence_verified": true,
+      "killed_by_id": "gold-18",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:2163745116",
+      "claim": "Approved PR #22339 fixes the tool JSON serialization error and related OllamaFunctions issues for the next langchain-experimental release.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "All the issues you've encountered and had to make the code changes for were already part of my PR #22339 \nThis PR is now approved and will be merged into main hopefully later today",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2147598911",
+      "claim": "Using create_react_agent with a single Tavily tool enters an endless loop because the default prompt forces selecting a tool.",
+      "lane": "prompt",
+      "status": "live",
+      "evidence_quote": "The Default Prompt provided I think has an issue: `You must always select one of the above tools and respond with only a JSON object matching the following schema`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:2147618349",
+      "claim": "Production agents using OllamaFunctions need explicit loop-recovery checks because local models like llama3, phi3, and mistral are less reliable at tool calling than GPT-4 or Claude.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "When building agents to be deployed in production, you will need to add additional checks in your code to recover from such situations.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:2161097605",
+      "claim": "A user initially attributes TypeError: Object of type StructuredTool is not JSON serializable to Python 3.11 vs 3.10.",
+      "lane": "serialization",
+      "status": "dead",
+      "evidence_quote": "Turns out it was my python version. I was using 3.11, then I saw Google Colab uses 3.10, so I did a downgrade and now everything works as expected.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-22",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:2161341324",
+      "claim": "The StructuredTool serialization error was caused by conflicting previously installed packages, not Python 3.11; a clean Python 3.11 environment works.",
+      "lane": "serialization",
+      "status": "live",
+      "evidence_quote": "it was really an issue with the installed dependencies, not with Python's version.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "comment:2329025548",
+      "claim": "To avoid persistent tool-calling loops, users are advised to try different models or switch to the Ollama partner package with llama3-groq-tool-use.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "Alternatively, try the ollama partner package with llama3-groq-tool-use model.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

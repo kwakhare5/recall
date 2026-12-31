@@ -2,6 +2,271 @@
   "slug": "astral-sh__ruff__pr-18041",
   "url": "https://github.com/astral-sh/ruff/pull/18041",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 84 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "PR #18041 adds attribute/subscript assignment tracking to ty by replacing the `Symbol` API with `Place`, adding `DefinitionState::Deleted` to invalidate associated places on reassignment. Includes reversals removing defensive `narrow.rs` incomplete-value handling, reverting declaration-as-binding for class attributes, dropping subclasses from builtin subscript narrowing, removing `fallback_place`, and reverting comprehension instance-attribute tracking.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:3056808728",
+      "claim": "PR expands definition tracking from simple names to attribute and subscript targets, partially solving `astral-sh/ty#164`.",
+      "lane": "scope",
+      "status": "live",
+      "evidence_quote": "Currently, the definitions we manage are limited to those for simple name (symbol) targets, but we expand this to track definitions for attribute and subscript targets as well.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "review_comment:2094549642",
+      "claim": "The `Symbol` API is renamed to `Place` (borrowed from Rust terminology) to cover names, attributes, and subscripts excluding lists/tuples.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "The most important change in this PR is replacing the `Symbol` API with the `Place` API.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "review_comment:2094573989",
+      "claim": "Author adds defensive handling in `narrow.rs` assuming `infer_expression_types` in `evaluate_bool_op` returns incomplete values during query cycles.",
+      "lane": "types",
+      "status": "dead",
+      "evidence_quote": "`infer_expression_types` called in `evaluate_bool_op` returns an incomplete value.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-15",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "review_comment:2094576564",
+      "claim": "`infer_name_load` is generalized to `infer_place_load` so type narrowing works for attribute and subscript loads.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "Handling of `infer_name_load` has been generalized to `infer_place_load`, and type narrowing can now be performed on `infer_attribute_load` and `infer_subscript_load` as well.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:2094593253",
+      "claim": "PR adds `SemanticIndexBuilder` code to track instance attributes defined in comprehensions.",
+      "lane": "semantic-index",
+      "status": "dead",
+      "evidence_quote": "See the new test case of https://github.com/mtshiba/ruff/blob/narrow_by_assignment/crates/ty_python_semantic/resources/mdtest/attributes.md#attributes-defined-in-comprehensions.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-22",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:2096887235",
+      "claim": "Subscript narrowing is restricted because arbitrary standard library types (e.g. `email.message.EmailMessage`) may not have sound `__getitem__`/`__setitem__`.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "we cannot expect that all standard library types will be soundly implemented (e.g. `email.message.EmailMessage`).",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:2097551512",
+      "claim": "Attribute-assignment narrowing is unsound in general but supported to match mypy and pyright.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "Strictly speaking, inferring this as `Literal[False]` rather than `bool` is unsound in general",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "review_comment:2097612608",
+      "claim": "Reviewer advises doing large renames like `Symbol` -> `Place` in separate follow-up PRs after Discord discussion.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "it would have been easier for reviewers if this naming change would be a follow-up PR.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review_comment:2097792850",
+      "claim": "PR initially treats declared-but-unbound class attributes (`x: int`) as both declarations and bindings.",
+      "lane": "semantic-index",
+      "status": "dead",
+      "evidence_quote": "I'm not sure why it's necessary to consider `x: int` both a declaration and a binding when it seems apparent that it is just a declaration.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-18",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:2097890736",
+      "claim": "Descriptor checks for attribute narrowing should use `.any` logic on unions (do not narrow if any union member is a descriptor); `Type::is_data_descriptor` is suggested as a follow-up.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "if *any* of the union elements is a descriptor, do not perform the narrowing.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:2097896817",
+      "claim": "Initial builtin subscript narrowing uses `is_assignable_to`, allowing subclasses.",
+      "lane": "types",
+      "status": "dead",
+      "evidence_quote": "Is `is_assignable_to` enough here? What if I subclass any of these types and add special `__getitem__` or `__setitem__` methods?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-16",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:2098794579",
+      "claim": "Reassigning a variable like `c = C()` must recursively reset definitions for its attributes and subscripts (e.g. `c.attr`, `c.x[0]`).",
+      "lane": "semantic-index",
+      "status": "live",
+      "evidence_quote": "Re-definitions of a name/symbol need to somehow \"reset\" definitions of attributes/subscripts of that name.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:2100903165",
+      "claim": "Cross-scope lookup order should check local bindings for `c` before climbing to an enclosing scope for `c.attr`.",
+      "lane": "semantic-index",
+      "status": "live",
+      "evidence_quote": "if there is no visible binding for `c.attr` in the local scope, we look for a binding of `c` in the local scope, and only if that is possibly unbound do we climb up to the enclosing scope",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:2103627701",
+      "claim": "`sympy` passes single-threaded, whereas `arviz` still hangs with `TY_MAX_PARALLELISM=1` (likely pandas-related).",
+      "lane": "primer",
+      "status": "live",
+      "evidence_quote": "Checking sympy works fine in a single thread, but setting `TY_MAX_PARALLELISM=1` still did not solve the problem of arviz",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:2105798791",
+      "claim": "The `narrow.rs` panic stops reproducing after merge commit reverting a `SemanticIndexBuilder` regression in PR #18150; a regression test is added.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "This reflects the changes in PR https://github.com/astral-sh/ruff/pull/18150, which reverts a `SemanticIndexBuilder` regression.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:2105878692",
+      "claim": "Subclasses of builtin containers are excluded from subscript narrowing because they can override `__setitem__` unsoundly.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "For now, I will change it so that subclasses are not considered safe.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:2116044304",
+      "claim": "PR adds `fallback_place` to prevent invalid attribute/subscript assignments from overwriting declared types without causing a cycle.",
+      "lane": "types",
+      "status": "dead",
+      "evidence_quote": "However, without `fallback_place`, the type of `c.x` cannot be corrected.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-20",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review_comment:2117870227",
+      "claim": "Treating class-body declarations as bindings is reverted in favor of handling it in type inference in a separate PR.",
+      "lane": "semantic-index",
+      "status": "live",
+      "evidence_quote": "Yes, I'd like to revert this change, add some TODOs in the tests, and consider this case in a separate PR.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:2925377197",
+      "claim": "`DefinitionState::Deleted` is added to mark associated attribute/subscript definitions as shadowed when the root variable is redefined.",
+      "lane": "semantic-index",
+      "status": "live",
+      "evidence_quote": "In order to clear the \"associated definitions\" such as `c.x = ...` when a variable is redefined, I've added the state `DefinitionState::Deleted`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "review_comment:2118071313",
+      "claim": "`fallback_place` is no longer necessary because `node` already provides the target expression directly.",
+      "lane": "types",
+      "status": "live",
+      "evidence_quote": "then I realized that `node` is exactly the target expression. So, `fallback_place` is no longer necessary.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "review_comment:2125050429",
+      "claim": "The `schemathesis` panic is a Salsa query cycle panic, with missing backtrace caused by a debug logging regression.",
+      "lane": "primer",
+      "status": "live",
+      "evidence_quote": "It's a Salsa query cycle panic. There was a regression in our debug logging on those panics.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-22",
+      "source_message_id": "comment:2942097914",
+      "claim": "Comprehension attribute-definition code is removed from `SemanticIndexBuilder` because it risks panics; support is deferred to a separate PR.",
+      "lane": "semantic-index",
+      "status": "live",
+      "evidence_quote": "I removed the added code in `SemanticIndexBuilder` to record some expressions in comprehensions in a different scope.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-23",
+      "source_message_id": "comment:2938617887",
+      "claim": "Switching `PlaceExpr` sub-expressions to `SmallVec` gives about a 10% local speedup on the cold benchmark.",
+      "lane": "performance",
+      "status": "live",
+      "evidence_quote": "Locally I'm seeing a significant speedup (about 10%) on the cold benchmark from switching to a SmallVec for `PlaceExpr` sub-expressions.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-24",
+      "source_message_id": "comment:2942179207",
+      "claim": "PR is merged to iterate on remaining design questions rather than continuing to block.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "better to merge and iterate on it.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

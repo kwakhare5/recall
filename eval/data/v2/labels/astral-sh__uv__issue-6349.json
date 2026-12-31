@@ -2,6 +2,238 @@
   "slug": "astral-sh__uv__issue-6349",
   "url": "https://github.com/astral-sh/uv/issues/6349",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_issue, 81 msgs, pr_merged=None). Pending labeling.",
-  "facts": []
+  "notes": "Long-running design issue on supporting different index/proxy URLs across dev machines and CI without breaking uv.lock. Core unresolved tension pitted omitting URLs from uv.lock (Poetry-style) against preserving canonical URLs for hermeticity and PEP 751 alignment. Draft PR #11782's UV_INDEX_PROXY_URL env var was revised to UV_INDEX_<index-name>_PROXY_URL and later superseded by PR #20790 (prefix-replacement proxy support, merged 2026-11-17). Cases where proxies rewrite artifact paths substantially moved to #23275 when #6349 closed on 2026-11-19.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "comment:2308373772",
+      "claim": "uv sync fails across machines with different UV_INDEX_URL values because uv.lock records source.registry, sdist.url, and wheels.url.",
+      "lane": "lockfile",
+      "status": "live",
+      "evidence_quote": "`uv sync` would fail on the different machines given the `UV_INDEX_URL=` would be pointing to a different index url.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:2365177264",
+      "claim": "Several users request an option to omit index and artifact URLs from uv.lock so lockfiles stay portable across local proxies and CI.",
+      "lane": "lockfile",
+      "status": "conflict",
+      "evidence_quote": "there needs to be an option for the lock file to not include any index information.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:2369237129",
+      "claim": "Maintainers reject omitting URLs from uv.lock because the lockfile is intended to be hermetic and installable without extra index queries.",
+      "lane": "lockfile",
+      "status": "conflict",
+      "evidence_quote": "One of the goals of the lockfile is to be hermetic: you can install from _just_ the lockfile without making any queries or relying on any external sources.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:2879080732",
+      "claim": "Advocates of URL-free lockfiles argue source location is an installation-time detail and hashes suffice for reproducibility, suggesting a default vs source_locked mode.",
+      "lane": "lockfile",
+      "status": "conflict",
+      "evidence_quote": "the **source location** is more appropriately a property of the **installation process**, not the lock file itself.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:3033126045",
+      "claim": "Maintainer maintains that uv.lock will continue recording URLs to stay aligned with PEP 751 pylock.toml and keep installation simple.",
+      "lane": "lockfile",
+      "status": "conflict",
+      "evidence_quote": "I'm not a fan of omitting the URLs. It makes the installation protocol more complicated (it has to implement the Simple API), and what we're doing here is much more aligned with the standardized `pylock.toml` format from PEP 751",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:2392197432",
+      "claim": "Maintainer initially proposed a proxy field on [[tool.uv.index]] and a UV_PRIVATE_PROXY_URL env var to separate canonical lockfile URLs from proxy URLs.",
+      "lane": "indexes",
+      "status": "dead",
+      "evidence_quote": "you can set the index URL (which will appear in the lockfile) and then the proxy separately. You'll also be able to set the proxy as an environment variable, like `UV_PRIVATE_PROXY_URL` or similar.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-10",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2393409286",
+      "claim": "Early proxy design assumed file URLs and registry URLs share the same domain, which would not work for PyPI (files.pythonhosted.org).",
+      "lane": "indexes",
+      "status": "dead",
+      "evidence_quote": "Both the file URLs and the registry URLs would be \"replaced\" correctly as long as they're on the same domain. So this wouldn't work for PyPI",
+      "evidence_verified": true,
+      "killed_by_id": "gold-14",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2420020755",
+      "claim": "Proxy/environment-variable support continued to be tracked directly inside issue #6349.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I think it’s ok to track it here.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2685290455",
+      "claim": "Draft PR #11782 initially proposed --index-proxy-url <index-name>=<proxy-url> and env var UV_INDEX_PROXY_URL=<index-name>=<proxy-url>.",
+      "lane": "cli",
+      "status": "dead",
+      "evidence_quote": "The current design adds a new command line arg (`--index-proxy-url <index-name>=<proxy-url>`) and env var (`UV_INDEX_PROXY_URL=<index-name>=<proxy-url>`).",
+      "evidence_verified": true,
+      "killed_by_id": "gold-10",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:2685516896",
+      "claim": "The proxy env var format in draft PR #11782 was changed to UV_INDEX_<index-name>_PROXY_URL to match existing username/password env vars.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "We're going to change the env var to be of the form `UV_INDEX_<index-name>_PROXY_URL`. That is how we currently handle username and password env vars for indexes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:2685799932",
+      "claim": "Repository managers like Sonatype Nexus rewrite PyPI download URLs from files.pythonhosted.org to the proxy host's own URL layout.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "The returned URLs are rewritten. Ie it is not a simple HTTP proxy but a repository manager like sonatype nexus",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:3244726764",
+      "claim": "Setting UV_FIND_LINKS to a local wheelhouse also writes relative local filesystem paths into uv.lock.",
+      "lane": "lockfile",
+      "status": "live",
+      "evidence_quote": "You end up with with local paths in the lockfile as well. Similar to the index urls.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:4706580138",
+      "claim": "A later design proposal keeps canonical URLs and hashes in uv.lock while configuring proxies at project, user, or system level and performing a metadata-only validation against the canonical index during locking.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "When creating or updating a lock through the proxy, we would also query the canonical index to validate the result selected through the proxy - this is a metadata-only query.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:4708310424",
+      "claim": "Under the 2026 design, wheels can be hosted on any domain as long as filenames and hashes match the canonical index.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "No, the wheels themselves can be hosted anywhere, as long as their filenames (the final part of the URL) and hashes match the canonical index.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:4710446931",
+      "claim": "Storing full URLs in uv.lock cuts installation network requests roughly in half, and installing via a proxy would discard everything but the filename and make no requests to the origin index.",
+      "lane": "lockfile",
+      "status": "live",
+      "evidence_quote": "The design I mentioned above would make uv discard all but the filename part of these URLs when a proxy is in effect",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:4716597693",
+      "claim": "A local directory of pre-downloaded wheels is not included in the initial proxy design.",
+      "lane": "indexes",
+      "status": "live",
+      "evidence_quote": "Not initially, although I've explored this option and it _should_ be possible to add later on.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:4716666791",
+      "claim": "Proxy configuration supports standard uv cascading across system-wide uv.toml, user-wide uv.toml, and project configuration.",
+      "lane": "config",
+      "status": "live",
+      "evidence_quote": "It can be in the system-wide, user-wide `uv.toml`, or the project configuration. Cascading works as usual (project overrides user, which overrides system)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:4895088608",
+      "claim": "Different package-availability/quarantine policies between Dependabot and developer proxies are out of scope for URL-rewriting changes; exclude-newer should be used to align them.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "this is an example of a case that will probably not be solved by the changes I'm working on. It’s less about rewriting index URLs and more about using a lock produced under one package-availability policy under another.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:5502693528",
+      "claim": "Re-locking an existing universal lockfile through an Artifactory proxy unexpectedly dropped all 1,375 non-linux_x86_64 wheel entries and reduced unique sha256 hashes from 3,323 to 1,076.",
+      "lane": "lockfile",
+      "status": "live",
+      "evidence_quote": "every non-`linux_x86_64` wheel is gone, so a universal lockfile becomes a single-platform one.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:6950145251",
+      "claim": "PR #20790 merged on 2026-11-17, solving proxy setups where proxy URLs map from upstream URLs via simple string prefix replacement.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "https://github.com/astral-sh/uv/pull/20790 has merged earlier today, which solves most common setups described here - specifically when proxy URLs can be mapped from upstream URLs via a simple string prefix replacements.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:7015755373",
+      "claim": "Remaining work for proxies that substantially change artifact paths was moved to issue #23275, and issue #6349 was closed.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "#23275 tracks the remaining work for proxies that change artifact paths, both when installing from a lockfile and when writing one.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

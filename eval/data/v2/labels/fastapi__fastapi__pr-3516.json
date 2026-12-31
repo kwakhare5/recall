@@ -2,6 +2,227 @@
   "slug": "fastapi__fastapi__pr-3516",
   "url": "https://github.com/fastapi/fastapi/pull/3516",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 61 msgs, pr_merged=False). Pending labeling.",
-  "facts": []
+  "notes": "Unmerged PR #3516 proposing startup/shutdown dependencies, app-lifetime caching, and teardown timing. Tracks migration from `on_startup`/`on_shutdown` to `Starlette(lifespan=...)` shim, rename from `lifetime=\"app\"` to `cache_lifespan=\"app\"` and then enums separating lifespan from caching, caller-side vs dependency-side conflict, and closure in favor of #3641 and standalone `di` library.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:941394242",
+      "claim": "Initial PR adds `lifetime=\"app\"` and `cache=\"app\"` options to `Depends`, plus teardown control (shutdown, after response, before response) and startup/shutdown DI.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "async def get_connection(pool: Pool = Depends(get_connection_pool, lifetime=\"app\", cache=\"app\")) -> Connection:",
+      "evidence_verified": true,
+      "killed_by_id": "gold-12",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "comment:877759436",
+      "claim": "PR initially binds its `AsyncContextStack` to `on_startup`/`on_shutdown` instead of `Starlette(lifespan=...)`.",
+      "lane": "lifespan",
+      "status": "dead",
+      "evidence_quote": "FastAPI currently does not support `Starlette(lifespan=...)`, so I guess we can use `on_startup/on_shutdown`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-10",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "review_comment:667614049",
+      "claim": "Adds `DependencyLifetime = Literal[\"request\", \"app\"]` type alias.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "I made an alias `DependencyLifetime = Literal[\"request\", \"app\"]`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:878388203",
+      "claim": "Reviewer disagrees with specifying dependency lifespan on the caller side instead of the dependency definition.",
+      "lane": "api",
+      "status": "conflict",
+      "evidence_quote": "I'm not personally sold on having the dependency's lifespan be specified on the caller's end instead of the dependency's end.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:878388203",
+      "claim": "Reviewer opposes lazy initialization on first request because servers should fail at startup if required DB connections fail.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "It also generally makes sense to me that your server should fail to startup if the database connection your application requires to run is unreachable",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "comment:878414922",
+      "claim": "Only the root dependency marked as app-lifetime is cached for the app lifetime, not its transitive sub-dependencies.",
+      "lane": "caching",
+      "status": "live",
+      "evidence_quote": "The intention is that only the top level (let's call it root) dependency gets marked as a lifetime dependency and cached as such.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:878915113",
+      "claim": "Another contributor prefers a factory helper like `AppDepends(...)` over caller-side `Depends(..., lifespan=\"app\")`.",
+      "lane": "api",
+      "status": "conflict",
+      "evidence_quote": "I would prefer having a factory function handling this:",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:879144362",
+      "claim": "Author keeps caller-side specification to match existing `use_cache` behavior and keep the diff small without major refactors.",
+      "lane": "api",
+      "status": "conflict",
+      "evidence_quote": "The DI system currently relies on specifying things on the caller's side (eg. `use_cache`)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:882311616",
+      "claim": "Author initially claims using `Starlette(lifespan=...)` would disable users' existing startup/shutdown hooks.",
+      "lane": "lifespan",
+      "status": "dead",
+      "evidence_quote": "if we add a `lifespan` argument we would disable users existing startup/shutdown hooks, which would break a lot of code.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-10",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:882566965",
+      "claim": "Starlette shims `on_startup`/`on_shutdown` inside its default lifespan, so FastAPI can provide a custom lifespan that preserves existing hooks.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "There's nothing stopping FastAPI from adding a custom lifespan handler to take care of lifespan dependencies that also shims the old startup and shutdown events.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:672503277",
+      "claim": "Lifespan dependencies should use `@contextlib.asynccontextmanager` rather than raw generators to handle exceptions and tracebacks cleanly.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "Pushing the responsibility of managing the generator down to the user solves a number of weird edge cases around Exceptions/StopIteration and Traceback preservation",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "comment:884289336",
+      "claim": "Author reworks PR to support DI in startup/shutdown events and renames `lifespan=\"app\"` to `cache_lifespan=\"app\"`.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "I renamed the parameter `Depends(..., lifespan=\"app\")` to `Depends(..., cache_lifespan=\"app\")`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-16",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "comment:884320199",
+      "claim": "Docs should warn about thread/coroutine safety, non-graceful shutdown skipping cleanup, and Starlette's mounted sub-app bug (encode/starlette#649).",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "Starlette currently has a problem with lifetime on mounted subapplications (encode/starlette#649)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "comment:884331479",
+      "claim": "Under Starlette 0.16.0, once startup succeeds, shutdown is guaranteed to run unless the process/thread is hard-aborted.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "if the lifespan startup hook completes the lifespan shutdown hook will certainly be called.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:884485876",
+      "claim": "Using one task per dependency lifespan (pytest-trio style) enables cancel scopes and concurrent startup/shutdown execution.",
+      "lane": "lifespan",
+      "status": "live",
+      "evidence_quote": "This strategy of using a task for each fixture (read Dependency lifespan) has a number of benefits, it means task group and cancel scopes work as expected",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:885334657",
+      "claim": "PR switches to enums separating lifespan (`request`, `app`, `endpoint`) from caching while converting `cache={True, False}` for backwards compatibility.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "The implementation is now using enums, as proposed in https://github.com/tiangolo/fastapi/pull/3516#issuecomment-884397298.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "comment:885334657",
+      "claim": "`lifetime=\"background\"` is deferred to a future PR because its implementation differs significantly.",
+      "lane": "scope",
+      "status": "live",
+      "evidence_quote": "The only one I didn't implement is `lifetime=\"background\"` because the implementation is dissimilar to the others",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "comment:885334657",
+      "claim": "Startup/shutdown dependencies that depend on `Request` or `Response` raise a user-friendly error.",
+      "lane": "validation",
+      "status": "live",
+      "evidence_quote": "Any startup/shutdown dependencies that depend on `Request`, `Response`, etc. are caught and a user-friendly error is given.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "comment:889648072",
+      "claim": "Author prototypes a generalized standalone DI engine (`adriangb/di`) supporting anyio parallel execution and full typing.",
+      "lane": "architecture",
+      "status": "live",
+      "evidence_quote": "I made a toy repo where I've been prototyping what it would look like to generalize the DI system to be less request/response coupled",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:928518389",
+      "claim": "PR #3516 is closed unmerged in favor of discussion in #3641 (and the standalone `di` package on PyPI).",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I'm going to close this in favor of discussion in #3641",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

@@ -2,6 +2,216 @@
   "slug": "astral-sh__uv__pr-11686",
   "url": "https://github.com/astral-sh/uv/pull/11686",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 82 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "Adds pip-compatible --group <[path:]name> to uv pip install and uv pip compile (fixing #8590 and #8969). Several initial decisions were reversed during review: CLI restrictions blocking --group alongside other sources and in uv pip compile were lifted; hardcoding ./pyproject.toml without respecting --project/--directory was changed so default path resolves relative to --project/--directory; and a request to prefix test names with pip_install_ was retracted once nextest module filtering was shown to work. Merged 2025-03-17 with a follow-up note for expanded docs.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:2867990775",
+      "claim": "PR adds pip-compatible --group <[path:]name> to uv pip install and uv pip compile, fixing #8590 and #8969.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "Namely `--group <[path:]name>`, where `path` when not defined defaults to `pyproject.toml`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:2867990775",
+      "claim": "Multiple --group flags, named packages, and -r requirements/source trees are treated as completely independent requests rather than applying --group to the other inputs.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "any other instance of multiple `--group` flags, can be understood as completely independent requests for the given groups at the given files.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "issue:2867990775",
+      "claim": "uv pip install -r a/pyproject.toml --group mygroup installs dependencies from a/pyproject.toml and group mygroup from the default pyproject.toml rather than a/pyproject.toml.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "`uv pip install -r a/pyproject.toml --group mygroup` is again exactly the same but the user is likely to get surprised and upset as this invocation actually sources two different files",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "issue:2867990775",
+      "claim": "Bare --group mygroup originally hardcoded ./pyproject.toml with no project discovery or --project handling.",
+      "lane": "flags",
+      "status": "dead",
+      "evidence_quote": "**note that no project discovery occurs**, upstream pip simply hardcodes the path \"pyproject.toml\" here and we reproduce that.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-11",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "review_comment:1968364520",
+      "claim": "Author initially disallowed combining --group with other sources because upstream pip semantics are confusing when paired with -r or packages.",
+      "lane": "flags",
+      "status": "dead",
+      "evidence_quote": "Yeah that's part of why I opted to disallow it. The upstream pip semantics are *really* confusing to pair with anything else.",
+      "evidence_verified": true,
+      "killed_by_id": "gold-7",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:1968366078",
+      "claim": "Maintainer required compatibility with pip by allowing --group alongside <package> and --editable.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "I think it's important that we're compatible with pip on whether `--group` can be used with `<package>` and `--editable` though",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "comment:2686911357",
+      "claim": "PR was updated to unrestrict --group from all other sources in uv pip install, treating it as an additive-only group request.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "totally unrestrict `--group` from all other sources in `uv-pip-install`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:2686911357",
+      "claim": "Author initially questioned whether pip-install --group semantics made sense for uv pip compile.",
+      "lane": "flags",
+      "status": "dead",
+      "evidence_quote": "I get the impression that `uv pip compile --group pyproject.toml:foo` is essentially gibberish?",
+      "evidence_verified": true,
+      "killed_by_id": "gold-9",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "comment:2688396289",
+      "claim": "After discussion with zanieb, the CLI restriction was loosened to accept the same --group semantics in uv pip compile.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "Zanie convinced me that pip-compile is fine actually, so I just loosened the CLI restriction to make it accepted.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "review_comment:1980203921",
+      "claim": "Reviewer initially asked to prefix test function names with pip_install_ so subsets can be run by name matching.",
+      "lane": "tests",
+      "status": "dead",
+      "evidence_quote": "I have a personal preference (which is not matched by all of the test suite) to prefix test cases with the command e.g., `pip_install_dependency_group`",
+      "evidence_verified": true,
+      "killed_by_id": "gold-12",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "review_comment:1983969439",
+      "claim": "Maintainer insisted the default pyproject.toml path for --group must be relative to --project and --directory.",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "I feel strongly that the default path should be relative to `--project`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:1984026251",
+      "claim": "After confirming nextest filters by module name (e.g., pip_compile::), reviewer withdrew the request to prefix test names.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "Oh interesting, that does work... that's... surprising. I wonder if it didn't used to work via insta?\n\nThanks! Ignore this.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:1980208529",
+      "claim": "Reviewer recommended storing the group path as Option<PathBuf> to distinguish explicit pyproject.toml from inferred default and aid future project discovery.",
+      "lane": "parsing",
+      "status": "live",
+      "evidence_quote": "It seems better to use `Option<PathBuf>` here so\n\n1. We can distinguish between the explicit `pyproject.toml` and the inferred one",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review:2658948914",
+      "claim": "Reviewer noted pip-tools had not finalized --group (considering :: vs : as separator) and raised adding docs for compile and install.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "We may want to mark `--group` on `uv pip compile` as \"in preview\" until support lands in `pip-tools`.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "review_comment:1999354967",
+      "claim": "Compile docs should include an !!! important note stating uv may change --group semantics to match upstream pip-tools once finalized.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "A `--group` flag has not yet been implemented in `pip-tools` and we may change our semantics to match the upstream behavior when it is finalized.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "review_comment:1987888100",
+      "claim": "Docs for uv pip install must explain that --group does not apply to other sources like -e . and differs from the rest of uv's interface.",
+      "lane": "docs",
+      "status": "live",
+      "evidence_quote": "We need to talk about how `--group` does not apply to other sources, like `-e .` etc. here.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review_comment:1983955603",
+      "claim": "Existing # via comments in uv pip compile print the actual project name, so naive group annotations would look like # via mycoolproj (path/to/pyproject.toml:bar).",
+      "lane": "flags",
+      "status": "live",
+      "evidence_quote": "`project` is not the literal string \"project\" but is the actual name of the project",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review_comment:1999368632",
+      "claim": "Missing-group error messages must format displayed file paths either after a colon (: {path}) or inside backticks.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "We either do `: {path}` or use backticks.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "review:2671992889",
+      "claim": "Maintainer approved the PR on 2025-03-10, allowing expanded user-facing documentation to follow in a separate PR if needed.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "I _think_ this is ready. It's hard to keep track of everything with the scope of the changes.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }

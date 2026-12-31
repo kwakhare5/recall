@@ -2,6 +2,238 @@
   "slug": "pydantic__pydantic__pr-2557",
   "url": "https://github.com/pydantic/pydantic/pull/2557",
   "review_status": "draft",
-  "notes": "Eval v2 zero-LLM draft (github_pr, 70 msgs, pr_merged=True). Pending labeling.",
-  "facts": []
+  "notes": "PR refactors pydantic.dataclasses.dataclass to wrap stdlib dataclasses with a proxy instead of mutating them directly on Python 3.7+. The initial __pydantic_run_validation__ __init__ kwarg was rejected for security reasons and replaced by a class attribute; __instancecheck__ was suggested to fix isinstance against the proxy. Unresolved conflict remains on whether moving compiled breaks imports from pydantic.main. Merged for v1.10; a post-release comment reports __pydantic_run_validation__=False no longer skips validation.",
+  "facts": [
+    {
+      "id": "gold-1",
+      "source_message_id": "issue:837129325",
+      "claim": "Wrapping a frozen stdlib dataclass with pydantic.dataclasses.dataclass produces instances that compare equal to and share the same hash as equivalent stdlib instances.",
+      "lane": "api",
+      "status": "live",
+      "evidence_quote": "assert item == item_2 == item_b2\n\nassert hash(item) != hash(item_b)\nassert hash(item) == hash(item_2) == hash(item_b2)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-2",
+      "source_message_id": "issue:837129325",
+      "claim": "Validated dataclasses support disabling validation at instantiation via the __pydantic_run_validation__=False keyword argument.",
+      "lane": "api",
+      "status": "dead",
+      "evidence_quote": "assert item_b == ValidatedItem(name='qwe', b=b'1', __pydantic_run_validation__=False)",
+      "evidence_verified": true,
+      "killed_by_id": "gold-8",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-3",
+      "source_message_id": "comment:808975751",
+      "claim": "Calling a wrapped stdlib dataclass directly skips validation, while calling the pydantic-wrapped VM3 validates inputs and compares equal to the original stdlib instance on Python 3.7+.",
+      "lane": "behavior",
+      "status": "live",
+      "evidence_quote": "assert M3(x='3').x == '3'\nassert VM3(x='3').x == 3\nassert M3(x=3) == VM3(x=3)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-4",
+      "source_message_id": "comment:808975751",
+      "claim": "The stdlib dataclass proxy forwards inheritance via __mro_entries__, which requires Python 3.7 or newer.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "But to work properly we need the proxy to forward inheritance, which is done thanks to `__mro_entries__` available since....3.7!",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-5",
+      "source_message_id": "comment:808975751",
+      "claim": "On Python 3.6, wrapping a stdlib dataclass mutates it to validate by default and allows opting out with a magic __init__ kwarg while emitting a UserWarning.",
+      "lane": "behavior",
+      "status": "dead",
+      "evidence_quote": "For python 3.6 we hence tolerate a degraded behaviour with a side effect on the stdlib dataclass: it now triggers validation by default. But it can be changed directly in the validator on thanks to a magic kwarg in `__init__`. The user is naturally notified with a `UserWarning`!",
+      "evidence_verified": true,
+      "killed_by_id": "gold-8",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-6",
+      "source_message_id": "review_comment:628879547",
+      "claim": "Dataclass validation must not be controlled via __init__ arguments because untrusted input could pass \"__pydantic_run_validation__\": false to bypass validation.",
+      "lane": "safety",
+      "status": "live",
+      "evidence_quote": "If a dataclass is defined and used to parse untrusted data, anyone could add `\"__pydantic_run_validation__\": false` to the input data to disable validation.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-7",
+      "source_message_id": "review_comment:628882397",
+      "claim": "A full wrapper proxy may confuse users in tracebacks and hurt performance compared to implementing methods like __repr__ and __eq__ directly.",
+      "lane": "review",
+      "status": "live",
+      "evidence_quote": "This seems like it might confuse people (e.g. in trackbacks) and damage performance.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-8",
+      "source_message_id": "comment:841883677",
+      "claim": "The wrapper proxy was simplified to keep only __getattr__, and the validation toggle moved from an __init__ parameter to a class attribute.",
+      "lane": "implementation",
+      "status": "live",
+      "evidence_quote": "Ok I simplified a lot the logic of the wrapper (just kept `__getattr__`, which is enough for all bugs). I also put the logic to trigger validation as class attribute (instead of `__init__` parameter), which seems safer and in fact way easier",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-9",
+      "source_message_id": "review:708879524",
+      "claim": "Returning a wrapper proxy breaks type(Y(10)) == Y when subclassing a stdlib dataclass; a new Python subtype is preferred over mutating or proxying.",
+      "lane": "design",
+      "status": "live",
+      "evidence_quote": "As of now, the wrapper proxy is returned. I don't see the benefit of using it in general.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-10",
+      "source_message_id": "comment:902492859",
+      "claim": "A wrapper class is kept instead of a plain subclass so wrapped stdlib dataclasses preserve expected comparison and hashing behavior from linked issues.",
+      "lane": "design",
+      "status": "live",
+      "evidence_quote": "Some people want a standard dataclass used by pydantic to trigger validation but still behave as expected (comparison, hash, ...)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-11",
+      "source_message_id": "comment:913873212",
+      "claim": "The FastAPI CI failure is expected because a field with default_factory=list should not be listed under required in the OpenAPI schema.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "`tags` should not be required since it has `default_factory=list`",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-12",
+      "source_message_id": "review_comment:703587961",
+      "claim": "With the wrapper proxy, isinstance(validated_a, A_PY) evaluates to False even though isinstance(validated_a, A) is True.",
+      "lane": "typing",
+      "status": "dead",
+      "evidence_quote": "assert isinstance(validated_a, A)\nassert not isinstance(validated_a, A_PY)",
+      "evidence_verified": true,
+      "killed_by_id": "gold-14",
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-13",
+      "source_message_id": "review_comment:762567233",
+      "claim": "mypy does not recognize pydantic dataclasses as dataclasses, matching existing master/v1.8 behavior, so it should not block merging the PR.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "mypy doesn't recognising a pydantic dataclass as dataclass with this, but from my tests it doesn't on master/v1.8 either.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-14",
+      "source_message_id": "review_comment:762567796",
+      "claim": "Adding __instancecheck__ delegating to self.__dataclass__ fixes isinstance(validated_a, A_PY) checks against the proxy.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "def __instancecheck__(self, instance):\n        return isinstance(instance, self.__dataclass__)",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-15",
+      "source_message_id": "comment:991787647",
+      "claim": "The PR makes mypy compatibility slightly worse overall; the FastAPI test failure is addressed in tiangolo/fastapi#4272.",
+      "lane": "typing",
+      "status": "live",
+      "evidence_quote": "I think it makes things a bit worse but honestly pydantic dataclasses don't fit well with `mypy` since day 1.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-16",
+      "source_message_id": "comment:991883698",
+      "claim": "FastAPI merged the compatibility fix and released version 0.70.1, making all CI jobs pass.",
+      "lane": "tests",
+      "status": "live",
+      "evidence_quote": "I just merged your PR in FastAPI and made a FastAPI release (`0.70.1`) just to unblock you here",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-17",
+      "source_message_id": "review:835786381",
+      "claim": "When using extra='allow' on a pydantic dataclass, print(dc) and dataclasses.fields(dc) omit extra properties, and defining __post_init__ causes validation to fail.",
+      "lane": "behavior",
+      "status": "live",
+      "evidence_quote": "with `__post_init__` commented out: validation works, `print(f)` does not include `c` but `f.c` is right\n* with `__post_init__` included: validation fails",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-18",
+      "source_message_id": "review_comment:771845207",
+      "claim": "Moving compiled does not count as a breaking change because importing it from pydantic.main will still work.",
+      "lane": "compat",
+      "status": "conflict",
+      "evidence_quote": "does this really count as breaking? The import from main will still work.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-19",
+      "source_message_id": "review_comment:772566388",
+      "claim": "After moving compiled, `from pydantic.main import compiled` will fail.",
+      "lane": "compat",
+      "status": "conflict",
+      "evidence_quote": "`from pydantic.main import compiled` will fail.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": "conflict-1"
+    },
+    {
+      "id": "gold-20",
+      "source_message_id": "comment:1171262116",
+      "claim": "The maintainer confirmed this PR would be included in Pydantic 1.10.",
+      "lane": "decision",
+      "status": "live",
+      "evidence_quote": "I'll work on 1.10 soon and this will be included.",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    },
+    {
+      "id": "gold-21",
+      "source_message_id": "comment:1238832342",
+      "claim": "In Pydantic 1.10.2 after merge, passing __pydantic_run_validation__=False does not skip validation (tracked in issue #4496).",
+      "lane": "behavior",
+      "status": "live",
+      "evidence_quote": "using __pydantic_run_validation__ doesn't seems to skip validation. I am using pydantic  -1.10.2",
+      "evidence_verified": true,
+      "killed_by_id": null,
+      "conflict_group_id": null
+    }
+  ]
 }
