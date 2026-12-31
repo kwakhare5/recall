@@ -25,6 +25,7 @@ export function useRecallWorkspace() {
   const [query, setQuery] = useState(initial.query);
   const [screen, setScreen] = useState<Screen>(initial.screen);
   const searchRef = useRef<HTMLInputElement>(null);
+  const skipNextFetchCardIdRef = useRef<string | null>(null);
 
   const applyDetail = useCallback((detail: CardDetailResponse) => {
     setCards((prev) => {
@@ -62,6 +63,10 @@ export function useRecallWorkspace() {
 
   useEffect(() => {
     if (!selectedCardId) return;
+    if (skipNextFetchCardIdRef.current === selectedCardId) {
+      skipNextFetchCardIdRef.current = null;
+      return;
+    }
     let cancelled = false;
     getCardDetail(selectedCardId)
       .then((detail) => {
@@ -117,6 +122,9 @@ export function useRecallWorkspace() {
     setSources([]);
     setFacts([]);
     setSettledCardId(created.id);
+    if (selectedCardId !== created.id) {
+      skipNextFetchCardIdRef.current = created.id;
+    }
     setQuery(created.name);
     setScreen({ view: "card", cardId: created.id });
   };
@@ -124,6 +132,9 @@ export function useRecallWorkspace() {
   const handleSaveProposals = async (cardId: string, proposals: ProposedFact[]) => {
     const detail = await commitProposals(cardId, proposals);
     applyDetail(detail);
+    if (selectedCardId !== cardId) {
+      skipNextFetchCardIdRef.current = cardId;
+    }
     setScreen({ view: "card", cardId });
   };
 
