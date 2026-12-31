@@ -20,6 +20,14 @@ def connect(database_url: str, *, connect_timeout: int = 10) -> psycopg.Connecti
     )
 
 
+def has_v3_schema(conn: psycopg.Connection) -> bool:
+    """Return True when migration 0003 objects are visible in the current transaction."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.facts_audit') IS NOT NULL")
+        row = cur.fetchone()
+    return row is not None and row[0] is True
+
+
 def create_pool(
     database_url: str,
     *,
@@ -36,6 +44,7 @@ def create_pool(
         max_size=max_size,
         timeout=timeout,
         open=open,
+        check=ConnectionPool.check_connection,
         kwargs={
             "prepare_threshold": None,
             "connect_timeout": connect_timeout,

@@ -8,7 +8,8 @@ from uuid import uuid4
 import httpx
 import psycopg
 
-from app.ingest.github import GitHubThread, fetch_github_thread
+from app.db import has_v3_schema
+from app.ingest.github import GitHubThread, IngestedMessage, fetch_github_thread
 
 RawSourceKind = Literal["call_note", "slack", "email"]
 
@@ -21,6 +22,12 @@ class StoredMessage:
     author: str
     posted_at: datetime
     body: str
+    path: str | None = None
+    diff_hunk: str | None = None
+    html_url: str | None = None
+    author_association: str | None = None
+    review_state: str | None = None
+    content_hash: str | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +50,11 @@ class PreparedIngest:
     body: str
     new_messages: list[StoredMessage]
     skipped_count: int
+    etag: str | None = None
+    pr_merged: bool | None = None
+    pr_draft: bool | None = None
+    merged_by: str | None = None
+    closed_at: datetime | None = None
 
 
 def get_existing_source_messages(
@@ -79,6 +91,22 @@ def get_existing_source_messages(
     return source_id, title, seen_ids
 
 
+def detect_edited_messages(
+    messages: list[IngestedMessage],
+    existing_hashes: dict[str, str],
+) -> tuple[list[IngestedMessage], list[IngestedMessage]]:
+    """Split fetched GitHub messages into (unseen, edited) using stored content hashes."""
+    unseen: list[IngestedMessage] = []
+    edited: list[IngestedMessage] = []
+    for msg in messages:
+        prev_hash = existing_hashes.get(msg.external_message_id)
+        if prev_hash is None:
+            unseen.append(msg)
+        elif msg.content_hash is not None and prev_hash != msg.content_hash:
+            edited.append(msg)
+    return unseen, edited
+
+
 def prepare_github_ingest(
     thread: GitHubThread,
     *,
@@ -106,6 +134,12 @@ def prepare_github_ingest(
                 author=msg.author,
                 posted_at=msg.posted_at,
                 body=msg.body,
+                path=msg.path,
+                diff_hunk=msg.diff_hunk,
+                html_url=msg.html_url,
+                author_association=msg.author_association,
+                review_state=msg.review_state,
+                content_hash=msg.content_hash,
             )
         )
 
@@ -120,6 +154,11 @@ def prepare_github_ingest(
         body=thread.body,
         new_messages=new_messages,
         skipped_count=skipped,
+        etag=thread.etag,
+        pr_merged=thread.pr_merged,
+        pr_draft=thread.pr_draft,
+        merged_by=thread.merged_by,
+        closed_at=thread.closed_at,
     )
 
 
@@ -166,27 +205,89 @@ def persist_prepared_ingest(
     Returns (actual_source_id, {external_message_id: actual_message_id}).
     """
     message_id_map: dict[str, str] = {}
+    v3 = has_v3_schema(conn)
     with conn.cursor() as cur:
+        if prepared.url is not None:
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+                (card_id, prepared.url),
+            )
         if prepared.reused_source:
             actual_source_id = prepared.source_id
+            if v3 and any(
+                val is not None
+                for val in (
+                    prepared.etag,
+                    prepared.pr_merged,
+                    prepared.pr_draft,
+                    prepared.merged_by,
+                    prepared.closed_at,
+                )
+            ):
+                cur.execute(
+                    """
+                    UPDATE sources
+                    SET external_etag = COALESCE(%s, external_etag),
+                        pr_merged = COALESCE(%s, pr_merged),
+                        pr_draft = COALESCE(%s, pr_draft),
+                        merged_by = COALESCE(%s, merged_by),
+                        closed_at = COALESCE(%s, closed_at)
+                    WHERE id = %s
+                    """,
+                    (
+                        prepared.etag,
+                        prepared.pr_merged,
+                        prepared.pr_draft,
+                        prepared.merged_by,
+                        prepared.closed_at,
+                        actual_source_id,
+                    ),
+                )
         elif prepared.url is not None:
-            cur.execute(
-                """
-                INSERT INTO sources (card_id, kind, title, author, date, url, body)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (card_id, url) WHERE url IS NOT NULL DO NOTHING
-                RETURNING id
-                """,
-                (
-                    card_id,
-                    prepared.kind,
-                    prepared.title,
-                    prepared.author,
-                    prepared.source_date,
-                    prepared.url,
-                    prepared.body,
-                ),
-            )
+            if v3:
+                cur.execute(
+                    """
+                    INSERT INTO sources (
+                        card_id, kind, title, author, date, url, body,
+                        external_etag, pr_merged, pr_draft, merged_by, closed_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (card_id, url) WHERE url IS NOT NULL DO NOTHING
+                    RETURNING id
+                    """,
+                    (
+                        card_id,
+                        prepared.kind,
+                        prepared.title,
+                        prepared.author,
+                        prepared.source_date,
+                        prepared.url,
+                        prepared.body,
+                        prepared.etag,
+                        prepared.pr_merged,
+                        prepared.pr_draft,
+                        prepared.merged_by,
+                        prepared.closed_at,
+                    ),
+                )
+            else:
+                cur.execute(
+                    """
+                    INSERT INTO sources (card_id, kind, title, author, date, url, body)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (card_id, url) WHERE url IS NOT NULL DO NOTHING
+                    RETURNING id
+                    """,
+                    (
+                        card_id,
+                        prepared.kind,
+                        prepared.title,
+                        prepared.author,
+                        prepared.source_date,
+                        prepared.url,
+                        prepared.body,
+                    ),
+                )
             inserted = cur.fetchone()
             if inserted is not None:
                 actual_source_id = str(inserted[0])
@@ -214,29 +315,88 @@ def persist_prepared_ingest(
             )
             actual_source_id = str(cur.fetchone()[0])
 
-        for msg in prepared.new_messages:
-            cur.execute(
-                """
-                INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
-                VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (source_id, external_message_id) DO NOTHING
-                RETURNING id
-                """,
-                (actual_source_id, msg.external_message_id, msg.author, msg.posted_at, msg.body),
-            )
-            row = cur.fetchone()
-            if row is not None:
-                message_id_map[msg.external_message_id] = str(row[0])
+        if prepared.new_messages:
+            ext_ids = [msg.external_message_id for msg in prepared.new_messages]
+            authors = [msg.author for msg in prepared.new_messages]
+            posted_ats = [msg.posted_at for msg in prepared.new_messages]
+            bodies = [msg.body for msg in prepared.new_messages]
+            if v3:
+                html_urls = [msg.html_url for msg in prepared.new_messages]
+                author_assocs = [msg.author_association for msg in prepared.new_messages]
+                review_states = [msg.review_state for msg in prepared.new_messages]
+                diff_contexts = [
+                    "\n".join(
+                        part
+                        for part in (
+                            msg.path,
+                            msg.diff_hunk[-800:] if msg.diff_hunk else None,
+                        )
+                        if part
+                    )
+                    or None
+                    for msg in prepared.new_messages
+                ]
+                content_hashes = [msg.content_hash for msg in prepared.new_messages]
+                cur.execute(
+                    """
+                    INSERT INTO source_messages (
+                        source_id, external_message_id, author, posted_at, body,
+                        html_url, author_association, review_state, diff_context, content_hash
+                    )
+                    SELECT %s, ext_id, author, posted_at, body,
+                           html_url, author_assoc, review_state, diff_context, content_hash
+                    FROM UNNEST(
+                        %s::text[], %s::text[], %s::timestamptz[], %s::text[],
+                        %s::text[], %s::text[], %s::text[], %s::text[], %s::text[]
+                    ) AS t(
+                        ext_id, author, posted_at, body,
+                        html_url, author_assoc, review_state, diff_context, content_hash
+                    )
+                    ON CONFLICT (source_id, external_message_id) DO NOTHING
+                    RETURNING id, external_message_id
+                    """,
+                    (
+                        actual_source_id,
+                        ext_ids,
+                        authors,
+                        posted_ats,
+                        bodies,
+                        html_urls,
+                        author_assocs,
+                        review_states,
+                        diff_contexts,
+                        content_hashes,
+                    ),
+                )
             else:
                 cur.execute(
                     """
-                    SELECT id
-                    FROM source_messages
-                    WHERE source_id = %s AND external_message_id = %s
+                    INSERT INTO source_messages (source_id, external_message_id, author, posted_at, body)
+                    SELECT %s, ext_id, author, posted_at, body
+                    FROM UNNEST(%s::text[], %s::text[], %s::timestamptz[], %s::text[])
+                        AS t(ext_id, author, posted_at, body)
+                    ON CONFLICT (source_id, external_message_id) DO NOTHING
+                    RETURNING id, external_message_id
                     """,
-                    (actual_source_id, msg.external_message_id),
+                    (actual_source_id, ext_ids, authors, posted_ats, bodies),
                 )
-                message_id_map[msg.external_message_id] = str(cur.fetchone()[0])
+            for msg_id, ext_id in cur.fetchall():
+                message_id_map[ext_id] = str(msg_id)
+
+            missing_ext_ids = list(
+                dict.fromkeys(ext_id for ext_id in ext_ids if ext_id not in message_id_map)
+            )
+            if missing_ext_ids:
+                cur.execute(
+                    """
+                    SELECT id, external_message_id
+                    FROM source_messages
+                    WHERE source_id = %s AND external_message_id = ANY(%s)
+                    """,
+                    (actual_source_id, missing_ext_ids),
+                )
+                for msg_id, ext_id in cur.fetchall():
+                    message_id_map[ext_id] = str(msg_id)
 
     return actual_source_id, message_id_map
 
@@ -313,6 +473,12 @@ def ingest_github_url(
             author=msg.author,
             posted_at=msg.posted_at,
             body=msg.body,
+            path=msg.path,
+            diff_hunk=msg.diff_hunk,
+            html_url=msg.html_url,
+            author_association=msg.author_association,
+            review_state=msg.review_state,
+            content_hash=msg.content_hash,
         )
         for msg in prepared.new_messages
     ]

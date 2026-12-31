@@ -100,6 +100,9 @@ def test_freeze_threads_serializes_chronologically_and_skips_existing(tmp_path: 
 
 
 def test_validate_answer_key_catches_integrity_errors_and_gates_drafts(tmp_path: Path) -> None:
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
     bad_key = AnswerKey(
         slug=fixture.slug,
@@ -183,6 +186,9 @@ def test_in_memory_store_and_chronological_replay_kill() -> None:
     neighbors = store.find_candidates([0.9, 0.1], top_k=5, min_similarity=0.5)
     assert [n.id for n in neighbors] == ["p1"]
 
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
 
     def fake_extract(messages, **_):
@@ -206,6 +212,7 @@ def test_in_memory_store_and_chronological_replay_kill() -> None:
         groq_api_key="k",
         gemini_api_key="k",
         extraction_model="fake",
+        extract_batch_size=1,
         extract_fn=fake_extract,
         embed_fn=fake_embed,
         judge_fn=fake_judge,
@@ -245,8 +252,8 @@ def test_scorer_computes_wrong_kills_conflicts_and_writes_reports(tmp_path: Path
         facts=[
             PredictedFact(id="p1", source_message_id="m1", claim="Rate limit 60 req/min", lane="rate limit", author="@a", date="2026-01-01", status="live", evidence_verified=True),
             PredictedFact(id="p2", source_message_id="m2", claim="Auth uses session cookies", lane="auth", author="@b", date="2026-01-02", status="dead", evidence_verified=False, judgment_reason="Bad guess"),
-            PredictedFact(id="p3", source_message_id="m3", claim="Deploy on Friday", lane="deploy", author="@c", date="2026-01-03", status="conflict", evidence_verified=True),
-            PredictedFact(id="p4", source_message_id="m4", claim="Freeze deploys until Monday", lane="deploy", author="@d", date="2026-01-04", status="conflict", evidence_verified=True),
+            PredictedFact(id="p3", source_message_id="m3", claim="Deploy on Friday", lane="deploy", author="@c", date="2026-01-03", status="conflict", conflict_group_id="pred-c1", evidence_verified=True),
+            PredictedFact(id="p4", source_message_id="m4", claim="Freeze deploys until Monday", lane="deploy", author="@d", date="2026-01-04", status="conflict", conflict_group_id="pred-c1", evidence_verified=True),
         ],
     )
     score = score_setup("recall", [answer_key], [pred])
@@ -374,8 +381,8 @@ def test_scorer_splits_extraction_from_judgment_metrics() -> None:
         facts=[
             PredictedFact(id="p1", source_message_id="m1", claim="Rate limit is 60 req/min", lane="rate limit", author="@a", date="2026-01-01", status="live", evidence_verified=True),
             PredictedFact(id="p2", source_message_id="m3", claim="Auth uses JWT tokens", lane="auth", author="@b", date="2026-01-02", status="live", evidence_verified=True),
-            PredictedFact(id="p3", source_message_id="m4", claim="Deploy on Friday", lane="deploy", author="@c", date="2026-01-03", status="conflict", evidence_verified=True),
-            PredictedFact(id="p4", source_message_id="m5", claim="Freeze deploys until Monday", lane="deploy", author="@d", date="2026-01-04", status="conflict", evidence_verified=True),
+            PredictedFact(id="p3", source_message_id="m4", claim="Deploy on Friday", lane="deploy", author="@c", date="2026-01-03", status="conflict", conflict_group_id="pred-c1", evidence_verified=True),
+            PredictedFact(id="p4", source_message_id="m5", claim="Freeze deploys until Monday", lane="deploy", author="@d", date="2026-01-04", status="conflict", conflict_group_id="pred-c1", evidence_verified=True),
             PredictedFact(id="p5", source_message_id="m6", claim="Extra noise fact from unrelated chatter", lane="misc", author="@e", date="2026-01-05", status="live", evidence_verified=True),
         ],
     )
@@ -511,6 +518,9 @@ def test_evidence_failure_reason_classification_and_baseline_verification() -> N
 def test_replay_thread_recall_accumulates_tokens_and_embeds_batch_in_order() -> None:
     import threading
 
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
     lock = threading.Lock()
     in_flight = 0
@@ -600,6 +610,9 @@ def test_replay_thread_recall_accumulates_tokens_and_embeds_batch_in_order() -> 
 
 
 def test_replay_thread_recall_supports_fakes_without_usage_out_and_records_errors() -> None:
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
 
     def minimal_extract(messages, *, api_key, model, usage_out=None):
@@ -637,6 +650,7 @@ def test_replay_thread_recall_supports_fakes_without_usage_out_and_records_error
         groq_api_key="k",
         gemini_api_key="k",
         extraction_model="fake",
+        extract_batch_size=1,
         extract_fn=minimal_extract,
         embed_fn=lambda *_, **__: [1.0, 0.0],
         judge_fn=minimal_judge,
@@ -671,6 +685,7 @@ def test_replay_thread_recall_supports_fakes_without_usage_out_and_records_error
         groq_api_key="k",
         gemini_api_key="k",
         extraction_model="fake",
+        extract_batch_size=1,
         extract_fn=failing_extract,
         embed_fn=lambda *_, **__: [1.0, 0.0],
         judge_fn=minimal_judge,
@@ -721,6 +736,9 @@ def test_in_memory_store_promotes_orphan_conflict_on_kill() -> None:
 def test_run_baseline_single_shot_captures_http_and_json_errors() -> None:
     import httpx
 
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
     fixture = _sample_fixture()
 
     def http_error_handler(request: httpx.Request) -> httpx.Response:
@@ -765,4 +783,186 @@ def test_scorer_evidence_failure_reasons_exclude_whitespace_only() -> None:
     md = format_summary_markdown([score])
     assert "(empty / wrong msg / altered)" in md
     assert "whitespace_only" not in md
+
+
+def test_in_memory_store_derives_message_kind() -> None:
+    store = InMemoryFactStore()
+    samples = [
+        ("p1", "issue:1", "issue"),
+        ("p2", "comment:2", "comment"),
+        ("p3", "review:3", "review"),
+        ("p4", "review_comment:4", "review_comment"),
+        ("p5", "custom:5", "raw"),
+    ]
+    for fid, msg_id, _ in samples:
+        store.add(
+            PredictedFact(
+                id=fid,
+                source_message_id=msg_id,
+                claim=f"Claim {fid}",
+                lane="general",
+                author="@a",
+                date="2026-01-01",
+                status="live",
+                evidence_verified=True,
+            ),
+            [1.0, 0.0],
+        )
+
+    neighbors = store.find_candidates([1.0, 0.0], top_k=10, min_similarity=0.5)
+    by_id = {n.id: n.message_kind for n in neighbors}
+    assert by_id == {fid: expected for fid, _, expected in samples}
+
+
+def test_hungarian_matching_beats_greedy_ordering() -> None:
+    from eval.scorer import make_embedding_matcher, match_predictions_to_gold
+
+    # Gold facts share source_message_id "m1".
+    # Greedy order would match g1 -> p1 (leaving g2 unmatched because p2 only matches g1).
+    # Hungarian finds g1 -> p2 and g2 -> p1, matching both.
+    golds = [
+        GoldFact(id="g1", source_message_id="m1", claim="g1", lane="auth", status="live"),
+        GoldFact(id="g2", source_message_id="m1", claim="g2", lane="auth", status="live"),
+    ]
+    preds = [
+        PredictedFact(id="p1", source_message_id="m1", claim="p1", lane="auth", author="@a", date="2026-01-01", status="live", evidence_verified=True),
+        PredictedFact(id="p2", source_message_id="m1", claim="p2", lane="auth", author="@a", date="2026-01-01", status="live", evidence_verified=True),
+    ]
+
+    allowed = {("g1", "p1"), ("g1", "p2"), ("g2", "p1")}
+    bool_matches = match_predictions_to_gold(
+        golds,
+        preds,
+        matcher=lambda g, p: (g, p) in allowed,
+    )
+    assert bool_matches["g1"] is not None and bool_matches["g1"].id == "p2"
+    assert bool_matches["g2"] is not None and bool_matches["g2"].id == "p1"
+
+    # Weighted matching via make_embedding_matcher maximizes total similarity even when
+    # greedy picks the first qualifying pair (g1->p1, g2->p2 = 1.80 < g1->p2, g2->p1 = 1.98).
+    vectors = {
+        "g1": [1.0, 0.0],
+        "g2": [0.9, 0.43588989],
+        "p1": [0.9, 0.43588989],
+        "p2": [1.0, 0.0],
+    }
+    emb_matcher = make_embedding_matcher(lambda text: vectors[text], min_similarity=0.8)
+    weighted_matches = match_predictions_to_gold(golds, preds, matcher=emb_matcher)
+    assert weighted_matches["g1"] is not None and weighted_matches["g1"].id == "p2"
+    assert weighted_matches["g2"] is not None and weighted_matches["g2"].id == "p1"
+
+
+def test_conflict_scoring_requires_shared_non_null_group_id() -> None:
+    from eval.schemas import ThreadPrediction
+
+    answer_key = AnswerKey(
+        slug="acme__api__issue-1",
+        url="https://github.com/acme/api/issues/1",
+        review_status="verified",
+        facts=[
+            GoldFact(id="g1", source_message_id="m1", claim="Deploy on Friday", lane="deploy", status="conflict", conflict_group_id="c1"),
+            GoldFact(id="g2", source_message_id="m2", claim="Freeze deploys until Monday", lane="deploy", status="conflict", conflict_group_id="c1"),
+        ],
+    )
+    mismatched_pred = ThreadPrediction(
+        slug="acme__api__issue-1",
+        setup="recall",
+        facts=[
+            PredictedFact(id="p1", source_message_id="m1", claim="Deploy on Friday", lane="deploy", author="@a", date="2026-01-01", status="conflict", conflict_group_id="cg-1", evidence_verified=True),
+            PredictedFact(id="p2", source_message_id="m2", claim="Freeze deploys until Monday", lane="deploy", author="@b", date="2026-01-02", status="conflict", conflict_group_id="cg-2", evidence_verified=True),
+        ],
+    )
+    score_mismatched = score_setup("recall", [answer_key], [mismatched_pred])
+    assert score_mismatched.gold_conflict_groups == 1
+    assert score_mismatched.conflicts_caught == 0
+    assert any(f.kind == "missed_conflict" for f in score_mismatched.failures)
+
+    null_group_pred = ThreadPrediction(
+        slug="acme__api__issue-1",
+        setup="recall",
+        facts=[
+            PredictedFact(id="p1", source_message_id="m1", claim="Deploy on Friday", lane="deploy", author="@a", date="2026-01-01", status="conflict", conflict_group_id=None, evidence_verified=True),
+            PredictedFact(id="p2", source_message_id="m2", claim="Freeze deploys until Monday", lane="deploy", author="@b", date="2026-01-02", status="conflict", conflict_group_id=None, evidence_verified=True),
+        ],
+    )
+    score_null = score_setup("recall", [answer_key], [null_group_pred])
+    assert score_null.conflicts_caught == 0
+    assert any(f.kind == "missed_conflict" for f in score_null.failures)
+
+
+def test_replay_thread_recall_forwards_settings_and_uses_batch_embed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.ingest.workflow as workflow_mod
+    import eval.runner as runner_mod
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
+
+    from app.ingest.embedding_cache import embedding_cache
+
+    embedding_cache.clear()
+    fixture = _sample_fixture()
+    captured: dict[str, object] = {}
+    batch_sizes_seen: list[int] = []
+    embed_texts_calls: list[list[str]] = []
+
+    def fake_extract(messages, **kwargs):
+        batch_sizes_seen.append(len(messages))
+        return [
+            CandidateFact(
+                m.id,
+                f"Claim {m.id}",
+                "auth",
+                m.author,
+                "2026-01-01",
+                m.body,
+                0,
+                len(m.body),
+                True,
+            )
+            for m in messages
+        ]
+
+    def fake_embed_texts(texts, *, api_key, model, output_dimensionality, client=None):
+        embed_texts_calls.append(list(texts))
+        return [[1.0, 0.0] for _ in texts]
+
+    real_build_proposals = workflow_mod.build_proposals
+
+    def spy_build_proposals(*args, **kwargs):
+        settings = kwargs["settings"]
+        captured["gemini_chat_api_key"] = settings.gemini_chat_api_key
+        captured["chat_api_key"] = settings.chat_api_key
+        captured["chat_api_url"] = settings.chat_api_url
+        captured["extract_batch_size"] = settings.extract_batch_size
+        captured["embed_fn_is_default"] = kwargs["embed_fn"] is workflow_mod.embed_text
+        return real_build_proposals(*args, **kwargs)
+
+    monkeypatch.setattr(workflow_mod, "embed_texts", fake_embed_texts)
+    monkeypatch.setattr(runner_mod, "build_proposals", spy_build_proposals)
+
+    pred = replay_thread_recall(
+        fixture,
+        groq_api_key="groq-unused",
+        gemini_api_key="gem-embed-key",
+        gemini_chat_api_key="gem-chat-key",
+        chat_api_url="https://example.invalid/chat",
+        extraction_model="fake-extract",
+        extract_fn=fake_extract,
+        judge_fn=lambda **_: JudgmentResult(
+            judgment="unrelated", target_fact_id=None, reason="ok"
+        ),
+    )
+
+    assert pred.error is None
+    assert captured == {
+        "gemini_chat_api_key": "gem-chat-key",
+        "chat_api_key": "gem-chat-key",
+        "chat_api_url": "https://example.invalid/chat",
+        "extract_batch_size": 2,
+        "embed_fn_is_default": True,
+    }
+    assert batch_sizes_seen == [2, 1]
+    assert embed_texts_calls == [["Claim issue:1", "Claim comment:2"], ["Claim comment:3"]]
+    assert len(pred.facts) == 3
+
 

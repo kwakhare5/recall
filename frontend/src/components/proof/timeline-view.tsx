@@ -51,6 +51,11 @@ export function TimelineView({
             const isDead = fact.status === "dead";
             const src = sourceMap.get(fact.sourceId);
             const isLast = idx === chain.length - 1;
+            const nextFact = !isLast ? chain[idx + 1] : undefined;
+            const isReplacedByNext =
+              isDead &&
+              nextFact !== undefined &&
+              (fact.killedByFactId === nextFact.id || nextFact.replacesFactId === fact.id);
 
             return (
               <div key={fact.id} className="flex gap-5">
@@ -70,7 +75,7 @@ export function TimelineView({
                   />
                   {!isLast && (
                     <div className="w-[1px] flex-1 min-h-[52px] bg-line-subtle my-1 relative">
-                      {isDead && (
+                      {isReplacedByNext && (
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11.5px] text-ink-muted whitespace-nowrap">
                           replaced
                         </span>

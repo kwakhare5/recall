@@ -28,10 +28,11 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 | Config & startup guard | `backend/app/config.py` | Loads env vars; fails loud if `DATABASE_URL`, chat key (`GEMINI_CHAT_API_KEY` or `GROQ_API_KEY`), or `GEMINI_API_KEY` is missing | Imported by app & scripts |
 | Database & migrations | `backend/app/db.py`, `backend/migrations/` | `psycopg` v3 connection helper and idempotent numbered SQL migrations (`schema_migrations` table) | SQL queries (parameterized only) |
 | Ingest & GitHub fetcher | `backend/app/ingest/` | Raw text saving; GitHub issue/PR REST fetcher (parallel PR comments/reviews/review-comments) skipping already-seen `external_message_id`s | Called by `/ingest` and `eval/` |
-| Extractor & proof checker | `backend/app/extract/` | Chat extraction chunked chronologically (`EXTRACTION_BATCH_SIZE`, default `2`, preserving `[bot]` fix/review messages) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
-| Judgment engine | `backend/app/judge/` | Batched Gemini embeddings (`:batchEmbedContents`), `pgvector` lookup inside same **Card** (default cutoff `0.65`), derived `message_kind` (`external_message_id` prefix) + `evidence_quote` context, and parallel judging of independent components | Called by `/ingest` and `eval/` |
-| HTTP API routes | `backend/app/api/` | Cards, ingest (stateless proposals), commit, conflict resolution, and Phase 5 read-only agent endpoint | REST HTTP (`:8000`) |
-| Eval harness | `eval/` | Labeled public GitHub dataset (`36` frozen threads, `23/36` baseline scored) + scorer | Local CLI scripts |
+| Extractor & proof checker | `backend/app/extract/` | Token/char-budgeted chat extraction (default `EXTRACTION_BATCH_SIZE=2`, parallel when unpaced, server-filled `author`/`date`, preserving `[bot]` fix/review messages) and pure-Python exact substring verifier | Called by `/ingest` and `eval/` |
+| Judgment engine | `backend/app/judge/` | Batched Gemini embeddings (`:batchEmbedContents`, `:.7f`), single-query `UNNEST` + `CROSS JOIN LATERAL` `pgvector` lookup with HNSW `iterative_scan`/`ef_search` guard (cutoff `0.65`, derived `message_kind` + `evidence_quote`), batched multi-fact judging of independent components (with single-item fallback), and shared `cosine_similarity` | Called by `/ingest` and `eval/` |
+| Ingest workflow modules | `backend/app/ingest/` | Split into `github.py` (retries, per-request auth, empty-post skip, review diff context), `service.py` (bulk `UNNEST` message inserts, advisory lock), `embedding_cache.py` (global `(claim, model, dim)` cache), `overlay.py` (same-batch overlay, component partitioning, orphan promotion), `commit.py` (bulk UUID insert, `409` stale checks, dedup lock), and `workflow.py` (orchestration) | Called by `/ingest`, `/commit`, and `eval/` |
+| HTTP API routes | `backend/app/api/` | Cards (2-query detail, inline proof offsets & derived GitHub deep-links, gzip + `ETag`/`304`), ingest (stateless proposals, `429`/`502`/`503` upstream error mapping, `200_000`-char raw text cap), commit (`409` stale-target guard), conflict resolve (`FOR UPDATE` + `409`), and read-only `/live` endpoint | REST HTTP (`:8000`) |
+| Eval harness | `eval/` | Labeled public GitHub dataset (`46` verified threads) + parity replay (`EXTRACTION_BATCH_SIZE=2`, `message_kind`, `:batchEmbedContents`) + pure-Python Hungarian matcher & conflict-group scorer | Local CLI scripts |
 
 ## Data and storage (`Neon Postgres + pgvector`)
 - **Primary store:** Neon Postgres with `pgvector` (ADR 0002), accessed with `psycopg` v3 (`prepare_threshold=None` for Neon's `-pooler` URL) and numbered SQL files (`backend/migrations/*.sql`).
@@ -51,11 +52,12 @@ The single source of truth for **how** Recall is built. Updated whenever modules
 ## API endpoints
 - `GET /health` — server + DB check (`SELECT 1`, returns `200` / `503`)
 - `GET /cards`, `POST /cards`, `GET /cards/{id}` — card list, create, and full card view (`sources` + `facts`)
-- `POST /cards/{id}/ingest` — saves **Source** + new `source_messages`, extracts atomic **Facts**, verifies **Evidence Spans**, and returns **stateless** proposals (plus **Judgments** in Phase 3)
-- `POST /cards/{id}/commit` — saves the user's reviewed proposals (`accept`, `fix`, or `keep both`) into `facts`
-- `POST /conflicts/{group_id}/resolve` — marks winner **Live** and loser **Dead** (`killed_by_fact_id = winner`, `resolved_by = human`, ADR 0005)
+- `GET /cards/{id}`, `GET /cards/{id}/live` — return `ETag` + `Cache-Control: no-cache` (`304 Not Modified` on matching `If-None-Match`); `GET /cards/{id}` includes inline `evidenceStart`, `evidenceEnd`, `messageBody`, `messageAuthor`, `messageDate`, and derived GitHub `messageUrl`
+- `POST /cards/{id}/ingest` — saves **Source** + new `source_messages`, extracts atomic **Facts**, verifies **Evidence Spans**, and returns **stateless** proposals (rejects both `githubUrl` + `rawText` or `rawText > 200_000` chars with `400`; maps upstream errors to `429`/`502`/`503`)
+- `POST /cards/{id}/commit` — bulk-inserts accepted proposals (`accept`, `fix`, or `keep both`) with client-assigned UUIDs, `(card_id, source_id)` advisory lock dedup, and `409 Conflict` on stale targets
+- `POST /conflicts/{group_id}/resolve` — locks rows (`FOR UPDATE`), returns `409 Conflict` if already resolved, marks winner **Live** and loser **Dead** (`killed_by_fact_id = winner`, `resolved_by = human`, ADR 0005)
 - `GET /cards/{id}/live` — read-only `"what is true now?"` endpoint for AI agents (returns `live` facts, active `conflicts`, proof fields `evidenceQuote`/`sourceId`/`sourceUrl`, optional `?lane=` and `?include_dead=true`)
-- `backend/app/mcp_server.py` — thin read-only stdio **MCP** server wrapping `RECALL_API_URL` (`list_cards`, `get_live_facts`, `get_card`; no DB creds)
+- `backend/app/mcp_server.py` — thin read-only stdio **MCP** server wrapping `RECALL_API_URL` with a shared keep-alive HTTP client (`list_cards`, `get_live_facts`, `get_card`; no DB creds)
 
 ## External dependencies and env vars
 - **Services:**
@@ -63,7 +65,7 @@ The single source of truth for **how** Recall is built. Updated whenever modules
   - Groq — chat models (free tier `openai/gpt-oss-120b` / `qwen/qwen3.8-27b`, OpenAI-compatible REST endpoint)
   - Google Gemini API — embeddings (`gemini-embedding-001`, `1536` dims via `outputDimensionality`, configurable) (supersedes ADR 0003)
   - GitHub REST API — fetches public issue/PR threads and comments (ADR 0004)
-- **Env var names only (never values):** `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL`, `JUDGMENT_MODEL` (optional), `EXTRACTION_BATCH_SIZE` (optional, default `2`), `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
+- **Env var names only (never values):** `DATABASE_URL`, `GEMINI_API_KEY` (embeddings), `GEMINI_CHAT_API_KEY` or `GROQ_API_KEY` (chat), `CHAT_API_URL` (optional), `GITHUB_TOKEN` (optional), `EXTRACTION_MODEL` (required), `JUDGMENT_MODEL` (optional, defaults to `EXTRACTION_MODEL`), `EXTRACTION_BATCH_SIZE` (optional, default `2`), `EXTRACT_MAX_CHUNK_CHARS` (optional, default `8000`), `CHAT_MAX_TOKENS` (optional), `CHAT_REASONING_EFFORT` (optional), `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
 
 ## Key flows
 ### Ingest → Extract → Judge → Save

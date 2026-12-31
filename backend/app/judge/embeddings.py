@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import math
-import time
 
 import httpx
 
-from app.http_retry import RETRYABLE_STATUS_CODES, retry_delay_seconds
+from app.http_retry import request_with_retry
 
 GEMINI_BATCH_EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
 _MAX_BATCH_SIZE = 100
@@ -14,9 +13,21 @@ _BASE_BACKOFF_SECONDS = 0.5
 _MAX_BACKOFF_SECONDS = 8.0
 
 
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    """Compute cosine similarity between two equal-length vectors."""
+    if len(a) != len(b) or not a:
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
 def format_vector(embedding: list[float]) -> str:
     """Format a float vector as a pgvector text literal."""
-    return "[" + ",".join(f"{value:.8f}" for value in embedding) + "]"
+    return "[" + ",".join(f"{value:.7f}" for value in embedding) + "]"
 
 
 def _normalize_vector(values: list[float]) -> list[float]:
@@ -34,34 +45,14 @@ def _post_with_retry(
     headers: dict[str, str],
     json_body: dict[str, object],
 ) -> httpx.Response:
-    for attempt in range(_MAX_RETRIES + 1):
-        try:
-            response = http_client.post(url, headers=headers, json=json_body)
-        except httpx.TimeoutException:
-            if attempt >= _MAX_RETRIES:
-                raise
-            time.sleep(
-                retry_delay_seconds(
-                    None,
-                    attempt,
-                    base_seconds=_BASE_BACKOFF_SECONDS,
-                    max_seconds=_MAX_BACKOFF_SECONDS,
-                )
-            )
-            continue
-        if response.status_code in RETRYABLE_STATUS_CODES and attempt < _MAX_RETRIES:
-            time.sleep(
-                retry_delay_seconds(
-                    response,
-                    attempt,
-                    base_seconds=_BASE_BACKOFF_SECONDS,
-                    max_seconds=_MAX_BACKOFF_SECONDS,
-                )
-            )
-            continue
-        response.raise_for_status()
-        return response
-    raise RuntimeError("Unreachable retry loop exit")  # pragma: no cover
+    response = request_with_retry(
+        lambda: http_client.post(url, headers=headers, json=json_body),
+        max_retries=_MAX_RETRIES,
+        base_seconds=_BASE_BACKOFF_SECONDS,
+        max_seconds=_MAX_BACKOFF_SECONDS,
+    )
+    response.raise_for_status()
+    return response
 
 
 def _validate_and_normalize_embedding(

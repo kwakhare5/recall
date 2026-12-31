@@ -3,8 +3,10 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool
 
@@ -25,11 +27,16 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     pool: ConnectionPool | None = getattr(app.state, "db_pool", None)
     if pool is not None:
         pool.open(wait=False)
+    http_client: httpx.Client | None = getattr(app.state, "http_client", None)
+    if http_client is None or http_client.is_closed:
+        http_client = httpx.Client(timeout=60.0)
+        app.state.http_client = http_client
     try:
         yield
     finally:
         if pool is not None:
             pool.close()
+        http_client.close()
 
 
 def create_app(
@@ -47,6 +54,8 @@ def create_app(
     app = FastAPI(title="Recall Backend", version="0.1.0", lifespan=_lifespan)
     app.state.settings = resolved
     app.state.db_pool = pool
+    app.state.http_client = None
+    app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(resolved.cors_origins),

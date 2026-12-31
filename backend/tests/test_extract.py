@@ -389,6 +389,7 @@ def test_load_settings_default_and_custom_extract_batch_size(monkeypatch: pytest
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
     monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
     monkeypatch.setenv("GEMINI_API_KEY", "gem-test")
+    monkeypatch.setenv("EXTRACTION_MODEL", "extract-model")
     monkeypatch.delenv("EXTRACTION_BATCH_SIZE", raising=False)
 
     assert load_settings(env_file=None).extract_batch_size == 2
@@ -404,6 +405,7 @@ def test_load_settings_rejects_invalid_extract_batch_size(
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost/db")
     monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
     monkeypatch.setenv("GEMINI_API_KEY", "gem-test")
+    monkeypatch.setenv("EXTRACTION_MODEL", "extract-model")
     monkeypatch.setenv("EXTRACTION_BATCH_SIZE", raw)
 
     with pytest.raises(RuntimeError, match="EXTRACTION_BATCH_SIZE"):

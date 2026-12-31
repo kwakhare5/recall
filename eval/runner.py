@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import threading
 import time
 from dataclasses import dataclass
@@ -26,26 +25,21 @@ from app.extract.verify import verify_evidence_span
 from app.groq import GROQ_CHAT_URL, groq_chat_json
 from app.ingest.github import parse_iso_datetime
 from app.ingest.service import StoredMessage
+from app.ingest.embedding_cache import cache_key, embedding_cache
 from app.ingest.workflow import build_proposals
-from app.judge.embeddings import embed_text
+from app.judge.embeddings import cosine_similarity, embed_text
 from app.judge.engine import JudgmentResult, judge_fact
-from app.judge.lookup import DEFAULT_SIMILARITY_THRESHOLD, DEFAULT_TOP_K, NeighborFact
+from app.judge.lookup import (
+    DEFAULT_SIMILARITY_THRESHOLD,
+    DEFAULT_TOP_K,
+    NeighborFact,
+    derive_message_kind,
+)
 
 BASELINE_SYSTEM_PROMPT = """You read an entire GitHub discussion thread and list the final status of each concrete project decision (Fact).
 Respond with strict JSON matching:
 {"facts": [{"source_message_id": "...", "claim": "...", "lane": "...", "author": "...", "date": "YYYY-MM-DD", "status": "live|dead|conflict", "evidence_quote": "..."}]}
 """
-
-
-def _cosine_similarity(a: list[float], b: list[float]) -> float:
-    if len(a) != len(b) or not a:
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b))
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(y * y for y in b))
-    if norm_a == 0.0 or norm_b == 0.0:
-        return 0.0
-    return dot / (norm_a * norm_b)
 
 
 @dataclass
@@ -84,7 +78,7 @@ class InMemoryFactStore:
         for entry in self._items:
             if entry.fact.status not in ("live", "conflict"):
                 continue
-            sim = _cosine_similarity(embedding, entry.embedding)
+            sim = cosine_similarity(embedding, entry.embedding)
             if sim >= min_similarity:
                 scored.append((sim, entry.fact))
 
@@ -106,6 +100,7 @@ class InMemoryFactStore:
                     evidence_quote=fact.evidence_quote,
                     conflict_group_id=fact.conflict_group_id,
                     similarity=sim,
+                    message_kind=derive_message_kind(fact.source_message_id),
                 )
             )
         return results
@@ -153,13 +148,15 @@ def replay_thread_recall(
     *,
     groq_api_key: str,
     gemini_api_key: str,
+    gemini_chat_api_key: str | None = None,
+    chat_api_url: str = GROQ_CHAT_URL,
     extraction_model: str,
     judgment_model: str | None = None,
     embedding_model: str = "gemini-embedding-001",
     embedding_dim: int = 1536,
     top_k: int = DEFAULT_TOP_K,
     min_similarity: float = DEFAULT_SIMILARITY_THRESHOLD,
-    extract_batch_size: int = 1,
+    extract_batch_size: int = 2,
     min_chat_interval_s: float = 0.0,
     extract_fn: Callable[..., list[CandidateFact]] = extract_facts,
     embed_fn: Callable[..., list[float]] = embed_text,
@@ -190,13 +187,17 @@ def replay_thread_recall(
         database_url="postgres://unused",
         groq_api_key=groq_api_key,
         gemini_api_key=gemini_api_key,
+        gemini_chat_api_key=gemini_chat_api_key,
+        chat_api_url=chat_api_url,
         extraction_model=extraction_model,
         judgment_model=resolved_judgment_model,
         embedding_model=embedding_model,
         embedding_dim=embedding_dim,
+        extract_batch_size=batch_size,
     )
     card_id = uuid4()
 
+    use_default_embedder = embed_fn is embed_text
     vec_lock = threading.Lock()
     vec_by_claim: dict[str, list[float]] = {}
 
@@ -205,6 +206,8 @@ def replay_thread_recall(
         with vec_lock:
             vec_by_claim[claim] = vec
         return vec
+
+    embed_arg = embed_text if use_default_embedder else _recording_embed
 
     conflict_counter = 0
     error: str | None = None
@@ -226,7 +229,7 @@ def replay_thread_recall(
                     min_similarity=min_similarity,
                 ),
                 extract_fn=extract_fn,
-                embed_fn=_recording_embed,
+                embed_fn=embed_arg,
                 judge_fn=judge_fn,
                 top_k=top_k,
                 min_similarity=min_similarity,
@@ -266,8 +269,22 @@ def replay_thread_recall(
                     conflict_group_id=conflict_group_id,
                     judgment_reason=proposal["reason"],
                 )
-                with vec_lock:
-                    vec = vec_by_claim.get(proposal["claim"], [])
+                if use_default_embedder:
+                    ck = cache_key(proposal["claim"], settings)
+                    cached_vec = embedding_cache.get(ck)
+                    if cached_vec is not None:
+                        vec = cached_vec
+                    else:
+                        vec = embed_fn(
+                            proposal["claim"],
+                            api_key=settings.gemini_api_key,
+                            model=settings.embedding_model,
+                            output_dimensionality=settings.embedding_dim,
+                        )
+                        embedding_cache.set(ck, vec)
+                else:
+                    with vec_lock:
+                        vec = vec_by_claim.get(proposal["claim"], [])
                 store.add(new_fact, vec)
 
                 if judgment == "kill" and target is not None:

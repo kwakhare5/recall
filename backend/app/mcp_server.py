@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import weakref
 from typing import Any
 
 import httpx
@@ -27,12 +28,16 @@ def _request_json(
     params: dict[str, Any] | None = None,
     api_url: str | None = None,
     transport: httpx.BaseTransport | None = None,
+    client: httpx.Client | None = None,
 ) -> Any:
     base_url = get_api_base_url(api_url)
     url = f"{base_url}{path}"
     try:
-        with httpx.Client(timeout=DEFAULT_TIMEOUT_SECONDS, transport=transport) as client:
+        if client is not None:
             response = client.get(url, params=params)
+        else:
+            with httpx.Client(timeout=DEFAULT_TIMEOUT_SECONDS, transport=transport) as temp_client:
+                response = temp_client.get(url, params=params)
     except httpx.RequestError as exc:
         raise RecallAPIError(
             f"Could not reach Recall API at {base_url}. Check that the server is running and RECALL_API_URL is set."
@@ -58,7 +63,15 @@ def create_mcp_server(
     *,
     api_url: str | None = None,
     transport: httpx.BaseTransport | None = None,
+    client: httpx.Client | None = None,
 ) -> MCPServer:
+    owns_client = client is None
+    shared_client = (
+        client
+        if client is not None
+        else httpx.Client(timeout=DEFAULT_TIMEOUT_SECONDS, transport=transport)
+    )
+
     server = MCPServer(
         name="recall",
         instructions=(
@@ -67,11 +80,13 @@ def create_mcp_server(
             "(and see active conflicts), and get_card for full sources and facts."
         ),
     )
+    if owns_client:
+        weakref.finalize(server, shared_client.close)
 
     @server.tool()
     def list_cards() -> list[dict[str, Any]]:
         """List all Recall cards with their latest summary and last updated label."""
-        return _request_json("/cards", api_url=api_url, transport=transport)
+        return _request_json("/cards", api_url=api_url, client=shared_client)
 
     @server.tool()
     def get_live_facts(
@@ -89,20 +104,21 @@ def create_mcp_server(
             f"/cards/{card_id}/live",
             params=params or None,
             api_url=api_url,
-            transport=transport,
+            client=shared_client,
         )
 
     @server.tool()
     def get_card(card_id: str) -> dict[str, Any]:
         """Get full details for a single card including all sources and facts."""
-        return _request_json(f"/cards/{card_id}", api_url=api_url, transport=transport)
+        return _request_json(f"/cards/{card_id}", api_url=api_url, client=shared_client)
 
     return server
 
 
 def main() -> None:
-    server = create_mcp_server()
-    server.run(transport="stdio")
+    with httpx.Client(timeout=DEFAULT_TIMEOUT_SECONDS) as client:
+        server = create_mcp_server(client=client)
+        server.run(transport="stdio")
 
 
 if __name__ == "__main__":

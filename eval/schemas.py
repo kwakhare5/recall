@@ -44,6 +44,12 @@ class FixtureMessage(BaseModel):
     author: str = Field(min_length=1)
     posted_at: str = Field(min_length=1)
     body: str
+    path: str | None = None
+    diff_hunk: str | None = None
+    html_url: str | None = None
+    author_association: str | None = None
+    review_state: str | None = None
+    content_hash: str | None = None
 
 
 class ThreadFixture(BaseModel):
@@ -54,6 +60,10 @@ class ThreadFixture(BaseModel):
     title: str = Field(min_length=1)
     author: str = Field(min_length=1)
     date: str = Field(min_length=1)
+    pr_merged: bool | None = None
+    pr_draft: bool | None = None
+    merged_by: str | None = None
+    closed_at: str | None = None
     messages: list[FixtureMessage] = Field(default_factory=list)
 
 
