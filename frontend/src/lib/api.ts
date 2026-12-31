@@ -1,8 +1,10 @@
 import type {
   Card,
   CardDetailResponse,
+  FactStatus,
   IngestResponse,
   ProposedFact,
+  SearchResponse,
 } from "./types";
 
 const API_BASE = "/api/recall";
@@ -125,4 +127,23 @@ export function undoFact(factId: string): Promise<CardDetailResponse> {
       method: "POST",
     }
   );
+}
+
+export function searchFacts(
+  query: string,
+  options?: {
+    cardId?: string;
+    lane?: string;
+    status?: FactStatus;
+    limit?: number;
+    semantic?: boolean;
+  }
+): Promise<SearchResponse> {
+  const params = new URLSearchParams({ q: query });
+  if (options?.cardId) params.set("card_id", options.cardId);
+  if (options?.lane) params.set("lane", options.lane);
+  if (options?.status) params.set("status", options.status);
+  if (options?.limit) params.set("limit", String(options.limit));
+  if (options?.semantic) params.set("semantic", "true");
+  return apiRequest<SearchResponse>(`/search?${params.toString()}`);
 }

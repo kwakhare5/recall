@@ -95,3 +95,28 @@ export interface IngestResponse {
   skippedCount: number;
   proposals: ProposedFact[];
 }
+
+export interface SearchResultItem {
+  id: string;
+  cardId: string;
+  cardName: string;
+  sourceId: string;
+  sourceTitle: string;
+  sourceUrl?: string | null;
+  claim: string;
+  lane: string;
+  author: string;
+  date: string;
+  dateLabel: string;
+  status: FactStatus;
+  evidenceQuote: string;
+  evidenceVerified: boolean;
+  score: number;
+  messageUrl?: string;
+}
+
+export interface SearchResponse {
+  query: string;
+  semantic: boolean;
+  results: SearchResultItem[];
+}

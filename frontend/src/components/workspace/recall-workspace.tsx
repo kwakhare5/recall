@@ -10,6 +10,7 @@ import { AddThreadView } from "@/components/thread/add-thread-view";
 import { SourceProofView } from "@/components/proof/source-proof-view";
 import { TimelineView } from "@/components/proof/timeline-view";
 import { SearchBar } from "./search-bar";
+import { SearchResults } from "./search-results";
 import { RecentCards } from "./recent-cards";
 
 export function RecallWorkspace() {
@@ -22,6 +23,9 @@ export function RecallWorkspace() {
     activeCard,
     loadingCards,
     loadingDetail,
+    searchResults,
+    searchingFacts,
+    searchError,
     error,
     query,
     setQuery,
@@ -95,16 +99,31 @@ export function RecallWorkspace() {
         )}
 
         {screen.view === "home" && (
-          <RecentCards
-            cards={filteredCards}
-            query={query}
-            loading={loadingCards}
-            onSelectCard={(card) => {
-              setQuery(card.name);
-              setScreen({ view: "card", cardId: card.id });
-            }}
-            onCreateCard={handleCreateCard}
-          />
+          <>
+            <RecentCards
+              cards={filteredCards}
+              query={query}
+              loading={loadingCards}
+              onSelectCard={(card) => {
+                setQuery(card.name);
+                setScreen({ view: "card", cardId: card.id });
+              }}
+              onCreateCard={handleCreateCard}
+            />
+            <SearchResults
+              query={query}
+              results={searchResults}
+              loading={searchingFacts}
+              error={searchError}
+              onSelectResult={(result) =>
+                setScreen({
+                  view: "source",
+                  cardId: result.cardId,
+                  factId: result.id,
+                })
+              }
+            />
+          </>
         )}
 
         {screen.view === "card" && (
